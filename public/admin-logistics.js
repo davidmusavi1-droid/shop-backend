@@ -20,8 +20,8 @@ async function load(){
  root.append(settings);
  const policy=await api(base+'/policy');
  const policyForm=E('form');policyForm.append(E('h3','سیاست و زمان تقریبی ارسال'));
- policyForm.append(E('p','آستانه‌ها بر اساس جمع مبلغ کالا پس از تخفیف و به تومان‌اند. در ارسال رایگان کرایه بر عهده MOTIF است؛ تیپاکس غیرفعال است.'));
- const thresholdFields=[['postalFreeThreshold','آستانه پست پیشتاز'],['karajFreeThreshold','آستانه پیک کرج'],['tehranFreeThreshold','آستانه پیک تهران']];
+ policyForm.append(E('p','پست پیشتاز برای همه مبالغ رایگان است و MOTIF کرایه را به پست در مبدأ می‌پردازد. آستانه‌های ارسال فوری بر اساس جمع مبلغ کالا پس از تخفیف و به تومان‌اند. در ارسال رایگان کرایه بر عهده MOTIF است؛ تیپاکس غیرفعال است.'));
+ const thresholdFields=[['karajFreeThreshold','آستانه پیک کرج'],['tehranFreeThreshold','آستانه پیک تهران']];
  for(const [name,label] of thresholdFields)field(policyForm,name,label+'، تومان',policy[name],'number').max='2147483647';
  for(const [n,t] of [['postalEta','زمان تقریبی پست سایر استان‌ها'],['postalLocalEta','زمان تقریبی پست استان البرز'],['karajEta','زمان تقریبی پیک کرج'],['tehranEta','زمان تقریبی پیک تهران']])field(policyForm,n,t,policy[n]);
  action(policyForm,'ذخیره آستانه‌ها و زمان ارسال',async()=>{
@@ -30,15 +30,11 @@ async function load(){
   for(const [name] of thresholdFields)body[name]=f[name].valueAsNumber;
   await api(base+'/policy',{method:'PUT',body:JSON.stringify(body)});await load();
  });root.append(policyForm);
- const postal=E('form');postal.append(E('h3','پست پیشتاز ـ پس‌کرایه'));
- postal.append(E('p','پرداخت آنلاین فقط کالا است. این روش را صرفاً پس از تأیید واقعی دریافت کرایه از گیرنده توسط پست مبدأ کرج تأیید کنید؛ دریافت مبلغ کالا در محل (COD) جایگزین آن نیست.'));
- field(postal,'evidence','مرجع تأیید پست / شماره قرارداد یا پاسخ معتبر');
- field(postal,'validUntil','اعتبار تأییدیه','', 'datetime-local');
- const confirmed=field(postal,'confirmed','امکان پس‌کرایه از مبدأ کرج را با پست تأیید کرده‌ام','','checkbox');
  const current=await api(base+'/postpaid');
- postal.append(E('p',current.policy?'مرجع فعلی: '+current.policy.source:'هنوز تأیید نشده؛ برای مشتری قابل پرداخت نیست.'));
- action(postal,'ثبت تأییدیه پس‌کرایه',async()=>{await api(base+'/postpaid',{method:'POST',body:JSON.stringify({confirmed:confirmed.checked,evidence:postal.elements.evidence.value.trim(),validUntil:new Date(postal.elements.validUntil.value).toISOString(),expectedPolicyId:current.policy?.id||null})});await load();});
- root.append(postal);
+ if(current.policy){
+  const history=E('section');history.append(E('h3','آخرین تأییدیه تاریخی پس‌کرایه'));
+  history.append(E('p',current.policy.source));root.append(history);
+ }
  const audit=E('form');audit.append(E('h3','ثبت هزینه واقعی ارسال و اختلاف تعرفه'));
  const orderId=field(audit,'orderId','شماره سفارش پرداخت‌شده');
  for(const [n,t]of [['freight','کرایه واقعی'],['packing','بسته‌بندی واقعی'],['insurance','بیمه واقعی'],['other','سایر هزینه‌های ضروری']]){const f=field(audit,n,t+'، تومان','','number');f.min='0';}

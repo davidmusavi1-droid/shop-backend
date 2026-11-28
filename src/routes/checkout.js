@@ -41,8 +41,7 @@ router.use('/card-transfer', require('./card-transfer'));
 
 router.get('/shipping', handle(async (req, res) => {
   if(postpaid.required()){
-    let policy;try{policy=await postpaid.active(prisma);}catch(e){if(e.statusCode!==503)throw e;}
-    return res.json({mode:'postpaid',shippingFee:0,ready:true,postpaidReady:Boolean(policy),provinces:shipping.provinces,cities:{},terms:postpaid.terms,public:publicCheckout(),trackingAvailable:liveTrackingReady(),policy:shippingPolicy.publicView(await shippingPolicy.read(prisma))});
+    return res.json({mode:'merchant-postal',shippingFee:0,ready:true,provinces:shipping.provinces,cities:{},terms:postpaid.terms,public:publicCheckout(),trackingAvailable:liveTrackingReady(),policy:shippingPolicy.publicView(await shippingPolicy.read(prisma))});
   }
   if (shipping.required()) {
     let tariff;
@@ -56,7 +55,7 @@ router.get('/shipping', handle(async (req, res) => {
 }));
 
 router.put('/shipping', requireAdmin, handle(async (req, res) => {
-  if(postpaid.required())throw checkout.fail(409,'پیشتاز پس‌کرایه است؛ هزینه ارسال آنلاین قابل تنظیم نیست');
+  if(postpaid.required())throw checkout.fail(409,'پست پیشتاز رایگان است؛ تعرفه جداگانه ندارد');
   if (shipping.required()) throw checkout.fail(409,'تعرفه ثابت برای ارسال عمومی معتبر نیست؛ تعرفه مقصد را تنظیم کنید');
   const fee = req.body?.shippingFee;
   if (!Number.isInteger(fee) || fee < 0 || fee > checkout.MAX_AMOUNT) {
@@ -72,10 +71,10 @@ router.put('/shipping', requireAdmin, handle(async (req, res) => {
 
 router.get('/shipping/tariff', requireAdmin, handle(async (req, res) => {
   const state = await prisma.shippingTariffState.findUnique({ where: { id: 'default' }, include: { activeTariff: true } });
-  res.json({ tariff: state?.activeTariff || null, provinces: shipping.provinces, mode:postpaid.required()?'postpaid':'destination' });
+  res.json({ tariff: state?.activeTariff || null, provinces: shipping.provinces, mode:postpaid.required()?'merchant-postal':'destination' });
 }));
 router.post('/shipping/tariff', requireAdmin, handle(async (req, res) => {
-  if(postpaid.required())throw checkout.fail(409,'پیشتاز پس‌کرایه است؛ تعرفه پیش‌پرداخت غیرفعال است');
+  if(postpaid.required())throw checkout.fail(409,'پست پیشتاز رایگان است؛ تعرفه جداگانه ندارد');
   res.json(await shipping.publish(prisma, req.body));
 }));
 router.post('/shipping/quote', handle(async (req, res) => {

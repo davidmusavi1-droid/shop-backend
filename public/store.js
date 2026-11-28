@@ -230,7 +230,7 @@ async function showCheckout(ticket, total) {
     updateShippingEstimate();
     const {shippingFee,public:customerCheckout,trackingAvailable}=shippingConfig;
     if (ticket !== requestId || location.pathname !== '/cart') return;
-    postpaidCheckout=shippingConfig.mode==='postpaid';
+    postpaidCheckout=['merchant-postal','postpaid'].includes(shippingConfig.mode);
     $('postpaidAgreement').hidden=true;$('postpaidAgreement').querySelector('input').required=false;
     $('quoteShipping').textContent=postpaidCheckout?'مشاهده هزینه و شرایط ارسال':'محاسبه هزینه ارسال';
     if(shippingConfig.mode==='destination'||postpaidCheckout){
@@ -238,7 +238,7 @@ async function showCheckout(ticket, total) {
       const field=$('guestCheckout').elements.province;
       if(field.options.length<2)for(const province of shippingConfig.provinces){const o=el('option',province);o.value=province;field.append(o);}
       $('guestCheckout').hidden=false;$('quoteShipping').hidden=false;$('quoteShipping').disabled=!shippingConfig.ready;invalidateShipping();
-      if(!shippingConfig.ready)$('checkoutShipping').textContent=postpaidCheckout?'پیشتاز پس‌کرایه از مبدأ کرج هنوز تأیید نشده است؛ ثبت سفارش و پرداخت ممکن نیست.':'تعرفه معتبر ارسال هنوز تأیید نشده است؛ ثبت سفارش و پرداخت ممکن نیست.';
+      if(!shippingConfig.ready)$('checkoutShipping').textContent='تنظیمات ارسال هنوز در دسترس نیست؛ ثبت سفارش و پرداخت ممکن نیست.';
       document.querySelector('#cart .notice').textContent=postpaidCheckout?'رزرو اولیه ۳۰ دقیقه است. مبلغ کالا و شیوه پرداخت کرایه پیش از پرداخت اعلام می‌شود.':'رزرو کالا پس از ثبت سفارش انجام می‌شود. مبلغ کالا و ارسال پیش از پرداخت قطعی است.';
       if(customerCheckout&&!trackingAvailable){$('trackingChallenge').hidden=true;$('trackingVerify').hidden=true;$('trackingResult').textContent='پیگیری پیامکی هنوز فعال نشده است؛ شماره سفارش را نگه دارید.';}
       return;
@@ -455,13 +455,14 @@ function updateShippingEstimate(quote) {
  const tehran=normal(f.province.value)==='تهران'&&normal(f.city.value)==='تهران';
  const method=courier?(karaj?'ارسال فوری کرج':'ارسال فوری تهران'):'پست پیشتاز';
  const threshold=quote?.freeShippingThreshold??(courier?(karaj?policy.karajFreeThreshold:policy.tehranFreeThreshold):policy.postalFreeThreshold);
+ const postalAlwaysFree=!courier&&threshold===0;
  const panel=$('freeShippingProgress');
  panel.hidden=!cartNetGoodsTotal||!Number.isInteger(threshold)||(courier&&!karaj&&!tehran);
  if(!panel.hidden){
   const meter=$('freeShippingMeter');
   const remaining=quote?.remainingForFreeShipping??Math.max(0,threshold-cartNetGoodsTotal);
-  meter.max=threshold;meter.value=threshold-remaining;
-  $('freeShippingText').textContent=remaining?method+' · '+money(remaining)+' تا ارسال رایگان':method+' · مشمول ارسال رایگان';
+  meter.max=postalAlwaysFree?1:threshold;meter.value=postalAlwaysFree?1:threshold-remaining;
+  $('freeShippingText').textContent=postalAlwaysFree?method+' · ارسال رایگان برای همه سفارش‌ها':remaining?method+' · '+money(remaining)+' تا ارسال رایگان':method+' · مشمول ارسال رایگان';
  }
  const eta=quote?.eta||(courier?'':normal(f.province.value)==='البرز'?policy.postalLocalEta:policy.postalEta);
  $('shippingEta').textContent=eta?'زمان تقریبی: '+eta:'';

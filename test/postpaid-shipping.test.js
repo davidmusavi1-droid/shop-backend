@@ -1,12 +1,23 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const post=require('../src/lib/postpaid-shipping');
-test('postpaid shipping charges only goods and requires explicit acceptance, never means free shipping',async()=>{
- const db={shippingOperations:{findUnique:async()=>null},shippingTariffState:{findUnique:async()=>({activeTariff:{id:'synthetic',carrier:'POST_PISHTAZ_POSTPAID',source:'Synthetic confirmation',validFrom:new Date(Date.now()-1000),validUntil:new Date(Date.now()+60000)}})}};
- const q=await post.quote(db,{province:'تهران',city:'تهران',postalCode:'1111111111'},[{quantity:2,unitPrice:10000}]);
- assert.equal(q.shippingFee,0);assert.equal(q.totalPrice,20000);assert.equal(q.details.shippingDueAtDelivery,null);
- assert(q.terms.includes('شرکت پست'));
- assert.throws(()=>post.accepted({shippingAcceptance:{tariffId:q.tariffId,shippingFee:0,totalPrice:20000}},q));
- post.accepted({shippingAcceptance:{tariffId:q.tariffId,shippingFee:0,totalPrice:20000,shippingChargeMode:post.mode,termsAccepted:true}},q);
- db.shippingTariffState.findUnique=async()=>null;
- await assert.rejects(post.quote(db,{province:'تهران',city:'تهران',postalCode:'1111111111'},[{quantity:1,unitPrice:10000}]),/تأیید نشده/);
+test('prepaid postage at origin always charges the customer only for goods and needs fresh consent',async()=>{
+ const db={shippingOperations:{findUnique:async()=>({settings:{postalFreeThreshold:6000000}})}};
+ for(const [province,city] of [['البرز','کرج'],['تهران','تهران'],['قم','قم']]){
+  for(const price of [1,4999999,5000000,7000001]){
+   const q=await post.quote(db,{province,city,postalCode:'1111111111'},[{quantity:1,unitPrice:price}]);
+   assert.equal(q.tariffId,'motif-prepaid-post-pishtaz');
+   assert.equal(q.details.method,'POST_PISHTAZ');
+   assert.equal(q.totalPrice,price);
+   assert.equal(q.shippingFee,0);
+   assert.equal(q.details.shippingDueAtDelivery,0);
+   assert.equal(q.freeShipping,true);
+   assert.equal(q.freeShippingThreshold,0);
+   assert.match(q.terms,/MOTIF.*مبدأ/);
+   const acceptance={tariffId:q.tariffId,shippingFee:0,totalPrice:price,shippingChargeMode:'MERCHANT_PAYS',termsAccepted:true,policyRevision:q.policyRevision};
+   post.accepted({shippingAcceptance:acceptance},q);
+   for(const change of [{shippingChargeMode:post.mode},{policyRevision:'free-shipping-v1:initial'},{termsAccepted:false}]){
+    assert.throws(()=>post.accepted({shippingAcceptance:{...acceptance,...change}},q),/صریحاً/);
+   }
+  }
+ }
 });

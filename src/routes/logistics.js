@@ -15,7 +15,7 @@ router.get('/postpaid',admin,handle(async(req,res)=>{
  const state=await prisma.shippingTariffState.findUnique({where:{id:'postpaid'},include:{activeTariff:true}});
  res.json({policy:state?.activeTariff||null});
 }));
-router.post('/postpaid',admin,handle(async(req,res)=>res.json(await require('../lib/postpaid-shipping').publish(prisma,req.body))));
+router.post('/postpaid',admin,(req,res)=>res.status(410).json({error:'تأییدیه پس‌کرایه فقط برای مشاهده سوابق در دسترس است'}));
 router.get('/settings',handle(async(req,res)=>{const s=await p.settings(prisma);res.json({supportPhone:s.supportPhone,courierEnabled:s.courierEnabled,requestMinutes:s.requestMinutes,offerMinutes:s.offerMinutes,reservationMinutes:s.reservationMinutes,courierCutoff:s.courierCutoff,deliverySchedule:p.deliverySchedule(s.courierCutoff),tipaxEnabled:false});}));
 router.put('/settings',admin,handle(async(req,res)=>{
  const settings=p.settingsInput(req.body);

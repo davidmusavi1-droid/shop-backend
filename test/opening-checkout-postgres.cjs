@@ -71,20 +71,25 @@ const review=(r,approved)=>json('/api/checkout/card-transfer/orders/'+r.order.or
  assert.equal((await review(mismatched,true)).status,409);assert.equal(await stock(mismatched),0);
  console.log('PASS receipt-only and both, cross-order duplicates, private downloads, admin evidence, single rejection release, expired upload and amount mismatch');
  const before=await db.orderShippingSnapshot.findMany({orderBy:{orderId:'asc'}});
- await db.shippingOperations.upsert({where:{id:'customer-shipping-policy'},create:{id:'customer-shipping-policy',settings:{...policy.defaults,revision:'obsolete',threshold:1,postalFreeEnabled:true,karajFreeEnabled:true}},update:{settings:{...policy.defaults,revision:'obsolete',threshold:1,postalFreeEnabled:true,karajFreeEnabled:true}}});
+ await db.shippingOperations.upsert({where:{id:'customer-shipping-policy'},create:{id:'customer-shipping-policy',settings:{...policy.defaults,revision:'obsolete',threshold:1,postalFreeThreshold:5000000,postalFreeEnabled:true,karajFreeEnabled:true}},update:{settings:{...policy.defaults,revision:'obsolete',threshold:1,postalFreeThreshold:5000000,postalFreeEnabled:true,karajFreeEnabled:true}}});
  const state=await policy.read(db);
- const saved=await policy.save(db,{...state,expectedRevision:state.revision});
+ const saved=await policy.save(db,{...state,expectedRevision:state.revision,karajFreeThreshold:5100000});
+ assert.equal(saved.karajFreeThreshold,5100000);
+ const raw=await db.shippingOperations.findUnique({where:{id:'customer-shipping-policy'}});
+ assert.equal(raw.settings.postalFreeThreshold,5000000);
+ assert.equal(raw.settings.postalFreeEnabled,true);
+ await policy.save(db,{...saved,expectedRevision:saved.revision,karajFreeThreshold:5000000});
  await assert.rejects(policy.save(db,{...state,expectedRevision:state.revision}),e=>e.statusCode===409);
  await assert.rejects(policy.save(db,{...saved,expectedRevision:saved.revision,threshold:1,postalFreeEnabled:true}),e=>e.statusCode===409);
  const large=await reserve(customer(),5000001);
  assert.equal(large.q.shippingChargeMode,'MERCHANT_PAYS');
  const snapshot=await db.orderShippingSnapshot.findUnique({where:{orderId:large.order.orderNumber}});
- assert.equal(snapshot.fee,0);assert.equal(snapshot.details.shippingChargeMode,'MERCHANT_PAYS');assert.equal(snapshot.details.policyRevision,saved.revision);
- for(const price of [4999999,5000000,20000000])assert.equal((await reserve(customer(),price)).q.shippingChargeMode,price>=5000000?'MERCHANT_PAYS':'RECIPIENT_AT_DELIVERY');
+ assert.equal(snapshot.fee,0);assert.equal(snapshot.details.shippingChargeMode,'MERCHANT_PAYS');assert.equal(snapshot.details.policyRevision,large.q.policyRevision);
+ for(const price of [4999999,5000000,20000000])assert.equal((await reserve(customer(),price)).q.shippingChargeMode,'MERCHANT_PAYS');
  assert.deepEqual(await db.orderShippingSnapshot.findMany({where:{orderId:{in:before.map(r=>r.orderId)}},orderBy:{orderId:'asc'}}),before);
  assert.throws(()=>checkout.checkoutInput({customer:large.input.customer,items:large.input.items,shippingAcceptance:{tariffId:large.q.tariffId,shippingFee:0,totalPrice:large.order.totalPrice,shippingChargeMode:'INVALID_MODE',termsAccepted:true}},randomUUID()),e=>e.statusCode===400);
  assert.equal((await json('/api/checkout/shipping/tariff',{})).status,409);
- assert.equal((await fetch(origin+'/api/checkout/shipping/tariff',{headers:auth}).then(r=>r.json())).mode,'postpaid');
+ assert.equal((await fetch(origin+'/api/checkout/shipping/tariff',{headers:auth}).then(r=>r.json())).mode,'merchant-postal');
  assert.equal((await fetch(origin+'/api/checkout/logistics/settings').then(r=>r.json())).tipaxEnabled,false);
  assert.equal((await json('/api/checkout/shipping/quote',{customer:large.input.customer,items:large.input.items,shippingMethod:'TIPAX'})).status,409);
  await assert.rejects(db.$executeRawUnsafe('UPDATE "OrderShippingSnapshot" SET "fee"=1 WHERE "orderId"=$1',large.order.orderNumber));
@@ -94,12 +99,12 @@ const review=(r,approved)=>json('/api/checkout/card-transfer/orders/'+r.order.or
    assert(html.includes((5000000).toLocaleString('fa-IR')));
    assert(html.includes((7000000).toLocaleString('fa-IR')));
   }
-  if(name==='payment-guide')assert(html.includes('کرایه ارسال رایگان با MOTIF است'));
+  if(name==='payment-guide')assert(html.includes('هزینه پست پیشتاز و ارسال فوری رایگان با MOTIF است'));
  }
  process.env.NODE_ENV='production';process.env.ADMIN_ORIGIN='https://motifdress.com';
  assert.equal((await json('/api/checkout/orders',{},{})).status,401);
  process.env.NODE_ENV='test';process.env.ADMIN_ORIGIN=origin;
- console.log('PASS recipient-paid and merchant-paid postage, obsolete-settings rejection, disabled Tipax, immutable history, independent guides and closed checkout');
+ console.log('PASS always-free postal shipping, obsolete-settings rejection, disabled Tipax, immutable history, independent guides and closed checkout');
 
  // Exercise actual courier offers/acceptance and zero-fee SQL, including Arabic Kaf.
  const parcel=require('../src/lib/parcel-shipping'),courier=require('../src/lib/coordinated-courier');
@@ -140,8 +145,8 @@ const review=(r,approved)=>json('/api/checkout/card-transfer/orders/'+r.order.or
    await db.variant.update({where:{id:large.variant.id},data:{stock:1}});
    await page.goto(origin+'/cart');await page.locator('#guestCheckout').waitFor({state:'visible'});
    assert(await page.locator('#freeShippingProgress').isVisible());
-   assert.equal(await page.locator('#freeShippingMeter').getAttribute('max'),'5000000');
-   assert((await page.locator('#freeShippingText').innerText()).includes('مشمول ارسال رایگان'));
+   assert.equal(await page.locator('#freeShippingMeter').getAttribute('max'),'1');
+   assert((await page.locator('#freeShippingText').innerText()).includes('ارسال رایگان برای همه سفارش‌ها'));
    const form=page.locator('#guestCheckout');
    await form.locator('[name="fullName"]').fill('Synthetic user');
    await form.locator('[name="phone"]').fill('09129999999');
