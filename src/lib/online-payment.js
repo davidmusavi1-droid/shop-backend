@@ -77,8 +77,18 @@ function createOnlinePayment(prisma, gateway, now = () => new Date()) {
       }
     } catch { response = null; }
 
+    // A delayed callback or REVIEW retry may discover a paid but unverified
+    // track. Verify only that exact, amount-matched track, then require fresh
+    // inquiry evidence. Keep the hold even if verification or inquiry is lost.
+    if (response?.result === 100 && response.status === 2 &&
+        response.amount === toRials(attempt.payment.amount)) {
+      alreadyVerified = true;
+      try { await gateway.verify(id); } catch { /* Reconcile a lost response below. */ }
+      try { response = await gateway.inquiry(id); } catch { response = null; }
+    }
+
     const amountMatches = response?.amount === toRials(attempt.payment.amount);
-    if (inquiryAfterExpiry && attempt.state === 'OPEN' &&
+    if (inquiryAfterExpiry && attempt.state === 'OPEN' && !alreadyVerified &&
         response?.result === 100 && response.status === -1 && amountMatches) {
       return prisma.$transaction(async tx => {
         const changed = await tx.order.updateMany({

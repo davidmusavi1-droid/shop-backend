@@ -8,12 +8,17 @@ assert.equal(process.env.DATABASE_URL, 'postgresql://motif_test:local_test_only@
 const prisma = require('../src/lib/prisma');
 let time = Date.now(), nextId = 10000000, calls = 0;
 let inquiry = { result: 100, status: -1, amount: 1250 };
+let afterVerify, verifyCalls = 0;
 const mock = createZibalGateway({ merchant: 'mock', callbackUrl: '/test', transport(url, request) {
   if (url.endsWith('/request')) {
     assert.equal(request.amount, 1250);
     return { result: 100, trackId: ++nextId };
   }
-  if (url.endsWith('/verify')) return { result: 201 };
+  if (url.endsWith('/verify')) {
+    verifyCalls++;
+    if (afterVerify) inquiry = afterVerify;
+    return { result: 201 };
+  }
   assert.match(url, /\/v1\/inquiry$/);
   calls++;
   if (inquiry instanceof Error) throw inquiry;
@@ -98,6 +103,24 @@ async function run() {
     assert.equal(await expiryStock(), 0);
     assert.ok(calls > 0);
     console.log('PASS errors and mismatches preserve stock; valid expiry releases once and retry uses a new trackId');
+
+    time += 30 * 60000;
+    inquiry = { result: 100, status: 2, amount: 1250 };
+    afterVerify = { result: 100, status: -1, amount: 1250 };
+    assert.equal((await payment.verify(retried.id)).status, 'PENDING');
+    assert.equal(await expiryStock(), 0);
+    assert.equal((await prisma.zibalAttempt.findUniqueOrThrow({ where: { trackId: retried.id } })).state, 'REVIEW');
+    assert.equal((await payment.verify(retried.id)).status, 'PENDING');
+    assert.equal(await expiryStock(), 0);
+    inquiry = { result: 100, status: 2, amount: 1250 };
+    afterVerify = { result: 100, status: 1, amount: 1250 };
+    const beforeVerify = verifyCalls;
+    await Promise.all([payment.verify(retried.id), payment.verify(retried.id)]);
+    assert.equal((await payment.verify(retried.id)).status, 'PAID');
+    assert.equal(verifyCalls - beforeVerify, 1);
+    assert.equal(await expiryStock(), 0);
+    assert.equal((await prisma.payment.findUniqueOrThrow({ where: { orderId: retried.orderNumber } })).isSuccessful, true);
+    console.log('PASS legacy delayed status 2 keeps stock on inconsistent inquiry, then settles once under concurrent callbacks');
   } finally {
     if (priorFee) await prisma.shippingSettings.update({ where: { id: 'default' }, data: { fee: priorFee.fee } });
     else await prisma.shippingSettings.delete({ where: { id: 'default' } });
