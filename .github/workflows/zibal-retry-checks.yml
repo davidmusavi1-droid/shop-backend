@@ -38,7 +38,7 @@ jobs:
           done
           npx prisma db execute --file db/add-zibal-retries.sql --schema prisma/schema.prisma
       - run: npx prisma db execute --file db/add-payment-evidence.sql --schema prisma/schema.prisma
-      - run: node --test test/zibal-retry-policy.test.js
+      - run: node --test test/zibal-retry-policy.test.js test/zibal-live.test.js test/zibal-legacy-status2.test.js
       - run: node test/zibal-retry-postgres.cjs
       - name: Status-2 callback regression (Express and isolated PostgreSQL)
         run: node test/zibal-retry-status2-postgres.cjs
