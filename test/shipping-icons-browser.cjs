@@ -15,7 +15,7 @@ const server=http.createServer((req,res)=>{
  if(url.pathname.startsWith('/api/')){
   const data=url.pathname==='/api/products'?[product]:url.pathname==='/api/products/p1'?product:
    url.pathname==='/api/checkout/shipping-policy'?policy:
-   url.pathname==='/api/checkout/shipping'?{mode:'postpaid',ready:true,public:true,trackingAvailable:false,policy,provinces:['البرز','تهران'],cities:{}}:
+   url.pathname==='/api/checkout/shipping'?{mode:'merchant-postal',ready:true,public:true,trackingAvailable:false,policy,provinces:['البرز','تهران'],cities:{}}:
    url.pathname==='/api/checkout/logistics/settings'?{courierEnabled:true,courierCutoff:'20:00',deliverySchedule:{todayAvailable}}:{};
   res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(data));
  }
@@ -54,6 +54,8 @@ const server=http.createServer((req,res)=>{
   await page.goto(origin+'/cart');await page.locator('#guestCheckout').waitFor();
   await page.selectOption('[name="province"]','البرز');await page.fill('[name="city"]','کرج');
   await page.locator('.method-truck').waitFor();assert.equal(await page.locator('.method-bike').isVisible(),false);
+  await page.getByText('پست پیشتاز · ارسال رایگان برای همه سفارش‌ها',{exact:true}).waitFor();
+  assert.equal(await page.locator('#freeShippingMeter').getAttribute('max'),'1');
   await page.selectOption('[aria-label="روش ارسال"]','COORDINATED_COURIER');
   await page.locator('.method-bike').waitFor();assert.equal(await page.locator('.method-truck').isVisible(),false);
   assert.match(await page.locator('#freeShippingText').innerText(),/ارسال فوری کرج.*مشمول ارسال رایگان/);

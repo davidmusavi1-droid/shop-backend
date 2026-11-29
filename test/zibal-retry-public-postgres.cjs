@@ -40,7 +40,6 @@ async function run() {
   assert.equal(configureLiveZibal({ ...process.env, MOTIF_ZIBAL_MODE: 'pilot' }), null);
   assert.equal(configureLiveZibal({ ...process.env, MOTIF_ZIBAL_RETRY_ENABLED: 'false' }), null);
   const shipping = require('../src/lib/postpaid-shipping');
-  const tariff=await shipping.publish(p,{confirmed:true,evidence:'Synthetic recipient-paid postage confirmation only',validUntil:new Date(Date.now()+86400000).toISOString()});
   await p.shippingSettings.upsert({ where: { id: 'default' }, create: { id: 'default', fee: 2500 }, update: { fee: 2500 } });
   const product = await measuredProduct({ data: { title: 'Public fixture only', basePrice: 10000,
     images: [], customerNeeds: [], styles: [], variants: { create: { size: 'T', color: 'test', sku: randomUUID(), stock: 1, itemImages: [] } } }, include: { variants: true } });
@@ -54,8 +53,10 @@ async function run() {
   assert.equal((await request('/api/checkout/shipping', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"shippingFee":0}' })).status, 401);
   assert.equal((await request('/api/checkout/card-transfer/orders')).status, 401);
   console.log('PASS public customer routes open only with explicit flags; admin settings/orders remain protected');
-  const key = randomUUID(), payload = JSON.stringify({ items: [{ variantId: product.variants[0].id, quantity: 1 }],
-    customer: { fullName: 'Synthetic public guest', phone: '09000000001', address: 'Not a real address', province: 'تهران', city: 'تهران', postalCode: '0000000000' }, shippingAcceptance: {tariffId:tariff.id,shippingFee:0,totalPrice:10000,shippingChargeMode:'RECIPIENT_AT_DELIVERY',termsAccepted:true}, totalPrice: 1 });
+  const customer={ fullName: 'Synthetic public guest', phone: '09000000001', address: 'Not a real address', province: 'تهران', city: 'تهران', postalCode: '0000000000' };
+  const quote=await shipping.quote(p,customer,[{unitPrice:10000,quantity:1}]);
+  const key = randomUUID(), payload = JSON.stringify({ items: [{ variantId: product.variants[0].id, quantity: 1 }], customer,
+    shippingAcceptance: {tariffId:quote.tariffId,shippingFee:0,totalPrice:10000,shippingChargeMode:quote.shippingChargeMode,termsAccepted:true,policyRevision:quote.policyRevision}, totalPrice: 1 });
   const options = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: payload };
   let r = await request('/api/checkout/orders', options); assert.equal(r.status, 201); const order = await r.json();
   assert.equal(order.totalPrice, 10000); assert.equal(order.shippingFee, 0);

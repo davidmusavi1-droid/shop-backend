@@ -7,7 +7,7 @@ test('shipping guide explains the agreed customer policy without internal instru
  assert.equal(g.title,'راهنمای ارسال سفارش‌ها');
  assert.deepEqual(g.groups.map(x=>x.title),['ارسال با پست پیشتاز','ارسال فوری در تهران و کرج','شرایط ارسال رایگان','پرداخت هزینه ارسال','نشانی و زمان تحویل']);
  const text=g.groups.flatMap(x=>x.paragraphs).join('\n');
- assert.match(text,/۵٬۰۰۰٬۰۰۰ تومان و بیشتر/);
+ assert.match(g.groups[0].paragraphs[0],/همه سفارش‌ها رایگان.*مبدأ/);
  assert.match(text,/شهر کرج از ۵٬۰۰۰٬۰۰۰ تومان و در شهر تهران از ۷٬۰۰۰٬۰۰۰ تومان/);
  for(const phrase of ['پس از اعمال تخفیف','فقط مبلغ کالاها','جداگانه و هنگام تحویل','تیپاکس غیرفعال است.','تأیید امکان ارسال، ظرفیت، کرایه واقعی و زمان تحویل'])assert(text.includes(phrase));
  assert.doesNotMatch(text,/ثبت شود|تنظیمات فروشگاه|تأییدیه|نگه‌داری|مبدأ کرج/);
@@ -16,7 +16,7 @@ test('shipping guide explains the agreed customer policy without internal instru
 test('guide amounts and delivery times still follow editable policy',()=>{
  const custom={...policy.defaults,...policy.thresholds,postalFreeThreshold:6000000,karajFreeThreshold:6500000,tehranFreeThreshold:8000000,postalEta:'زمان ثبت‌شدهٔ فروشگاه'};
  const g=sections('shipping-guide',custom,false,'19:15'),text=g.groups.flatMap(x=>x.paragraphs).join(' ');
- assert(text.includes('۶٬۰۰۰٬۰۰۰ تومان و بیشتر'));assert(text.includes('۶٬۵۰۰٬۰۰۰ تومان'));assert(text.includes('۸٬۰۰۰٬۰۰۰ تومان'));
+ assert.doesNotMatch(text,/۶٬۰۰۰٬۰۰۰/);assert(text.includes('۶٬۵۰۰٬۰۰۰ تومان'));assert(text.includes('۸٬۰۰۰٬۰۰۰ تومان'));
  assert(g.groups[0].times.includes('سایر استان‌ها: زمان ثبت‌شدهٔ فروشگاه'));
  assert.match(g.groups[1].times[0],/۱۹:۱۵/);
 });

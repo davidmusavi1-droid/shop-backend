@@ -4,7 +4,6 @@ const config={...policy.defaults,...policy.thresholds,revision:'fixture'};
 const karaj={province:'البرز',city:'کرج',postalCode:'1111111111'},tehran={province:'تهران',city:'تهران',postalCode:'1111111111'};
 test('each method uses its own inclusive threshold on the net goods amount',()=>{
  for(const [method,customer,threshold] of [
-  ['POST_PISHTAZ_POSTPAID',karaj,5000000],
   ['COORDINATED_COURIER',karaj,5000000],
   ['COORDINATED_COURIER',tehran,7000000]
  ]){
@@ -24,13 +23,15 @@ test('each method uses its own inclusive threshold on the net goods amount',()=>
  assert.throws(()=>policy.calculate(config,'COORDINATED_COURIER',{province:'قم',city:'قم'},6000000));
 });
 test('old stored settings are ignored and old offer revisions are retired',async()=>{
- const db={shippingOperations:{findUnique:async()=>({settings:{...config,threshold:1,postalFreeEnabled:true,karajFreeEnabled:true,postalFreeEvidence:'obsolete'}})}};
+ const db={shippingOperations:{findUnique:async()=>({settings:{...config,threshold:1,postalFreeThreshold:6000000,postalFreeEnabled:true,karajFreeEnabled:true,postalFreeEvidence:'obsolete'}})}};
  const state=await policy.read(db),visible=policy.publicView(state);
  assert.equal(state.revision,'free-shipping-v1:fixture');
  for(const key of ['threshold','postalFreeEnabled','karajFreeEnabled','postalFreeEvidence'])assert.equal(visible[key],undefined);
  for(const key of ['threshold','postalFreeEnabled','karajFreeEnabled','postalFreeEvidence','postalFreeValidUntil'])assert.throws(()=>policy.validate({...config,[key]:1}));
  assert.equal(policy.validate(config).postalEta,config.postalEta);
  assert.equal(visible.tehranFreeThreshold,7000000);
+ assert.equal(visible.postalFreeThreshold,0);
+ assert.throws(()=>policy.validate({...config,postalFreeThreshold:6000000}));
  assert.throws(()=>policy.validate({...config,tehranFreeThreshold:0}));
  assert.throws(()=>policy.validate({...config,postalEta:''}));
 });
@@ -55,5 +56,5 @@ test('merchant-paid postage needs a fresh acceptance but not recipient-paid appr
  const input={shippingAcceptance:{tariffId:q.tariffId,shippingFee:0,totalPrice:5000000,shippingChargeMode:q.shippingChargeMode,termsAccepted:true,policyRevision:q.policyRevision}};
  post.accepted(input,q);
  assert.throws(()=>post.accepted({shippingAcceptance:{...input.shippingAcceptance,policyRevision:'old'}},q));
- await assert.rejects(post.quote(db,karaj,[{unitPrice:4999999,quantity:1}]),e=>e.statusCode===503);
+ assert.equal((await post.quote(db,karaj,[{unitPrice:4999999,quantity:1}])).freeShipping,true);
 });

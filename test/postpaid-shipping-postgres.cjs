@@ -3,19 +3,22 @@ const url=new URL(process.env.DATABASE_URL);assert(['127.0.0.1','localhost'].inc
 process.env.NODE_ENV='test';process.env.MOTIF_POSTPAID_SHIPPING='true';process.env.MOTIF_CHECKOUT_PREVIEW='true';
 const {PrismaClient}=require('@prisma/client'),db=new PrismaClient(),checkout=require('../src/lib/checkout'),post=require('../src/lib/postpaid-shipping');
 (async()=>{
+ const legacyTariff=await db.shippingTariff.create({data:{id:randomUUID(),source:'Synthetic legacy postal confirmation',carrier:'POST_PISHTAZ_POSTPAID',originProvince:'البرز',originCity:'کرج',validFrom:new Date(0),validUntil:new Date(1),rules:[]}});
+ const legacyCustomer=await db.customer.create({data:{fullName:'Synthetic legacy customer',phone:'09000000008'}});
+ const legacyOrder=await db.order.create({data:{customerId:legacyCustomer.id,totalPrice:10000}});
+ await db.orderShippingSnapshot.create({data:{orderId:legacyOrder.id,tariffId:legacyTariff.id,fee:0,details:{method:'POST_PISHTAZ_POSTPAID',shippingChargeMode:'RECIPIENT_AT_DELIVERY',shippingFee:0,customerAccepted:true}}});
  const old=await db.orderShippingSnapshot.findMany({orderBy:{orderId:'asc'}});
- await assert.rejects(post.active(db),/تأیید نشده/);
- const policy=await post.publish(db,{confirmed:true,evidence:'Synthetic postal-office approval; never a real service confirmation',validUntil:new Date(Date.now()+3600000).toISOString()});
  const product=await db.product.create({data:{title:'Synthetic postpaid parcel',basePrice:10000,images:[],customerNeeds:[],styles:[],variants:{create:{size:'test',color:'test',sku:randomUUID(),stock:1,itemImages:[]}}},include:{variants:true}});
  const items=[{variantId:product.variants[0].id,quantity:1}],customer={fullName:'Synthetic postpaid',phone:'09125556666',province:'تهران',city:'تهران',address:'Synthetic only',postalCode:'1111111111'};
- const acceptance={tariffId:policy.id,shippingFee:0,totalPrice:10000,shippingChargeMode:post.mode,termsAccepted:true};
+ const quote=await post.quote(db,customer,[{quantity:1,unitPrice:10000}]);
+ const acceptance={tariffId:quote.tariffId,shippingFee:0,totalPrice:10000,shippingChargeMode:quote.shippingChargeMode,termsAccepted:true,policyRevision:quote.policyRevision};
  await assert.rejects(checkout.reserve(db,checkout.checkoutInput({customer,items,shippingAcceptance:{...acceptance,shippingFee:1}},randomUUID())),/صریحاً/);
  const input=checkout.checkoutInput({customer,items,shippingAcceptance:acceptance},randomUUID());
  const results=await Promise.all([checkout.reserve(db,input),checkout.reserve(db,input)]);
  assert.equal(results[0].orderNumber,results[1].orderNumber);assert.equal(results[0].totalPrice,10000);
  assert.equal((await db.variant.findUnique({where:{id:items[0].variantId}})).stock,0);
  const snapshot=await db.orderShippingSnapshot.findUnique({where:{orderId:results[0].orderNumber}});
- assert.equal(snapshot.fee,0);assert.equal(snapshot.details.shippingChargeMode,post.mode);
+ assert.equal(snapshot.fee,0);assert.equal(snapshot.details.shippingChargeMode,quote.shippingChargeMode);
  const {createRetryPayment}=require('../src/lib/online-payment-retry');let calls=0;
  const gateway={request:async amount=>{assert.equal(amount,100000);calls++;return {result:100,trackId:9812345678};},inquiry:async()=>({result:100,status:1,amount:100000}),verify:async()=>{throw Error('Unexpected verify');},redirect:id=>'/mock/'+id};
  const payment=createRetryPayment(db,gateway);
@@ -26,6 +29,6 @@ const {PrismaClient}=require('@prisma/client'),db=new PrismaClient(),checkout=re
  assert.deepEqual(await db.orderShippingSnapshot.findMany({where:{orderId:{in:old.map(x=>x.orderId)}},orderBy:{orderId:'asc'}}),old);
  const buyer=await db.customer.findUnique({where:{phone:customer.phone}});
  const empty=await db.order.create({data:{customerId:buyer.id,totalPrice:1}});
- await assert.rejects(db.$executeRawUnsafe('INSERT INTO "OrderShippingSnapshot" ("orderId","tariffId","fee","details") VALUES ($1,$2,0,\'{}\'::jsonb)',empty.id,policy.id),e=>e.meta?.code==='23514');
- console.log('PASS goods-only rial request, postpaid consent, concurrency, duplicate callbacks, safe stock and unchanged historical shipping snapshots');
+ await assert.rejects(db.$executeRawUnsafe('INSERT INTO "OrderShippingSnapshot" ("orderId","tariffId","fee","details") VALUES ($1,$2,0,\'{}\'::jsonb)',empty.id,quote.tariffId),e=>e.meta?.code==='23514');
+ console.log('PASS goods-only rial request, prepaid-post consent, concurrency, duplicate callbacks, safe stock and unchanged historical shipping snapshots');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>db.$disconnect());
