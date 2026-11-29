@@ -14,6 +14,7 @@ async function pilotCheckout(prisma, live) {
     number: row.orderId, key: row.requestKey, total: row.order.totalPrice,
     expiry: row.expiresAt, status: row.order.status,
     paid: row.order.payment?.isSuccessful === true,
+    hasPayment: Boolean(row.order.payment),
     items: row.order.items.map(item => ({ productId: item.productId,
       variantId: item.variantId, title: item.product.title,
       quantity: item.quantity, unitPrice: item.unitPrice })),

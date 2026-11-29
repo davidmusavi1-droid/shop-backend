@@ -16,12 +16,12 @@ const product = { id: 'p1', title: 'بادگیر واقعی', brand: 'MOTIF', is
   const browser = await chromium.launch({ headless: true,
     ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}) });
   try {
-    for (const mode of ['fresh', 'unavailable', 'unknown', 'recover', 'expired']) {
+    for (const mode of ['fresh', 'unavailable', 'unknown', 'recover', 'recover-expired', 'expired']) {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const page = await context.newPage();
       const errors = [], requests = []; let orders = 0, orderKey = key;
       page.on('pageerror', e => errors.push(e.message));
-      const recovered = ['recover', 'expired'].includes(mode);
+      const recovered = ['recover', 'recover-expired', 'expired'].includes(mode);
       await page.route('**/*', async route => {
         const request = route.request(), url = new URL(request.url());
         if (request.url() === gateway) return route.fulfill({ contentType: 'text/html', body: '<h1>Official gateway fixture</h1>' });
@@ -31,8 +31,8 @@ const product = { id: 'p1', title: 'بادگیر واقعی', brand: 'MOTIF', is
         if (url.pathname === '/api/products') return reply([product]);
         if (url.pathname === '/api/products/p1') return reply(recovered ? { ...product, variants: [{ ...product.variants[0], stock: 0 }] } : product);
         if (url.pathname === '/api/payment/pilot-order') return recovered ? reply({
-          number, key, total: 2150000, expiry: new Date(Date.now() + (mode === 'expired' ? -60000 : 600000)).toISOString(),
-          status: 'PENDING', paid: false, items: [{ productId: 'p1', variantId: 'v1', title: product.title, quantity: 1, unitPrice: 2150000 }],
+          number, key, total: 2150000, expiry: new Date(Date.now() + (mode.includes('expired') ? -60000 : 600000)).toISOString(),
+          status: 'PENDING', paid: false, hasPayment: mode !== 'expired', items: [{ productId: 'p1', variantId: 'v1', title: product.title, quantity: 1, unitPrice: 2150000 }],
         }) : reply({}, 404);
         if (url.pathname === '/api/checkout/shipping') return reply({ mode: 'merchant-postal', shippingFee: 0, ready: true, provinces: ['تهران'], cities: {}, public: false, trackingAvailable: false });
         if (url.pathname === '/api/checkout/shipping/quote') {

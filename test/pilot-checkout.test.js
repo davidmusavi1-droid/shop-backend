@@ -43,6 +43,7 @@ test('pilot recovery reads only the configured order and excludes recipient and 
   assert.equal(recovered.number, 'allowed');
   assert.equal(recovered.total, 2150000);
   assert.equal(recovered.paid, false);
+  assert.equal(recovered.hasPayment, true);
   assert.equal(recovered.items[0].quantity, 1);
   assert.equal(JSON.stringify(recovered).includes('private'), false);
   assert.equal(await pilotCheckout(db, { orderId: 'allowed', maxTomans: 10000 }), null);

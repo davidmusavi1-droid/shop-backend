@@ -18,7 +18,9 @@ snapshot. The route has no selectable order ID, no-store caching, and no
 recipient, card or merchant data in its response. Public mode has no recovery
 record. A reserved product links back to that existing order from its product
 page; returning to the cart cannot reserve or deduct it again. Expired orders
-show a review message and cannot start another payment from the UI.
+without a payment cannot start payment. An existing payment can continue only
+through the unchanged server retry engine, which checks every prior track and
+requires proven unpaid expiry before any retry; uncertain results stay blocked.
 
 Validation: the browser fixture intercepts all network traffic and starts at a
 product page. It covers product -> cart -> recipient -> shipping acceptance ->

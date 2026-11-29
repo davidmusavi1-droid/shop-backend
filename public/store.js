@@ -433,7 +433,7 @@ async function showOnlinePayment(order) {
   if (!order) return;
   const note = text => { $('onlinePaymentStatus').textContent = text+' شماره سفارش: '+order.number; };
   if (order.paid || order.status === 'PAID') { note('پرداخت این سفارش تأیید شده است.'); return; }
-  if (!Number.isFinite(Date.parse(order.expiry)) || Date.parse(order.expiry) <= Date.now()) {
+  if (!Number.isFinite(Date.parse(order.expiry)) || Date.parse(order.expiry) <= Date.now() && !order.hasPayment) {
     note('مهلت پرداخت پایان یافته است؛ نتیجه تراکنش قبلی باید بررسی شود. سفارش یا پرداخت جدید ثبت نکنید.'); return;
   }
   try {
@@ -450,7 +450,8 @@ async function showOnlinePayment(order) {
       note('پرداخت آنلاین برای این سفارش مجاز نشده است؛ محدودیت درگاه باید برای همین شماره سفارش بررسی شود.'); return;
     }
     $('paymentOrderSummary').textContent='شماره سفارش '+order.number+' · مبلغ نهایی '+money(order.total);
-    $('onlinePaymentStatus').textContent=mode.sandbox ? 'این درگاه آزمایشی است.' : 'روش پرداخت را انتخاب کنید، سپس وارد درگاه شوید.';
+    $('onlinePaymentStatus').textContent=mode.sandbox ? 'این درگاه آزمایشی است.' : order.hasPayment ?
+      'ادامه همان سفارش؛ وضعیت تراکنش قبلی پیش از انتقال، در سرور بررسی می‌شود.' : 'روش پرداخت را انتخاب کنید، سپس وارد درگاه شوید.';
     radio.checked=false;choice.hidden=false;
     radio.onchange=()=>{button.disabled=!radio.checked;};
     button.onclick = async () => {
