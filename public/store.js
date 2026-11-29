@@ -1,4 +1,6 @@
 'use strict';
+let recoveredPilotOrder = null;
+let paymentRequestOrder = null, onlinePaymentVersion = 0;
 const $=id=>document.getElementById(id), el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const money=n=>Number(n).toLocaleString('fa-IR')+' تومان', fa=n=>Number(n).toLocaleString('fa-IR');
 const available=p=>(p.variants||[]).filter(v=>v.stock>0);
@@ -82,6 +84,16 @@ function renderDetail(p,preferredId){
  buy.type='button';buy.onclick=()=>{const line=cart.find(x=>x.variantId===selected.id),quantity=(line?.quantity||0)+1;status.hidden=false;if(quantity>selected.stock){status.textContent='بیش از موجودی این آیتم نمی‌توانی به سبد اضافه کنی.';return;}if(line)line.quantity=quantity;else cart.push({productId:p.id,variantId:selected.id,quantity});saveCart();status.textContent='به سبد خرید اضافه شد.';};const buyArea=el('div',null,'buy');buyArea.append(buy,status,el('p','افزودن به سبد، کالا را رزرو نمی‌کند.','hint'));info.append(buyArea);root.append(gallery,info);
 }
 async function renderCart(){const ticket=++requestId;$('cartItems').textContent='در حال بررسی قیمت و موجودی…';$('guestCheckout').hidden=true;let total=0;let confirmed=0;const rows=[];
+ if(recoveredPilotOrder){
+   const order=recoveredPilotOrder;
+   $('cartItems').replaceChildren(...order.items.map(item=>{
+     const row=el('div',null,'cart-row');row.append(el('p',item.title+' · '+fa(item.quantity)+' عدد · '+money(item.unitPrice)));return row;
+   }));
+   $('cartTotal').textContent='مبلغ سفارش رزروشده: '+money(order.total);
+   $('checkoutMessage').textContent='شماره سفارش '+order.number+' · ادامه همان سفارش؛ سفارش جدیدی ایجاد نمی‌شود.';
+   document.querySelector('#cart .notice').textContent='موجودی این سفارش قبلاً رزرو شده است؛ ادامه پرداخت آن را دوباره کم نمی‌کند.';
+   await presentPaymentOptions(order);return;
+ }
  const cartLines=cart.slice();
  const productsById=new Map();
  await Promise.all([...new Set(cartLines.map(line=>line.productId))].map(async id=>{
@@ -142,7 +154,12 @@ async function route(){
  $('app').hidden=false;for(const id of ['homepage','catalog','product','cart','contact'])$(id).hidden=true;if($('serverContent'))$('serverContent').hidden=true;
  if(!match){const id=location.pathname==='/collection'?'catalog':location.pathname==='/cart'?'cart':location.pathname==='/contact'?'contact':'homepage';$(id).hidden=false;if(id==='catalog'){syncControls();renderCatalog();}if(id==='cart'){renderCart();if(location.hash==='#order-tracking'){$('order-tracking').open=true;$('order-tracking').scrollIntoView({block:'start'});}}metadata();return;}
  $('product').hidden=false;$('detail').hidden=true;$('detailRetry').hidden=true;$('productStatus').hidden=false;$('productStatus').textContent='در حال دریافت مشخصات…';document.querySelector('.back').href=returnUrl;
- try{const r=await fetch('/api/products/'+encodeURIComponent(decodeURIComponent(match[1])),{cache:'no-store'});if(ticket!==requestId)return;if(r.status===404){$('productStatus').textContent='این محصول دیگر موجود یا قابل نمایش نیست.';return;}if(!r.ok)throw Error();const p=await r.json();if(ticket!==requestId)return;if(!p.isActive||!available(p).length){$('productStatus').textContent='این محصول دیگر موجود یا قابل نمایش نیست.';return;}renderDetail(p,new URLSearchParams(location.search).get('variant')||new URLSearchParams(location.hash.slice(1)).get('variant'));$('detail').hidden=false;$('productStatus').hidden=true;metadata(p);}catch{if(ticket!==requestId)return;$('productStatus').textContent='دریافت مشخصات ناموفق بود. دوباره تلاش کنید.';$('detailRetry').hidden=false;}
+ try{const r=await fetch('/api/products/'+encodeURIComponent(decodeURIComponent(match[1])),{cache:'no-store'});if(ticket!==requestId)return;if(r.status===404){$('productStatus').textContent='این محصول دیگر موجود یا قابل نمایش نیست.';return;}if(!r.ok)throw Error();const p=await r.json();if(ticket!==requestId)return;
+ if(recoveredPilotOrder?.items.some(item=>item.productId===p.id)){
+   const link=el('a','ادامه خرید و پرداخت سفارش رزروشده','button');link.href='/cart';
+   $('productStatus').replaceChildren(el('h1',p.title),el('p','این کالا در سفارش '+recoveredPilotOrder.number+' با مبلغ '+money(recoveredPilotOrder.total)+' رزرو شده است. برای جلوگیری از سفارش تکراری، همان خرید را ادامه دهید.'),link);metadata(p);return;
+ }
+ if(!p.isActive||!available(p).length){$('productStatus').textContent='این محصول دیگر موجود یا قابل نمایش نیست.';return;}renderDetail(p,new URLSearchParams(location.search).get('variant')||new URLSearchParams(location.hash.slice(1)).get('variant'));$('detail').hidden=false;$('productStatus').hidden=true;metadata(p);}catch{if(ticket!==requestId)return;$('productStatus').textContent='دریافت مشخصات ناموفق بود. دوباره تلاش کنید.';$('detailRetry').hidden=false;}
 }
 function applyExact(w,l,kind,extras={}){const width=MotifCatalog.number(w),length=MotifCatalog.number(l);if(width===null||Number.isNaN(width)||Number.isNaN(length))return false;const q=new URLSearchParams(query);for(const k of ['rise','thigh','hem']){q.delete(k);if(kind==='pants'){const n=MotifCatalog.number(extras[k]);if(Number.isNaN(n))return false;if(n!==null)q.set(k,n);}}for(const k of ['wmin','wmax','lmin','lmax','width','length'])q.delete(k);q.set('kind',kind);q.set('width',width);if(length!==null)q.set('length',length);navigate('/collection?'+q);return true;}
 for(const [id,key]of [['search','q'],['size','size'],['productType','type'],['sort','sort'],...['fabric','design','season','use','hood'].map(k=>[k,k])])$(id).addEventListener(id==='search'?'input':'change',()=>setParam(key,$(id).value));
@@ -159,7 +176,7 @@ window.addEventListener('popstate',route);
 function legacy(){const m=location.hash.match(/^#product\/(.+)$/);if(m)history.replaceState(null,'','/products/'+m[1]);if(location.hash==='#collection')history.replaceState(null,'','/collection');}window.addEventListener('hashchange',()=>{legacy();route();});legacy();
 window.addEventListener('message',e=>{if(window.parent===window||e.source!==window.parent||e.origin!==location.origin||e.data?.type!=='motif-preview')return;try{content=MotifSite.validateDraft(e.data.content);$('previewNotice').hidden=false;renderContent();}catch{}});
 if(window.parent!==window&&new URLSearchParams(location.search).has('preview'))window.parent.postMessage({type:'motif-preview-ready'},location.origin);
-async function init(){try{const r=await fetch('/api/site',{cache:'no-store'});if(r.ok){const received=await r.json();if($('previewNotice').hidden)content=MotifSite.validate(received);}}catch{}renderContent();saveCart();measurementLabels();route();await loadCatalog();}
+async function init(){try{const r=await fetch('/api/site',{cache:'no-store'});if(r.ok){const received=await r.json();if($('previewNotice').hidden)content=MotifSite.validate(received);}}catch{}await restorePilotOrder();renderContent();saveCart();measurementLabels();route();await loadCatalog();}
 init();
 
 let customerShippingPolicy = null, cartNetGoodsTotal = 0;
@@ -291,7 +308,7 @@ $('guestCheckout').addEventListener('submit', async event => {
     form.reset();
     const cardOrder = { number: order.orderNumber, key: checkoutRequest.key, total: order.totalPrice, expiry: order.expiresAt };
     try { sessionStorage.setItem('motif-card-order', JSON.stringify(cardOrder)); } catch {}
-    void presentPaymentOptions(cardOrder);
+    await presentPaymentOptions(cardOrder);
     MotifCheckoutState.complete(sessionStorage);
     checkoutRequest = undefined;
     $('checkoutMessage').textContent = 'شماره سفارش ' + order.orderNumber + ' · مبلغ ' + money(order.totalPrice);
@@ -306,7 +323,7 @@ $('guestCheckout').addEventListener('submit', async event => {
 
 async function presentPaymentOptions(order) {
   await Promise.all([showCardReceipt(order),showOnlinePayment(order)]);
-  const target=!$('onlinePayment').hidden?$('onlinePayment'):!$('cardReceipt').hidden?$('cardReceipt'):null;
+  const target=!$('paymentChoice').hidden?$('paymentChoice'):!$('cardReceipt').hidden?$('cardReceipt'):$('onlinePaymentStatus');
   target?.scrollIntoView({block:'nearest'});
 }
 
@@ -396,27 +413,59 @@ submitTracking('trackingVerify', 'verify', fields => ({
   trackingChallengeId = undefined;
 });
 
+async function restorePilotOrder() {
+  if (location.pathname !== '/cart' && !location.pathname.startsWith('/products/')) return;
+  try {
+    const response = await fetch('/api/payment/pilot-order', { cache: 'no-store', credentials: 'same-origin' });
+    if (!response.ok) return;
+    const order = await response.json();
+    if (!order.number || !order.key || !Number.isInteger(order.total) || !Array.isArray(order.items)) return;
+    if (order.status !== 'PENDING' && !order.paid) return;
+    recoveredPilotOrder = order;
+  } catch { /* Ordinary visitors never receive admin-only recovery data. */ }
+}
+
 async function showOnlinePayment(order) {
-  if (!order || Date.parse(order.expiry) <= Date.now()) return;
+  if (order && paymentRequestOrder === order.number) return;
+  const version = ++onlinePaymentVersion;
+  const choice = $('paymentChoice'), button = $('onlinePayment'), radio = $('zibalChoice');
+  choice.hidden = true; button.disabled = true; button.onclick = null;
+  if (!order) return;
+  const note = text => { $('onlinePaymentStatus').textContent = text+' شماره سفارش: '+order.number; };
+  if (order.paid || order.status === 'PAID') { note('پرداخت این سفارش تأیید شده است.'); return; }
+  if (!Number.isFinite(Date.parse(order.expiry)) || Date.parse(order.expiry) <= Date.now() && !order.hasPayment) {
+    note('مهلت پرداخت پایان یافته است؛ نتیجه تراکنش قبلی باید بررسی شود. سفارش یا پرداخت جدید ثبت نکنید.'); return;
+  }
   try {
     const response = await fetch('/api/payment/availability?orderId=' + encodeURIComponent(order.number), {
       cache: 'no-store', headers: { 'Idempotency-Key': order.key },
     });
-    if (!response.ok) return;
+    if (version !== onlinePaymentVersion || paymentRequestOrder === order.number) return;
+    if (!response.ok) {
+      note(response.status === 401 ? 'برای ادامه پرداخت، دوباره وارد پنل مدیریت شوید و به این صفحه برگردید.' :
+        'پرداخت آنلاین برای این سفارش در دسترس نیست. کد پیگیری: HTTP_'+response.status);return;
+    }
     const mode = await response.json();
-    if (!mode.mock && !mode.live && !mode.sandbox) return;
-    const button = $('onlinePayment');
-    button.hidden = false;
-    if (mode.live) button.textContent = 'پرداخت آنلاین با زیبال';
-    if (mode.sandbox) button.textContent = 'ورود به درگاه آزمایشی زیبال';
+    if (!mode.mock && !mode.live && !mode.sandbox) {
+      note('پرداخت آنلاین برای این سفارش مجاز نشده است؛ محدودیت درگاه باید برای همین شماره سفارش بررسی شود.'); return;
+    }
+    $('paymentOrderSummary').textContent='شماره سفارش '+order.number+' · مبلغ نهایی '+money(order.total);
+    $('onlinePaymentStatus').textContent=mode.sandbox ? 'این درگاه آزمایشی است.' : order.hasPayment ?
+      'ادامه همان سفارش؛ وضعیت تراکنش قبلی پیش از انتقال، در سرور بررسی می‌شود.' : 'روش پرداخت را انتخاب کنید، سپس وارد درگاه شوید.';
+    radio.checked=false;choice.hidden=false;
+    radio.onchange=()=>{button.disabled=!radio.checked;};
     button.onclick = async () => {
+      if (button.disabled || !radio.checked) return;
+      paymentRequestOrder = order.number;
       button.disabled = true;
+      radio.disabled = true;
+      note('در حال دریافت پاسخ درگاه؛ این صفحه را دوباره ارسال نکنید.');
       try {
         const response = await checkoutWrite('/api/payment/request/' + encodeURIComponent(order.number), {
           method: 'POST', headers: { 'Idempotency-Key': order.key },
         });
         const result = await response.json();
-        if (!response.ok) throw Error(result.error || 'پرداخت آغاز نشد.');
+        if (!response.ok) throw Error((result.error || 'پرداخت آغاز نشد.')+' کد پیگیری: '+(result.code || 'HTTP_'+response.status));
         if ((mode.live || mode.sandbox) && result.status === 'OPEN' &&
             /^https:\/\/gateway\.zibal\.ir\/start\/[1-9]\d{0,15}$/.test(result.url)) {
           location.assign(result.url);
@@ -426,13 +475,15 @@ async function showOnlinePayment(order) {
           location.assign(result.url);
           return;
         }
-        $('onlinePaymentStatus').textContent = 'نتیجه درخواست پرداخت نیاز به بررسی دارد.';
-      } catch (error) { $('onlinePaymentStatus').textContent = error.message; }
-      finally { button.disabled = false; }
+        note(result.status === 'PAID' ? 'پرداخت این سفارش قبلاً تأیید شده است.' :
+          'نتیجه درخواست پرداخت نیاز به بررسی دارد؛ سفارش یا پرداخت جدید ثبت نکنید. کد پیگیری: '+(result.code || 'PAYMENT_REVIEW'));
+      } catch (error) { note(error.message+' نتیجه همان درخواست باید بررسی شود؛ پرداخت جدید ثبت نکنید.'); }
+      // Unknown responses must not turn a second click into a fresh attempt.
     };
-  } catch {}
+    radio.disabled=false;
+  } catch { note('ارتباط برای بررسی روش پرداخت برقرار نشد؛ شماره سفارش را نگه دارید و همین صفحه را دوباره بررسی کنید.'); }
 }
-try { void showOnlinePayment(JSON.parse(sessionStorage.getItem('motif-card-order'))); } catch {}
+try { const order=JSON.parse(sessionStorage.getItem('motif-card-order'));if(order)void showOnlinePayment(order); } catch {}
 
 async function refreshTrackingAvailability() {
   let available = false;

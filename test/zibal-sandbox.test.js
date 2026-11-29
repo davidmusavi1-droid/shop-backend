@@ -183,10 +183,11 @@ test('failed or unreachable sandbox verification cannot turn callback success in
 test('sandbox frontend follows only the official payment page URL', async () => {
   const source = fs.readFileSync(path.join(__dirname, '../public/store.js'), 'utf8');
   const writeSource = source.slice(source.indexOf('async function checkoutWrite('), source.indexOf('async function showCheckout('));
-  const functionSource = source.slice(source.indexOf('async function showOnlinePayment(order)'), source.lastIndexOf('try { void showOnlinePayment'));
+  const functionSource = source.slice(source.indexOf('async function showOnlinePayment(order)'), source.lastIndexOf('try { const order=JSON.parse'));
   for (const url of ['https://gateway.zibal.ir/start/123', 'https://gateway.zibal.ir.attacker.test/start/123', 'javascript:alert(1)']) {
-    const button = {}, status = {}, destinations = [];
-    const context = { Date, Headers, $, location: { assign: value => destinations.push(value) },
+    const button = {}, status = {}, radio = {}, choice = {}, destinations = [];
+    const context = { Date, Headers, $, money: value => String(value), paymentRequestOrder: null, onlinePaymentVersion: 0,
+      location: { assign: value => destinations.push(value) },
       fetch: async (path, options) => {
         if (path === '/api/admin/session') return { ok: true, json: async () => ({ csrf: 'fixture-csrf' }) };
         if (path.includes('/request/')) {
@@ -196,10 +197,12 @@ test('sandbox frontend follows only the official payment page URL', async () => 
         }
         return { ok: true, json: async () => path.includes('availability') ? { sandbox: true } : { status: 'OPEN', url } };
       } };
-    function $(id) { return id === 'onlinePayment' ? button : status; }
+    function $(id) { return ({ onlinePayment: button, zibalChoice: radio, paymentChoice: choice })[id] || status; }
     vm.runInNewContext(writeSource + functionSource + '\nthis.show = showOnlinePayment;', context);
     await context.show({ number: orderId, key: requestKey, expiry: new Date(Date.now() + 60000).toISOString() });
-    assert.equal(button.hidden, false);
+    assert.equal(choice.hidden, false);
+    assert.equal(button.disabled, true);
+    radio.checked = true; radio.onchange();
     await button.onclick();
     assert.deepEqual(destinations, url === 'https://gateway.zibal.ir/start/123' ? [url] : []);
   }
