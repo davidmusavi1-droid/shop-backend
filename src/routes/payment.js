@@ -60,6 +60,11 @@ const handle = action => async (req, res) => {
     res.status(error.statusCode || 503).json({ error: error.statusCode ? error.message : 'پرداخت نیاز به بررسی دارد' });
   }
 };
+router.get('/pilot-order', requireAdmin, handle(async (req, res) => {
+  const order = await require('../lib/pilot-checkout').pilotCheckout(prisma, res.locals.live);
+  if (!order) return res.sendStatus(404);
+  res.json(order);
+}));
 router.post('/request/:orderId', customerAccess, handle(async (req, res) => {
   if (process.env.MOTIF_ZIBAL_REQUESTS_DISABLED === 'true') {
     return res.status(503).json({ code: 'NEW_PAYMENT_REQUESTS_DISABLED' });

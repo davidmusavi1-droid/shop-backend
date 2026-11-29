@@ -32,6 +32,7 @@ jobs:
       - run: node test/admin-browser.cjs
       - run: node test/structure-browser.cjs
       - run: node test/storefront.cjs
+      - run: node test/payment-flow-browser.cjs
       - run: node test/measurement-browser.cjs
       - run: node test/upload-browser.cjs
       - run: node test/content-browser.cjs
