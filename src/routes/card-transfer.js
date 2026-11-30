@@ -137,16 +137,18 @@ router.post('/orders/:id/review', admin, handle(async (req, res) => {
   if (typeof approved !== 'boolean') throw fail(400, 'نتیجه بررسی نامعتبر است');
   const orderId = req.params.id;
   await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT set_config('motif.oms_actor', 'ADMIN', true)`;
     const payment = await tx.payment.findUnique({
       where: { orderId }, select: {
-        id: true, amount: true, order: { select: { totalPrice: true } },
+        id: true, amount: true, isSuccessful: true, order: { select: { totalPrice: true } },
         cardTransfer: { select: { reviewedAt: true, rejected: true } },
       },
     });
     if (!payment?.cardTransfer) throw fail(404, 'رسید پیدا نشد');
     if (payment.cardTransfer.reviewedAt && payment.cardTransfer.rejected === !approved) return;
+    if (payment.isSuccessful) throw fail(409, 'پرداخت قبلاً تأیید شده است');
     if (payment.amount !== payment.order.totalPrice) throw fail(409, 'مبلغ پرداخت با سفارش مطابقت ندارد');
-    const claimed = await tx.order.updateMany({ where: { id: orderId, status: 'PENDING' }, data: { status: approved ? 'PAID' : 'CANCELED' } });
+    const claimed = await tx.order.updateMany({ where: { id: orderId, status: 'PENDING', payment: { isSuccessful: false } }, data: { status: approved ? 'PAID' : 'CANCELED' } });
     if (claimed.count !== 1) {
       const review = await tx.cardTransfer.findUnique({ where: { paymentId: payment.id }, select: { reviewedAt: true, rejected: true } });
       if (review?.reviewedAt && review.rejected === !approved) return;
@@ -168,9 +170,10 @@ router.post('/orders/:id/review', admin, handle(async (req, res) => {
 router.patch('/orders/:id/shipment', admin, handle(async (req, res) => {
   const shipmentTrackingCode = req.body?.shipmentTrackingCode?.trim?.();
   if (typeof shipmentTrackingCode !== 'string' || !/^[\p{L}\d -]{4,80}$/u.test(shipmentTrackingCode)) throw fail(400, 'کد رهگیری نامعتبر است');
-  const changed = await prisma.order.updateMany({
-    where: { id: req.params.id, status: 'SHIPPED', checkout: { isNot: null } },
-    data: { shipmentTrackingCode },
+  const changed = await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT set_config('motif.oms_actor', 'ADMIN', true)`;
+    return tx.order.updateMany({ where: { id: req.params.id, status: 'SHIPPED', checkout: { isNot: null } },
+      data: { shipmentTrackingCode } });
   });
   if (!changed.count) throw fail(409, 'ابتدا وضعیت سفارش را به ارسال‌شده تغییر دهید');
   res.json({ shipmentTrackingCode });

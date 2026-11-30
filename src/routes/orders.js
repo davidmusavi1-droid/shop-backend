@@ -115,7 +115,12 @@ router.patch('/:id/status', requireAdmin, async (req, res, next) => {
     if (!['CANCELED', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(status)) {
       throw fail(400, 'وضعیت نامعتبر است');
     }
+    if (status !== 'CANCELED') {
+      await require('../lib/oms-orders').advance(prisma, req.params.id, { stage: status }, status === 'SHIPPED');
+      return res.json(await prisma.order.findUnique({ where: { id: req.params.id } }));
+    }
     const order = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT set_config('motif.oms_actor', 'ADMIN', true)`;
       const current = await tx.order.findUnique({ where: { id: req.params.id }, include: { items: true } });
       if (!current) throw fail(404, 'سفارش پیدا نشد');
       if (current.status === status) return current;
