@@ -10,3 +10,5 @@ input[type=checkbox],input[type=radio]{accent-color:#28584b}
 fieldset,details,.workspace,main{min-width:0}
 table{font-size:.9rem}
 @media(max-width:859px){.preview-switch{padding:.5rem;gap:.25rem}.preview-switch .btn{flex:1;font-size:.75rem}input,select,textarea{max-width:100%}}
+
+input[type=checkbox],input[type=radio]{position:relative;z-index:1;flex-shrink:0;pointer-events:auto}
