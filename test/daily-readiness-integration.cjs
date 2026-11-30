@@ -65,7 +65,7 @@ async function main() {
   if(process.env.MOTIF_TABLER_BROWSER==='1'){
     app.use('/tabler-preview',require('../src/lib/tabler-preview').router());
     app.get('/admin.html',(req,res)=>res.redirect('/tabler-preview/'));
-    app.get('/smart-panel/',(req,res)=>res.redirect('/tabler-preview/dossiers'));
+    app.get('/smart-panel/',(req,res)=>res.redirect('/tabler-preview/dossiers'+req.url.slice(req.path.length)));
   }
   app.use(express.static('public'));
   app.use((req,res,next)=>{if(fault==='cancel'&&req.path.endsWith('/ai/c2/analyze'))res.once('close',()=>cancelGate.resolve());next();});
