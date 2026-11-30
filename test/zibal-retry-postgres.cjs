@@ -10,7 +10,7 @@ assert.equal(process.env.DATABASE_URL, 'postgresql://motif_retry:retry_fixture_o
 const p = new PrismaClient();
 let time = Date.now(), next = 7000000000, requests = 0;
 const responses = new Map();
-let requestError = false, pauseInquiry, verify201 = false;
+let requestError = false, verify201 = false;
 const gateway = {
   async request(amount) {
     requests++;
@@ -21,7 +21,6 @@ const gateway = {
     return { result: 100, trackId: id };
   },
   async inquiry(id) {
-    if (pauseInquiry) await pauseInquiry;
     const r = responses.get(id);
     if (r instanceof Error) throw r;
     return r;
@@ -154,9 +153,85 @@ async function run() {
   const expired = await Promise.all([service().expire(expiry.orderId, expiry.key), service().expire(expiry.orderId, expiry.key)]);
   assert.ok(expired.some(x => x.status === 'EXPIRED')); assert.equal(await stock(expiry), 1);
   await service().expire(expiry.orderId, expiry.key); assert.equal(await stock(expiry), 1);
-  const eleven = await fixture(); failed(eleven.first); time += TTL;
-  assert.equal((await service().expire(eleven.orderId, eleven.key)).status, 'PENDING'); assert.equal(await stock(eleven), 0);
-  console.log('PASS only valid expired pending inquiry releases inventory, exactly once');
+  console.log('PASS expired pending inquiry releases inventory exactly once');
+
+  const mixed = await fixture(); failed(mixed.first); time += TTL - 1;
+  assert.equal((await service().expire(mixed.orderId, mixed.key)).code, 'TRACK_NOT_EXPIRED');
+  assert.equal(await stock(mixed), 0);
+  time += 1;
+  assert.equal((await service().start(mixed.orderId, mixed.key)).status, 'OPEN');
+  time += TTL - 1;
+  assert.equal((await service().expire(mixed.orderId, mixed.key)).code, 'TRACK_NOT_EXPIRED');
+  assert.equal(await stock(mixed), 0);
+  time += 1;
+  const mixedCalls = requests;
+  assert.equal((await service().expire(mixed.orderId, mixed.key)).status, 'EXPIRED');
+  assert.equal((await service().expire(mixed.orderId, mixed.key)).status, 'EXPIRED');
+  assert.equal((await p.order.findUniqueOrThrow({ where: { id: mixed.orderId } })).status, 'CANCELED');
+  assert.equal(await p.payment.count({ where: { orderId: mixed.orderId, isSuccessful: true } }), 0);
+  assert.equal(await stock(mixed), 1);
+  assert.equal(requests, mixedCalls);
+  console.log('PASS expired status 11 and -1 inquiries release the same reservation only once');
+
+  for (const reply of [
+    new Error('inquiry timeout'), { result: 203 },
+    { result: 100, status: 11, amount: 999999, paidAt: null, verifiedAt: null },
+    { result: 100, status: 11, amount: 1000000, paidAt: null },
+    { result: 100, status: -1, amount: 999999 },
+    { result: 100, status: 11, amount: 1000000, paidAt: null, verifiedAt: null, refNumber: 9 },
+  ]) {
+    const held = await fixture(); time += TTL; responses.set(held.first, reply);
+    assert.equal((await service().expire(held.orderId, held.key)).code, 'PAYMENT_REVIEW');
+    assert.equal((await p.order.findUniqueOrThrow({ where: { id: held.orderId } })).status, 'PENDING');
+    assert.equal(await stock(held), 0);
+  }
+  console.log('PASS ambiguous replies, amount mismatches and payment evidence retain inventory');
+
+  const conflicting = await fixture(); time += TTL;
+  responses.set(conflicting.first, { result: 100, status: 2, amount: 1000000 });
+  assert.equal((await service().expire(conflicting.orderId, conflicting.key)).code, 'PAYMENT_REVIEW');
+  failed(conflicting.first);
+  assert.equal((await service().expire(conflicting.orderId, conflicting.key)).code, 'PAYMENT_REVIEW');
+  assert.equal(await stock(conflicting), 0);
+  console.log('PASS a later expired status 11 cannot override earlier payment evidence');
+
+  for (const result of [100, 201]) {
+    const verifiedReply = await fixture(); time += TTL;
+    const attempt = await p.zibalPaymentAttempt.findUniqueOrThrow({ where: { trackId: verifiedReply.first } });
+    await p.zibalAttemptEvent.create({ data: { attemptId: attempt.id, operation: 'verify', response: { result } } });
+    failed(verifiedReply.first);
+    assert.equal((await service().expire(verifiedReply.orderId, verifiedReply.key)).code, 'PAYMENT_REVIEW');
+    assert.equal(await stock(verifiedReply), 0);
+  }
+  console.log('PASS earlier successful verify results retain stock even without confirmed settlement');
+
+  const settling = await fixture(); time += TTL;
+  let releaseInquiry;
+  const waitForInquiry = new Promise(resolve => { releaseInquiry = resolve; });
+  let markInquiryEntered;
+  const inquiryEntered = new Promise(resolve => { markInquiryEntered = resolve; });
+  const settlingService = createRetryPayment(p, {
+    ...gateway,
+    async inquiry() {
+      markInquiryEntered();
+      await waitForInquiry;
+      return { result: 100, status: 1, amount: 1000000 };
+    },
+  }, options);
+  const settlement = settlingService.verify(settling.first);
+  await inquiryEntered;
+  try {
+    assert.equal((await service().expire(settling.orderId, settling.key)).code, 'PAYMENT_BUSY');
+    assert.equal(await stock(settling), 0);
+  } finally {
+    releaseInquiry();
+  }
+  assert.equal((await settlement).status, 'PAID');
+  failed(settling.first);
+  assert.equal((await service().expire(settling.orderId, settling.key)).code, 'NO_UNPAID_PAYMENT');
+  assert.equal((await p.order.findUniqueOrThrow({ where: { id: settling.orderId } })).status, 'PAID');
+  assert.equal(await stock(settling), 0);
+  console.log('PASS concurrent settlement and replay never restock a paid order');
 
   const eventRow = await p.zibalAttemptEvent.findFirstOrThrow();
   await assert.rejects(p.zibalAttemptEvent.update({ where: { id: eventRow.id }, data: { operation: 'TAMPER' } }));

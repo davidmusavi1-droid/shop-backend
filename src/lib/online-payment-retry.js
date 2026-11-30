@@ -1,7 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { fail } = require('./checkout');
 const { toRials, trackId } = require('./zibal');
-const { TTL, WINDOW, MAX_ATTEMPTS, evidence, auditResponse } = require('./zibal-retry-policy');
+const { TTL, WINDOW, MAX_ATTEMPTS, evidence, hasPaymentEvidence, auditResponse } = require('./zibal-retry-policy');
 
 function createRetryPayment(prisma, gateway, options = {}) {
   const now = options.now || (() => new Date());
@@ -83,8 +83,7 @@ function createRetryPayment(prisma, gateway, options = {}) {
     if (!attempt.trackId) return 'UNKNOWN';
     const response = await invoke(attempt, 'inquiry');
     const state = evidence(response, toRials(payment.amount), attempt.issuedAt, now());
-    if (state === 'UNKNOWN' && response?.result === 100 &&
-        ([1, 2].includes(response.status) || response.paidAt || response.verifiedAt || response.refNumber)) {
+    if (state === 'UNKNOWN' && hasPaymentEvidence(response)) {
       await prisma.zibalRetryGate.update({ where: { orderId: payment.orderId }, data: { blocked: true } });
     }
     if (state === 'PAID') return (await settle(payment, attempt)).status === 'PAID' ? 'PAID' : 'REVIEW';
@@ -209,8 +208,10 @@ function createRetryPayment(prisma, gateway, options = {}) {
     const owned = await prisma.checkoutReservation.findFirst({ where: { orderId, requestKey } });
     if (!owned) throw fail(404, 'سفارش پیدا نشد');
     return locked(orderId, async () => {
-      const payment = await prisma.payment.findUnique({ where: { orderId }, include: { zibalAttempt: true } });
+      const payment = await prisma.payment.findUnique({ where: { orderId },
+        include: { zibalAttempt: true, order: { select: { status: true } } } });
       if (!payment || payment.isSuccessful) return pending('NO_UNPAID_PAYMENT');
+      if (payment.order.status === 'CANCELED') return { status: 'EXPIRED' };
       const rows = await adopt(payment);
       if (!rows.length) return pending('PAYMENT_REVIEW');
       for (const row of rows) {
@@ -218,8 +219,16 @@ function createRetryPayment(prisma, gateway, options = {}) {
         const response = await invoke(row, 'inquiry');
         const state = evidence(response, toRials(payment.amount), row.issuedAt, now());
         if (state === 'PAID') return settle(payment, row);
-        // Release retains the original strict expired-pending-only contract.
-        if (state !== 'UNPAID' || response.status !== -1) return pending('PAYMENT_REVIEW');
+        if (state !== 'UNPAID') return pending('PAYMENT_REVIEW');
+      }
+      // A later unpaid reply cannot erase previously observed payment evidence.
+      const observations = await prisma.zibalAttemptEvent.findMany({
+        where: { attempt: { paymentId: payment.id }, operation: { in: ['inquiry', 'verify'] } },
+        select: { operation: true, response: true },
+      });
+      if (observations.some(({ operation, response }) =>
+        hasPaymentEvidence(response) || (operation === 'verify' && [100, 201].includes(response?.result)))) {
+        return pending('PAYMENT_REVIEW');
       }
       return prisma.$transaction(async tx => {
         const changed = await tx.order.updateMany({ where: { id: orderId, status: 'PENDING',
