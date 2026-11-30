@@ -227,7 +227,7 @@ function createRetryPayment(prisma, gateway, options = {}) {
         select: { operation: true, response: true },
       });
       if (observations.some(({ operation, response }) =>
-        hasPaymentEvidence(response) || (operation === 'verify' && response?.result === 201))) {
+        hasPaymentEvidence(response) || (operation === 'verify' && [100, 201].includes(response?.result)))) {
         return pending('PAYMENT_REVIEW');
       }
       return prisma.$transaction(async tx => {
