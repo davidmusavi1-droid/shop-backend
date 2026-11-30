@@ -195,6 +195,16 @@ async function run() {
   assert.equal(await stock(conflicting), 0);
   console.log('PASS a later expired status 11 cannot override earlier payment evidence');
 
+  for (const result of [100, 201]) {
+    const verifiedReply = await fixture(); time += TTL;
+    const attempt = await p.zibalPaymentAttempt.findUniqueOrThrow({ where: { trackId: verifiedReply.first } });
+    await p.zibalAttemptEvent.create({ data: { attemptId: attempt.id, operation: 'verify', response: { result } } });
+    failed(verifiedReply.first);
+    assert.equal((await service().expire(verifiedReply.orderId, verifiedReply.key)).code, 'PAYMENT_REVIEW');
+    assert.equal(await stock(verifiedReply), 0);
+  }
+  console.log('PASS earlier successful verify results retain stock even without confirmed settlement');
+
   const settling = await fixture(); time += TTL;
   let releaseInquiry;
   const waitForInquiry = new Promise(resolve => { releaseInquiry = resolve; });
