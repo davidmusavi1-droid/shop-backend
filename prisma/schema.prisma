@@ -229,6 +229,10 @@ model Order {
   payment Payment?
   checkout CheckoutReservation?
   shippingSnapshot OrderShippingSnapshot?
+  readyAt DateTime?
+  dispatchMethod String?
+  carrier String?
+  events OrderEvent[]
   shipmentTrackingCode String?
   zibalRetryGate ZibalRetryGate?
 }
@@ -453,4 +457,18 @@ model CourierOffer {
  details Json
  createdAt DateTime @default(now())
  @@id([requestId, revision])
+}
+
+model OrderEvent {
+  id           Int      @id @default(autoincrement())
+  orderId      String
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  kind         String
+  previous     String?
+  current      String
+  actor        String
+  trackingCode String?
+  createdAt    DateTime @default(now())
+
+  @@index([orderId, id])
 }

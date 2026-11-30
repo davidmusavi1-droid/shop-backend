@@ -104,33 +104,32 @@ router.get('/:id', requireAdmin, async (req, res, next) => {
   }
 });
 
-// PAID is reserved for a verified gateway callback.
-const transitions = {
-  PENDING: ['CANCELED'], PAID: ['PROCESSING'],
-  PROCESSING: ['SHIPPED'], SHIPPED: ['DELIVERED'],
-};
+// Payment settlement belongs to the gateway and card-review handlers.
 router.patch('/:id/status', requireAdmin, async (req, res, next) => {
   try {
     const { status } = req.body || {};
     if (!['CANCELED', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(status)) {
       throw fail(400, 'وضعیت نامعتبر است');
     }
+    if (status !== 'CANCELED') {
+      await require('../lib/oms-orders').advance(prisma, req.params.id, { stage: status }, status === 'SHIPPED');
+      return res.json(await prisma.order.findUnique({ where: { id: req.params.id } }));
+    }
     const order = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT set_config('motif.oms_actor', 'ADMIN', true)`;
       const current = await tx.order.findUnique({ where: { id: req.params.id }, include: { items: true } });
       if (!current) throw fail(404, 'سفارش پیدا نشد');
       if (current.status === status) return current;
-      if (!(transitions[current.status] || []).includes(status)) throw fail(409, 'تغییر وضعیت مجاز نیست');
+      if (current.status !== 'PENDING') throw fail(409, 'تغییر وضعیت مجاز نیست');
       const changed = await tx.order.updateMany({
-        where: { id: current.id, status: current.status, ...(status === 'CANCELED' && { payment: null }) }, data: { status },
+        where: { id: current.id, status: current.status, payment: null }, data: { status },
       });
       if (changed.count !== 1) throw fail(409, 'وضعیت سفارش تغییر کرده است؛ دوباره تلاش کنید');
-      if (status === 'CANCELED') {
-        if (await tx.payment.findUnique({ where: { orderId: current.id } })) {
-          throw fail(409, 'پرداخت در حال بررسی است');
-        }
-        for (const item of current.items.sort((a, b) => a.variantId.localeCompare(b.variantId))) {
-          await tx.variant.update({ where: { id: item.variantId }, data: { stock: { increment: item.quantity } } });
-        }
+      if (await tx.payment.findUnique({ where: { orderId: current.id } })) {
+        throw fail(409, 'پرداخت در حال بررسی است');
+      }
+      for (const item of current.items.sort((a, b) => a.variantId.localeCompare(b.variantId))) {
+        await tx.variant.update({ where: { id: item.variantId }, data: { stock: { increment: item.quantity } } });
       }
       return tx.order.findUnique({ where: { id: current.id } });
     });

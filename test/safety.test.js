@@ -54,7 +54,7 @@ test('stock reservation is conditional and conflicts reject the order', async ()
 test('cancellation returns reserved stock once, repeated cancellation is harmless', async () => {
   const current = { id: 'o1', status: 'PENDING', items: [{ variantId: 'v1', quantity: 2 }] };
   let restored = 0;
-  const tx = { order: {
+  const tx = { $queryRaw: async sql => assert.match(sql[0], /set_config/), order: {
     findUnique: async () => current,
     updateMany: async ({ data }) => { current.status = data.status; return { count: 1 }; },
   }, payment: { findUnique: async () => null }, variant: { update: async ({ data }) => { restored += data.stock.increment; } } };
