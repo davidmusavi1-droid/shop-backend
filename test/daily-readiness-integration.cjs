@@ -168,6 +168,7 @@ async function main() {
     assert.equal(await page.locator('[data-key=identityHistory]').inputValue(),'متن دستی محصول محفوظ');
     assert.equal(await page.locator('[data-key=identityDesign]').inputValue(),'فلسفهٔ طراحی تأییدشده');
     assert.equal((await db.product.findUnique({where:{id:product.id}})).identityDesign,null);
+    if(process.env.MOTIF_TABLER_BROWSER==='1') console.log('OVERFLOW',await page.locator('body').evaluate(b=>[...b.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>321||e.getBoundingClientRect().left < -1).slice(0,15).map(e=>({tag:e.tagName,id:e.id,cl:e.className,w:e.getBoundingClientRect().width}))));
     assert.equal(await page.locator('html').evaluate(e=>e.scrollWidth),320);
     await page.locator('#save').click();await page.locator('#saveSuccess').waitFor();
     await context.close();
