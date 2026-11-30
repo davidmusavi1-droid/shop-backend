@@ -56,6 +56,7 @@ module.exports = async function testOms(orderId, variantId, snapshot) {
     const row = await get(item);
     assert.deepEqual(row.history.map(e => e.current), ['PENDING','PAID','PROCESSING','READY','SHIPPED','DELIVERED']);
     assert.ok(row.history.slice(2).every(e => e.actor === 'ADMIN'));
+    assert.equal(row.payment.state, 'PAID');
     assert.equal(row.payment.method, 'CARD_TRANSFER');
     assert.equal(row.items[0].variant.id, variantId);
     assert.ok(row.shipping.shippedAt && row.shipping.deliveredAt);
@@ -72,6 +73,26 @@ module.exports = async function testOms(orderId, variantId, snapshot) {
     assert.equal(uncertain.payment.attempts.length, 1);
     assert.equal(uncertain.payment.legacyAttempt.trackId, '7000123456');
     assert.equal((await get('/orders?stage=PENDING&paid=false&q=' + online.id)).orders[0].id, online.id);
+    const issuedAt = new Date(Date.now() - 3600000);
+    const unpaid = status => ({ operation: 'inquiry', response: { result: 100, status,
+      amount: totalPrice * 10, paidAt: null, verifiedAt: null } });
+    const expired = await db.order.create({ data: { ...customer, totalPrice, status: 'CANCELED',
+      zibalRetryGate: { create: { blocked: true } },
+      payment: { create: { amount: totalPrice, zibalAttempt: { create: { state: 'OPEN', trackId: '7000223456' } },
+        zibalAttempts: { create: [11, -1].map((status, i) => ({
+          sequence: i + 1, trackId: String(7000223456 + i), issuedAt, state: 'UNPAID',
+          events: { create: unpaid(status) },
+        })) } } } }, include: { payment: { include: { zibalAttempts: true } } } });
+    const readState = async () => (await get('/orders/' + expired.id)).payment.state;
+    assert.equal(await readState(), 'CLOSED_UNPAID');
+    assert.equal((await get('/orders?q=' + expired.id)).orders[0].payment.state, 'CLOSED_UNPAID');
+    const attemptId = expired.payment.zibalAttempts[0].id;
+    await db.zibalPaymentAttempt.update({ where: { id: attemptId }, data: { state: 'OPEN' } });
+    assert.equal(await readState(), 'REVIEW');
+    await db.zibalPaymentAttempt.update({ where: { id: attemptId }, data: { state: 'UNPAID' } });
+    await db.zibalAttemptEvent.create({ data: { attemptId, operation: 'verify', response: { result: 201 }, createdAt: issuedAt } });
+    assert.equal(await readState(), 'REVIEW');
+    console.log('PASS OMS closed unpaid, unresolved attempt, historical verify evidence and paid projection');
     console.log('PASS OMS HTTP auth, CSRF, payment mismatch, guarded transitions, concurrent dispatch, audit and frozen stock/fee');
   } finally {
     await new Promise(resolve => server.close(resolve));

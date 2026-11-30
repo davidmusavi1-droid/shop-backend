@@ -1,27 +1,26 @@
 const { fail } = require('./checkout');
 const { uuid } = require('./order-tracking');
-const { evidence } = require('./zibal-retry-policy');
+const { evidence, hasPaymentEvidence } = require('./zibal-retry-policy');
 
 const stages = ['PENDING', 'PAID', 'PROCESSING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELED'];
 const activePaid = ['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
 const delivery = { fullName: true, phone: true, province: true, city: true, address: true,
   postalCode: true, expiresAt: true, shippingFee: true };
 const attempt = { sequence: true, trackId: true, issuedAt: true, state: true,
-  events: { where: { operation: { in: ['inquiry', 'inquiry_ERROR', 'SECOND_PAYMENT_EVIDENCE'] } },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1,
+  events: { where: { operation: { in: ['inquiry', 'inquiry_ERROR', 'SECOND_PAYMENT_EVIDENCE', 'verify', 'verify_ERROR'] } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: { operation: true, response: true, createdAt: true } } };
 const paymentFields = {
   amount: true, isSuccessful: true, refId: true, createdAt: true,
   cardTransfer: { select: { reviewedAt: true, rejected: true, bankTrackingCode: true, receiptDigest: true } },
   zibalAttempt: { select: { state: true, trackId: true } },
   zibalAttempts: { orderBy: { sequence: 'asc' }, select: attempt },
-  _count: { select: { zibalAttempts: { where: { events: { some: { operation: 'SECOND_PAYMENT_EVIDENCE' } } } } } },
 };
 const summary = {
   id: true, createdAt: true, status: true, totalPrice: true, readyAt: true,
   checkout: { select: { fullName: true, phone: true } },
   customer: { select: { fullName: true, phone: true } },
-  zibalRetryGate: { select: { blocked: true } }, payment: { select: paymentFields },
+  payment: { select: paymentFields },
 };
 const detail = { ...summary, checkout: { select: delivery }, shipmentTrackingCode: true,
   dispatchMethod: true, carrier: true, shippingSnapshot: { select: { fee: true, details: true } },
@@ -35,6 +34,10 @@ function stage(row) {
   return row.status === 'PROCESSING' && row.readyAt ? 'READY' : row.status;
 }
 
+function latestInquiryOrAlert(events) {
+  return events.find(e => !['verify', 'verify_ERROR'].includes(e.operation));
+}
+
 function paymentView(row) {
   const p = row.payment;
   const paidOrder = activePaid.includes(row.status);
@@ -43,9 +46,15 @@ function paymentView(row) {
   const attempts = p.zibalAttempts;
   const online = Boolean(p.zibalAttempt || attempts.length);
   let review = p.amount !== row.totalPrice || paidOrder !== p.isSuccessful ||
-    p._count.zibalAttempts > 0 || Boolean(card && online) || Boolean(!p.isSuccessful && row.zibalRetryGate?.blocked);
+    Boolean(card && online) || Boolean(!p.isSuccessful && p.refId);
   for (const a of attempts) {
-    const last = a.events[0];
+    const last = latestInquiryOrAlert(a.events);
+    if (a.events.some(e => e.operation === 'SECOND_PAYMENT_EVIDENCE' || !p.isSuccessful &&
+        (hasPaymentEvidence(e.response) || e.operation === 'inquiry' && e.response?.result === 100 && e.response.amount !== p.amount * 10 || e.operation === 'verify' && [100, 201].includes(e.response?.result)))) review = true;
+    if (!p.isSuccessful && a.state === 'PAID') review = true;
+    if (row.status === 'CANCELED' && (a.state !== 'UNPAID' || !a.trackId || !a.issuedAt ||
+        a.events[0]?.operation !== 'inquiry' ||
+        evidence(last?.response, p.amount * 10, a.issuedAt, last?.createdAt) !== 'UNPAID')) review = true;
     const reply = last?.response;
     if (last?.operation === 'SECOND_PAYMENT_EVIDENCE' ||
         (last?.operation === 'inquiry' && reply?.result === 100 && reply.amount !== p.amount * 10) ||
@@ -53,11 +62,18 @@ function paymentView(row) {
           last?.operation === 'inquiry_ERROR' || last?.operation === 'inquiry' &&
           !['UNPAID', 'OPEN'].includes(evidence(reply, p.amount * 10, a.issuedAt, last.createdAt))))) review = true;
   }
-  if (!p.isSuccessful && ['REVIEW', 'VERIFYING'].includes(p.zibalAttempt?.state)) review = true;
+  // The legacy row can mirror an expired retry track while still marked OPEN.
+  const legacy = p.zibalAttempt;
+  if (row.status === 'CANCELED' && !card && (
+      attempts.length === 0 && legacy?.state !== 'EXPIRED' ||
+      legacy && legacy.state !== 'EXPIRED' &&
+      !(legacy.state === 'OPEN' && legacy.trackId && attempts.some(a => a.trackId === legacy.trackId))
+  )) review = true;
+  if (!p.isSuccessful && ['PAID', 'REVIEW', 'VERIFYING'].includes(p.zibalAttempt?.state)) review = true;
   if (card && (card.reviewedAt ? p.isSuccessful === card.rejected : p.isSuccessful)) review = true;
   let state = 'PENDING';
   if (review) state = 'REVIEW';
-  else if (p.isSuccessful) state = 'CONFIRMED';
+  else if (p.isSuccessful) state = 'PAID';
   else if (card) state = card.rejected ? 'REJECTED' : 'AWAITING_REVIEW';
   else if (row.status === 'CANCELED') state = 'CLOSED_UNPAID';
   return { state, method: card ? 'CARD_TRANSFER' : online ? 'ZIBAL' : null, amount: p.amount,
@@ -75,7 +91,7 @@ function orderView(row, full = false) {
     bankTrackingCode: card.bankTrackingCode, hasReceipt: Boolean(card.receiptDigest || !card.bankTrackingCode) };
   if (p) {
     payment.legacyAttempt = p.zibalAttempt;
-    payment.attempts = p.zibalAttempts.map(({ events, ...a }) => ({ ...a, latestInquiryOrAlert: events[0] || null }));
+    payment.attempts = p.zibalAttempts.map(({ events, ...a }) => ({ ...a, latestInquiryOrAlert: latestInquiryOrAlert(events) || null }));
   }
   const timestamp = status => row.events.find(e => e.kind === 'STATUS' && e.current === status)?.createdAt || null;
   return { ...base, recipient: row.checkout || row.customer, items: row.items, history: row.events,
@@ -143,7 +159,7 @@ async function advance(db, id, input, legacyDispatch = false) {
     const row = await tx.order.findUnique({ where: { id }, select: { ...summary, carrier: true,
       dispatchMethod: true, shipmentTrackingCode: true, shippingSnapshot: { select: { details: true } } } });
     if (!row) throw fail(404, 'سفارش پیدا نشد');
-    if (paymentView(row).state !== 'CONFIRMED') throw fail(409, 'پرداخت نیازمند بررسی است');
+    if (paymentView(row).state !== 'PAID') throw fail(409, 'پرداخت نیازمند بررسی است');
     if (stage(row) === target) {
       if (shipment && Object.entries(shipment).some(([k,v]) => row[k] !== v)) throw fail(409, 'مشخصات مرسوله متفاوت است');
       return { stage: target };
