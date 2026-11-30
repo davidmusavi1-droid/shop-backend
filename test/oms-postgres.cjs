@@ -34,7 +34,7 @@ module.exports = async function testOms(orderId, variantId, snapshot) {
     assert.equal((await patch({ stage: 'PROCESSING' })).status, 409);
     const { totalPrice } = await get(item);
     const payment = await db.payment.create({ data: { orderId, amount: totalPrice + 1, isSuccessful: true,
-      cardTransfer: { create: { reviewedAt: new Date(), bankTrackingCode: 'fixture-' + randomUUID() } } } });
+      cardTransfer: { create: { reviewedAt: new Date(), bankTrackingCode: String(Date.now()) } } } });
     await db.order.update({ where: { id: orderId }, data: { status: 'PAID' } });
     assert.equal((await get(item)).payment.state, 'REVIEW');
     assert.equal((await patch({ stage: 'PROCESSING' })).status, 409);
@@ -62,6 +62,16 @@ module.exports = async function testOms(orderId, variantId, snapshot) {
     assert.equal(row.shipping.checkoutFee, snapshot.fee);
     assert.equal((await db.variant.findUniqueOrThrow({ where: { id: variantId } })).stock, 0);
     assert.deepEqual(await db.orderShippingSnapshot.findUniqueOrThrow({ where: { orderId } }), snapshot);
+    const customer = await db.order.findUniqueOrThrow({ where: { id: orderId }, select: { customerId: true } });
+    const online = await db.order.create({ data: { ...customer, totalPrice,
+      payment: { create: { amount: totalPrice, zibalAttempt: { create: { state: 'OPEN', trackId: '7000123456' } },
+        zibalAttempts: { create: { sequence: 1, state: 'UNKNOWN', events: { create: { operation: 'inquiry_ERROR', response: {} } } } } } } } });
+    const uncertain = await get('/orders/' + online.id);
+    assert.equal(uncertain.payment.state, 'REVIEW');
+    assert.equal(uncertain.payment.method, 'ZIBAL');
+    assert.equal(uncertain.payment.attempts.length, 1);
+    assert.equal(uncertain.payment.legacyAttempt.trackId, '7000123456');
+    assert.equal((await get('/orders?stage=PENDING&paid=false&q=' + online.id)).orders[0].id, online.id);
     console.log('PASS OMS HTTP auth, CSRF, payment mismatch, guarded transitions, concurrent dispatch, audit and frozen stock/fee');
   } finally {
     await new Promise(resolve => server.close(resolve));
