@@ -42,6 +42,8 @@ async function run(){
   assert.equal((await p.variant.findUniqueOrThrow({where:{id:items[0].variantId}})).stock,0);
   await assert.rejects(p.shippingTariff.update({where:{id:second.id},data:{source:'tamper'}}));
   await assert.rejects(p.orderShippingSnapshot.update({where:{orderId:order.orderNumber},data:{fee:1}}));
+  const pendingOrder = await require('../src/lib/oms-orders').get(p, order.orderNumber);
+  assert.equal(pendingOrder.payment.state, 'NONE');
   await require('./oms-postgres.cjs')(order.orderNumber, items[0].variantId, frozen);
   console.log('PASS accepted amount and tariff snapshot stay immutable across later changes and order replay; exact rial conversion');
 }
