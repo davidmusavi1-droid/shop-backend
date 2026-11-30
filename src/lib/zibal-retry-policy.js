@@ -4,10 +4,14 @@ const MAX_ATTEMPTS = 3;
 
 // Zibal support, supplied by the owner on 2026-11-20: after 30 minutes an
 // unpaid track cannot later succeed; statuses 1 and 2 are payment evidence.
-// Keep this narrow: only the confirmed status-11 retry is added here.
+function hasPaymentEvidence(response) {
+  return Boolean(response?.result === 100 &&
+    ([1, 2].includes(response.status) || response.paidAt || response.verifiedAt || response.refNumber));
+}
+
 function evidence(response, amount, issuedAt, now) {
   if (response?.result !== 100 || response.amount !== amount) return 'UNKNOWN';
-  if ([1, 2].includes(response.status) || response.paidAt || response.verifiedAt || response.refNumber) {
+  if (hasPaymentEvidence(response)) {
     return response.status === 1 ? 'PAID' : 'REVIEW';
   }
   const elapsed = issuedAt && now.getTime() - issuedAt.getTime() >= TTL;
@@ -26,4 +30,4 @@ function auditResponse(value) {
   return safe;
 }
 
-module.exports = { TTL, WINDOW, MAX_ATTEMPTS, evidence, auditResponse };
+module.exports = { TTL, WINDOW, MAX_ATTEMPTS, evidence, hasPaymentEvidence, auditResponse };
