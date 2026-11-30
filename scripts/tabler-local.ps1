@@ -38,7 +38,7 @@ if($Action -ne 'Start'){
  }
  exit
 }
-if(Test-Path '.env'){throw 'Use a fresh branch ZIP without a .env file.'}
+if((Test-Path '.env') -or (Test-Path 'prisma/.env')){throw 'Use a fresh branch ZIP without a .env file.'}
 if(!(Test-Path $data)){New-Item -ItemType Directory $data|Out-Null;[IO.File]::WriteAllText("$data\owner",'MOTIF-TABLER-LOCAL-1')}
 Check-Home
 if(Test-Path "$data\server.pid"){throw 'Use Stop-Tabler before starting again.'}
@@ -66,7 +66,7 @@ if(!(Test-Path "$data\pg\PG_VERSION")){
  Remove-Item -LiteralPath "$data\pw"
 }
 if(!(Test-Path "$data\pg\postmaster.pid")){
- $pgProcess=Start-Process "$pg\postgres.exe" -ArgumentList @('-D',('\"'+ "$data\pg" +'\"'),'-h','127.0.0.1','-p','59473') -WindowStyle Hidden -RedirectStandardError "$data\pg.log" -PassThru
+ $pgProcess=Start-Process "$pg\postgres.exe" -ArgumentList @('-D',('"'+ "$data\pg" +'"'),'-h','127.0.0.1','-p','59473') -WindowStyle Hidden -RedirectStandardError "$data\pg.log" -PassThru
  Start-Sleep -Seconds 3
  if($pgProcess.HasExited){throw 'PostgreSQL startup failed. See pg.log'}
 }
