@@ -124,9 +124,13 @@ async function run() {
   const failed = await fixture(reply(11), reply(1), { result: 100 }, TTL + 1000);
   await callback(failed, '&success=1&status=1'); await local(failed, false);
   assert.deepEqual(failed.state.calls, ['inquiry']);
-  assert.equal((await createRetryPayment(p, gateway).expire(failed.orderId, failed.key)).status, 'PENDING');
-  await local(failed, false);
   console.log('PASS status 11 never verifies or releases inventory in callback');
+  assert.equal((await createRetryPayment(p, gateway).expire(failed.orderId, failed.key)).status, 'EXPIRED');
+  assert.equal((await p.order.findUniqueOrThrow({ where: { id: failed.orderId } })).status, 'CANCELED');
+  assert.equal((await p.payment.findUniqueOrThrow({ where: { id: failed.paymentId } })).isSuccessful, false);
+  assert.equal((await p.variant.findUniqueOrThrow({ where: { id: failed.variantId } })).stock, 1);
+  assert.deepEqual(failed.state.calls, ['inquiry', 'inquiry']);
+  console.log('PASS explicit expiry restocks after a separate valid status-11 inquiry');
 
   const delayed = await fixture(reply(2), reply(1), { result: 100 }, TTL + 1000);
   // Model a late callback for an older attempt while a newer attempt exists.
