@@ -80,7 +80,7 @@ if($LASTEXITCODE){throw 'Prisma generation failed'}
 & .\node_modules\.bin\prisma.cmd db push --skip-generate
 if($LASTEXITCODE){throw 'Isolated schema preparation failed'}
 if(!(Test-Path "$data\tls.json")){
- & $node -e "const fs=require('fs');const c=require('selfsigned').generate([{name:'commonName',value:'127.0.0.1'}],{days:30,keySize:2048,extensions:[{name:'subjectAltName',altNames:[{type:7,ip:'127.0.0.1'}]}]});fs.writeFileSync('.tabler-local/tls.json',JSON.stringify({key:c.private,cert:c.cert}));"
+ & $node -e "const fs=require('fs');const c=require('selfsigned').generate([{name:'commonName',value:'127.0.0.1'}],{days:30,keySize:2048,algorithm:'sha256',extensions:[{name:'subjectAltName',altNames:[{type:7,ip:'127.0.0.1'}]}]});fs.writeFileSync('.tabler-local/tls.json',JSON.stringify({key:c.private,cert:c.cert}));"
  if($LASTEXITCODE){throw 'Local TLS preparation failed'}
 }
 [IO.File]::WriteAllText("$data\LOGIN.txt","https://127.0.0.1:4188/tabler-preview/\r\n"+$cfg.admin)
