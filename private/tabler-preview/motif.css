@@ -1,0 +1,12 @@
+:root{--tblr-font-sans-serif:inherit;--tblr-primary:#28584b;--tblr-primary-rgb:40,88,75}
+[hidden]{display:none!important}
+body{background:var(--tblr-bg-surface-secondary,#f6f8fb);color:#182433;text-align:start}
+.preview-switch{display:flex;gap:.5rem;flex-wrap:wrap;padding:.75rem 1rem;background:#fff;border-bottom:1px solid #dce1e7}
+.preview-switch .btn{font-size:.85rem}
+.card{border:1px solid #dce1e7;box-shadow:0 1px 2px #18243308}
+.form-control,.form-select{font-family:inherit;min-height:2.75rem;text-align:start}
+.btn{font-family:inherit;white-space:normal}
+input[type=checkbox],input[type=radio]{accent-color:#28584b}
+fieldset,details,.workspace,main{min-width:0}
+table{font-size:.9rem}
+@media(max-width:859px){.preview-switch{padding:.5rem;gap:.25rem}.preview-switch .btn{flex:1;font-size:.75rem}input,select,textarea{max-width:100%}}

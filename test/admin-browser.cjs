@@ -132,6 +132,12 @@ const site = require("../public/site-content");
         }
         return route.fulfill({ json: p });
       }
+      if (process.env.MOTIF_TABLER_BROWSER === '1' && u.pathname.startsWith('/tabler-preview/')) {
+        const name=u.pathname.split('/').pop();
+        const file=name==='tabler.css' ? require.resolve('@tabler/core/dist/css/tabler.rtl.min.css')
+          : path.join(__dirname,'../private/tabler-preview',name);
+        return route.fulfill({contentType:name.endsWith('.js')?'application/javascript':'text/css',body:fs.readFileSync(file)});
+      }
       const filename =
           u.pathname === "/admin.html" ? "admin.html" : u.pathname.slice(1),
         file = path.join(__dirname, "../public", filename);
@@ -144,7 +150,8 @@ const site = require("../public/site-content");
             : filename.endsWith(".woff2")
               ? "font/woff2"
               : "text/html",
-        body: fs.readFileSync(file),
+        body: process.env.MOTIF_TABLER_BROWSER === '1' && u.pathname === '/admin.html'
+          ? require('../src/lib/tabler-preview').render(fs.readFileSync(file,'utf8')) : fs.readFileSync(file),
       });
     });
     const pf = (k) =>
@@ -166,6 +173,10 @@ const site = require("../public/site-content");
     };
     await require('./session-fixture.cjs').mockBrowserSession(page);
     await page.goto("https://motif.test/admin.html");
+    if(process.env.MOTIF_TABLER_BROWSER==='1'){
+      await page.locator('.preview-switch').waitFor();
+      assert(await page.locator('link[href="/tabler-preview/tabler.css"]').count());
+    }
     await page.locator("#token").fill("test");
     await page.locator("#loginForm button").click();
     await page.locator("#dashboard").waitFor({ state: "visible" });

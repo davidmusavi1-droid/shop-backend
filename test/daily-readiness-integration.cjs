@@ -61,7 +61,13 @@ const edit=p=>({...p,variants:p.variants.map(v=>({...v,expectedStock:v.stock}))}
 
 async function main() {
   assert.equal((await db.$queryRaw`SELECT current_database() AS name`)[0].name,'motif_test');
-  const app=express();app.use(express.json());app.use(express.static('public'));
+  const app=express();app.use(express.json());
+  if(process.env.MOTIF_TABLER_BROWSER==='1'){
+    app.use('/tabler-preview',require('../src/lib/tabler-preview').router());
+    app.get('/admin.html',(req,res)=>res.redirect('/tabler-preview/'));
+    app.get('/smart-panel/',(req,res)=>res.redirect('/tabler-preview/dossiers'));
+  }
+  app.use(express.static('public'));
   app.use((req,res,next)=>{if(fault==='cancel'&&req.path.endsWith('/ai/c2/analyze'))res.once('close',()=>cancelGate.resolve());next();});
   app.use('/api/admin/session',require('../src/routes/admin-session')(requireAdmin.sessions));
   app.use('/smart-panel',assets(true));
