@@ -5,6 +5,7 @@ Set-Location -LiteralPath $repo
 $data=Join-Path $repo '.tabler-local'
 $pg='C:\Program Files\PostgreSQL\18\bin'
 $node=(Get-Command node.exe -ErrorAction SilentlyContinue).Source
+if(!(Get-Command npm.cmd -ErrorAction SilentlyContinue)){throw 'Install Node.js 22 LTS with npm from nodejs.org first.'}
 if(!$node){throw 'Install Node.js 22 LTS from nodejs.org first.'}
 if(!(Test-Path "$pg\postgres.exe")){throw 'Install PostgreSQL 18 from postgresql.org/download/windows first.'}
 function Check-Home {

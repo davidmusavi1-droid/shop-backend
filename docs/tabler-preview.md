@@ -1,3 +1,5 @@
+Windows owners should use [the Persian launcher guide](tabler-local-fa.md). Double-click Start-Tabler.cmd in a fresh branch ZIP. It supplies HTTPS loopback, isolated PostgreSQL, local images and synthetic-only editor routes.
+
 # MOTIF Tabler pilot 3.1–3.2
 
 The pilot uses @tabler/core 1.4.0 (MIT), installed as a pinned development dependency.
@@ -22,8 +24,8 @@ CSS remains for application-specific layout and image interactions.
 
 The product editor retains N/A+/A/B/C, defect checks, trouser and torso measurements,
 SINGLE/MULTI variants, prices, stock, image order, edit preservation and draft save.
-The dossier editor supplies durable draft, review, approval and explicit publication
-through the existing smart-panel store API. These are two linked editors. They do
+The dossier editor supplies durable draft, review and approval through the existing
+smart-panel store API. Explicit publication stays in the product editor. These are two linked editors. They do
 not introduce a new approval rule for the legacy product API. Multi-variant dossier
 support remains bounded by the existing smart-panel implementation.
 
