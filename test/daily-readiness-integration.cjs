@@ -139,7 +139,7 @@ async function main() {
     await context.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
     const page=await context.newPage();await page.goto(origin+'/admin.html');
     await page.locator('#token').fill(process.env.ADMIN_TOKEN);await page.locator('#loginForm button').click();
-    await page.locator('#recent article').filter({hasText:'Daily synthetic fixture'}).getByRole('button',{name:'ویرایش',exact:true}).click();
+    await page.locator(process.env.MOTIF_TABLER_BROWSER==='1'?'#recent tbody tr':'#recent article').filter({hasText:'Daily synthetic fixture'}).getByRole('button',{name:'ویرایش',exact:true}).click();
     const open=async()=>{await page.locator('#openC22').click();return page.frameLocator('#c22Frame');};
     let frame=await open();
     await frame.locator('#section-analysis summary').click();
