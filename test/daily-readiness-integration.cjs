@@ -61,7 +61,13 @@ const edit=p=>({...p,variants:p.variants.map(v=>({...v,expectedStock:v.stock}))}
 
 async function main() {
   assert.equal((await db.$queryRaw`SELECT current_database() AS name`)[0].name,'motif_test');
-  const app=express();app.use(express.json());app.use(express.static('public'));
+  const app=express();app.use(express.json());
+  if(process.env.MOTIF_TABLER_BROWSER==='1'){
+    app.use('/tabler-preview',require('../src/lib/tabler-preview').router());
+    app.get('/admin.html',(req,res)=>res.redirect('/tabler-preview/'));
+    app.get('/smart-panel/',(req,res)=>res.redirect('/tabler-preview/dossiers'+req.url.slice(req.path.length)));
+  }
+  app.use(express.static('public'));
   app.use((req,res,next)=>{if(fault==='cancel'&&req.path.endsWith('/ai/c2/analyze'))res.once('close',()=>cancelGate.resolve());next();});
   app.use('/api/admin/session',require('../src/routes/admin-session')(requireAdmin.sessions));
   app.use('/smart-panel',assets(true));
@@ -133,7 +139,7 @@ async function main() {
     await context.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
     const page=await context.newPage();await page.goto(origin+'/admin.html');
     await page.locator('#token').fill(process.env.ADMIN_TOKEN);await page.locator('#loginForm button').click();
-    await page.locator('#recent article').filter({hasText:'Daily synthetic fixture'}).getByRole('button',{name:'ویرایش',exact:true}).click();
+    await page.locator(process.env.MOTIF_TABLER_BROWSER==='1'?'#recent tbody tr':'#recent article').filter({hasText:'Daily synthetic fixture'}).getByRole('button',{name:'ویرایش',exact:true}).click();
     const open=async()=>{await page.locator('#openC22').click();return page.frameLocator('#c22Frame');};
     let frame=await open();
     await frame.locator('#section-analysis summary').click();
@@ -162,6 +168,7 @@ async function main() {
     assert.equal(await page.locator('[data-key=identityHistory]').inputValue(),'متن دستی محصول محفوظ');
     assert.equal(await page.locator('[data-key=identityDesign]').inputValue(),'فلسفهٔ طراحی تأییدشده');
     assert.equal((await db.product.findUnique({where:{id:product.id}})).identityDesign,null);
+    if(process.env.MOTIF_TABLER_BROWSER==='1') console.log('OVERFLOW',await page.locator('body').evaluate(b=>[...b.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>321||e.getBoundingClientRect().left < -1).slice(0,15).map(e=>({tag:e.tagName,id:e.id,cl:e.className,w:e.getBoundingClientRect().width}))));
     assert.equal(await page.locator('html').evaluate(e=>e.scrollWidth),320);
     await page.locator('#save').click();await page.locator('#saveSuccess').waitFor();
     await context.close();

@@ -16,6 +16,10 @@ const ordersRouter = require('./routes/orders');
 const paymentRouter = require('./routes/payment');
 
 const app = express();
+if (process.env.MOTIF_TABLER_PREVIEW === 'true') {
+  if (!smartTest) throw new Error('Tabler preview requires the isolated smart-panel test environment');
+  app.use('/tabler-preview', require('./lib/tabler-preview').router());
+}
 app.use(cors());
 app.use(express.json({limit:'256kb'}));
 

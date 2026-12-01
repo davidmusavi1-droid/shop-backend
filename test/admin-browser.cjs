@@ -3,6 +3,7 @@ const { chromium } = require("playwright"),
   path = require("path"),
   assert = require("node:assert/strict");
 const site = require("../public/site-content");
+const previewDirectory=path.join(require("node:os").tmpdir(),"motif-admin-previews");
 (async () => {
   const browser = await chromium.launch({
     headless: true,
@@ -132,6 +133,15 @@ const site = require("../public/site-content");
         }
         return route.fulfill({ json: p });
       }
+      if (process.env.MOTIF_TABLER_BROWSER === '1' && u.pathname.startsWith('/tabler-preview/')) {
+        const name=u.pathname.split('/').pop();
+        if(['admin.js','admin-fields.js'].includes(name)){
+          return route.fulfill({contentType:'application/javascript',body:require('../src/lib/tabler-preview').script(name,fs.readFileSync(path.join(__dirname,'../public',name),'utf8'))});
+        }
+        const file=name==='tabler.css' ? require.resolve('@tabler/core/dist/css/tabler.rtl.min.css') : name==='tabler.js' ? require.resolve('@tabler/core/dist/js/tabler.min.js')
+          : path.join(__dirname,'../private/tabler-preview',name);
+        return route.fulfill({contentType:name.endsWith('.js')?'application/javascript':'text/css',body:fs.readFileSync(file)});
+      }
       const filename =
           u.pathname === "/admin.html" ? "admin.html" : u.pathname.slice(1),
         file = path.join(__dirname, "../public", filename);
@@ -144,7 +154,8 @@ const site = require("../public/site-content");
             : filename.endsWith(".woff2")
               ? "font/woff2"
               : "text/html",
-        body: fs.readFileSync(file),
+        body: process.env.MOTIF_TABLER_BROWSER === '1' && u.pathname === '/admin.html'
+          ? require('../src/lib/tabler-preview').render(fs.readFileSync(file,'utf8')) : fs.readFileSync(file),
       });
     });
     const pf = (k) =>
@@ -166,6 +177,14 @@ const site = require("../public/site-content");
     };
     await require('./session-fixture.cjs').mockBrowserSession(page);
     await page.goto("https://motif.test/admin.html");
+    if(process.env.MOTIF_TABLER_BROWSER==='1'){
+      await page.locator('.preview-switch').waitFor();
+      assert.equal(await page.locator('html').getAttribute('data-bs-theme'),'dark');
+      await page.locator('[data-appearance]').click();
+      assert.equal(await page.locator('html').getAttribute('data-bs-theme'),'light');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('tabler-theme')),'light');
+      assert(await page.locator('link[href="/tabler-preview/tabler.css"]').count());
+    }
     await page.locator("#token").fill("test");
     await page.locator("#loginForm button").click();
     await page.locator("#dashboard").waitFor({ state: "visible" });
@@ -173,17 +192,29 @@ const site = require("../public/site-content");
       await page.locator("#stats .stat strong").first().innerText(),
       "۱",
     );
+    if(process.env.MOTIF_TABLER_BROWSER==='1'){
+      await page.reload();
+      assert.equal(await page.locator('html').getAttribute('data-bs-theme'),'light');
+      await page.locator("#dashboard").waitFor({state:'visible'});
+      await page.locator('[data-appearance]').click();
+      assert.equal(await page.locator('html').getAttribute('data-bs-theme'),'dark');
+      await page.locator('.mobile-menu').click();
+      await page.locator('#previewDrawer.show').waitFor();
+      await page.locator('#previewDrawer [data-bs-dismiss]').click();
+      await page.locator('#previewDrawer').waitFor({state:'hidden'});
+      assert.equal(await page.locator('#recent table tbody tr').count(),1);
+    }
     assert(await page.locator("#mobileNav").isVisible());
     assert(!(await page.locator(".sidebar").isVisible()));
-    fs.mkdirSync("/tmp/motif-admin-previews", { recursive: true });
+    fs.mkdirSync(previewDirectory, { recursive: true });
     await page.screenshot({
-      path: "/tmp/motif-admin-previews/MOTIF-dashboard-mobile.png",
+      path: path.join(previewDirectory,"MOTIF-dashboard-mobile.png"),
       fullPage: true,
     });
     await page.setViewportSize({ width: 1440, height: 1000 });
     assert(await page.locator(".sidebar").isVisible());
     await page.screenshot({
-      path: "/tmp/motif-admin-previews/MOTIF-dashboard-desktop.png",
+      path: path.join(previewDirectory,"MOTIF-dashboard-desktop.png"),
       fullPage: true,
     });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -324,12 +355,12 @@ const site = require("../public/site-content");
     assert.equal(payload.variants[0].sleeveFromNeckCm, 75);
     assert.deepEqual(payload.images, fixture.images);
     await page.screenshot({
-      path: "/tmp/motif-admin-previews/MOTIF-editor-mobile.png",
+      path: path.join(previewDirectory,"MOTIF-editor-mobile.png"),
       fullPage: true,
     });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({
-      path: "/tmp/motif-admin-previews/MOTIF-editor-desktop.png",
+      path: path.join(previewDirectory,"MOTIF-editor-desktop.png"),
       fullPage: true,
     });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -358,19 +389,19 @@ const site = require("../public/site-content");
     await nav("محصولات");
     await page.locator("#search").fill("MOTIF-TEST");
     await page.locator("#gradeFilter").selectOption("A");
-    assert.equal(await page.locator("#list article").count(), 2);
+    assert.equal(await page.locator(process.env.MOTIF_TABLER_BROWSER === "1" ? "#list tbody tr" : "#list article").count(), 2);
     await page.locator("#gradeFilter").selectOption("");
     await page.locator("#categoryFilter").selectOption("شلوار");
-    assert.equal(await page.locator("#list article").count(), 1);
+    assert.equal(await page.locator(process.env.MOTIF_TABLER_BROWSER === "1" ? "#list tbody tr" : "#list article").count(), 1);
     await page.locator("#categoryFilter").selectOption("");
     await page.locator("#search").fill("");
     await page.screenshot({
-      path: "/tmp/motif-admin-previews/MOTIF-products-mobile.png",
+      path: path.join(previewDirectory,"MOTIF-products-mobile.png"),
       fullPage: true,
     });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({
-      path: "/tmp/motif-admin-previews/MOTIF-products-desktop.png",
+      path: path.join(previewDirectory,"MOTIF-products-desktop.png"),
       fullPage: true,
     });
     for (const width of [360, 390, 768, 1024, 1440]) {
