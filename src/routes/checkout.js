@@ -8,6 +8,7 @@ const shipping = require('../lib/destination-shipping');
 const shippingPolicy = require('../lib/shipping-policy');
 const postpaid = require('../lib/postpaid-shipping');
 const { randomUUID } = require('node:crypto');
+const owner = require('../lib/checkout-owner');
 const router = express.Router();
 
 // Tracking remains available for existing orders when new checkout is paused.
@@ -91,13 +92,17 @@ router.post('/shipping/quote', handle(async (req, res) => {
 
 router.post('/orders', handle(async (req, res) => {
   const input = checkout.checkoutInput(req.body, req.get('Idempotency-Key'));
-  if (require('../lib/commerce-v2').enabled()) {
+  const commerce = require('../lib/commerce-v2').enabled();
+  if (commerce) owner.sameOrigin(req);
+  if (commerce && req.get('X-Customer-CSRF')) {
     const session=await require('../lib/customer-account').requireCustomer(req,prisma);
     input.accountPhone=session.phone;
     input.requestHash=require('node:crypto').createHash('sha256').update(input.requestHash+':'+session.phone).digest('hex');
   }
   await checkout.releaseExpired(prisma);
-  res.status(201).json(await checkout.reserve(prisma, input));
+  const order = await checkout.reserve(prisma, input);
+  if (commerce && !input.accountPhone) owner.setGuestOrder(res, order.orderNumber, input.requestKey);
+  res.status(201).json(order);
 }));
 
 module.exports = router;

@@ -62,10 +62,10 @@ function createTracking({ prisma, provider, secret, now = Date.now }) {
       if (!match || claimed.count !== 1) return null;
       const order = await prisma.order.findUnique({
         where: { id: challenge.orderId },
-        select: { id: true, status: true, totalPrice: true, shipmentTrackingCode: true, payment: { select: { isSuccessful: true } } },
+        select: { id: true, status: true, readyAt: true, totalPrice: true, shipmentTrackingCode: true, payment: { select: { isSuccessful: true } } },
       });
       return order && {
-        orderNumber: order.id, status: order.status, totalPrice: order.totalPrice,
+        orderNumber: order.id, status: order.status === 'PROCESSING' && order.readyAt ? 'READY' : order.status, totalPrice: order.totalPrice,
         shipmentTrackingCode: order.shipmentTrackingCode, paid: order.payment?.isSuccessful === true,
       };
     },

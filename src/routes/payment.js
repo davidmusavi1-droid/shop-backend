@@ -72,8 +72,7 @@ router.post('/request/:orderId', customerAccess, handle(async (req, res) => {
   const key = req.get('Idempotency-Key');
   if (!key || !/^[0-9a-f-]{36}$/.test(key)) return res.sendStatus(404);
   if(require('../lib/commerce-v2').enabled()){
-    const {phone}=await require('../lib/customer-account').requireCustomer(req,prisma);
-    if(!await prisma.order.findFirst({where:{id:req.params.orderId,accountPhone:phone},select:{id:true}}))return res.sendStatus(404);
+    await require('../lib/checkout-owner').requireOrderPaymentOwner(req,prisma,req.params.orderId);
   }
   const pilot = res.locals.live || res.locals.sandbox;
   if (pilot && !(await pilotOrder(req.params.orderId, key, pilot))) return res.sendStatus(404);
@@ -84,7 +83,7 @@ const verifyPayment = handle(async (req, res) => {
   const sandbox = res.locals.sandbox;
   if (Boolean(sandbox) !== (req.path === '/sandbox/verify')) return res.sendStatus(404);
   let orderNumber;
-  if (live || sandbox) {
+  if (live || sandbox || require('../lib/commerce-v2').enabled()) {
     const id = trackId(req.query.trackId);
     const legacy = id && await prisma.zibalAttempt.findFirst({
       where: { trackId: id, ...(live?.orderId ? { payment: { orderId: live.orderId } } : {}) }, select: { paymentId: true, payment: { select: { orderId: true } } },

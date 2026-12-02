@@ -98,7 +98,7 @@ for (const root of [$("desktopNav"), $("mobileNav")])
     ["dashboard", "داشبورد"],
     ["products", "محصولات"],
     ["create", "ثبت محصول"],
-    ["orders", "سفارش‌ها"], ["shipping", "ارسال و هماهنگی"], ["dossiers", "پرونده و تأیید"], ["appearance", "ظاهر و محتوای سایت"], ["settings", "تنظیمات مدیریت"],
+    ["dossiers", "پرونده و تأیید"], ["orders", "سفارش‌ها"], ["shipping", "ارسال و هماهنگی"], ["appearance", "ظاهر و محتوای سایت"], ["settings", "تنظیمات مدیریت"],
   ]) {
     const b = button(
       "",
@@ -965,6 +965,11 @@ $("clearC22").onclick = () => {
 };
 
 window.addEventListener("message", async (event) => {
+  if (event.origin === location.origin && event.source === $("dossierWorkspace").contentWindow &&
+      !$("dossiersPanel").hidden && event.data?.type === "motif-open-product-editor") {
+    openEditor();
+    return;
+  }
   if (event.origin !== location.origin || event.source !== $("c22Frame").contentWindow ||
       !$("c22Dialog").open || !["motif-c22-transfer", "motif-c22-specs", "motif-c22-gallery"].includes(event.data?.type) ||
       !/^[a-f0-9-]{36}$/.test(event.data.id) || !editing) return;

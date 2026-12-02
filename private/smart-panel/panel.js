@@ -114,6 +114,10 @@ function heading(title, subtitle, buttons="", over="میز کار MOTIF") {
 }
 function openPage(page, extra={}) {
   if(page==="new") {
+    if (window.parent !== window && location.pathname === "/tabler-preview/dossier-content") {
+      window.parent.postMessage({type:"motif-open-product-editor"}, location.origin);
+      return;
+    }
     withAction(async () => {
       const p=await requestPanel('/dossiers','POST',{id:crypto.randomUUID()});
       state.products.unshift(p);

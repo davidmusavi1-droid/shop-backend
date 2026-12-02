@@ -141,7 +141,7 @@ async function reserve(prisma, input) {
         shipping.fee = shippingQuote.shippingFee;
       }
       const totalPrice = orderTotal(shipping.fee, items);
-      if (input.accountPhone) {
+      if (require('./commerce-v2').enabled()) {
         const invoiceItems=[];
         for(const item of items){
           const v=await tx.variant.findUnique({where:{id:item.variantId},include:{product:true}});

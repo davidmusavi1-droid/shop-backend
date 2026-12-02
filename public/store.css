@@ -26,6 +26,15 @@ input::placeholder,.measure-panel .guide,.measure-panel .hint,.notice{color:var(
 .customer-guides{display:flex;flex-wrap:wrap;gap:16px;margin-block:20px}.customer-guide{max-width:760px;margin:auto;padding:24px}.customer-guide p{line-height:2}
 #postpaidAgreement{display:flex;align-items:flex-start;gap:10px}#postpaidAgreement[hidden]{display:none}
 #postpaidAgreement input{width:20px;height:20px;padding:0;flex:0 0 20px}
+.checkout-summary{margin-block:1rem;padding:1rem;border:1px solid currentColor;border-radius:.75rem}
+.checkout-summary h3{display:flex;align-items:center;gap:.45rem;margin:0}
+.checkout-summary p:empty{display:none}
+.checkout-summary dl{margin:0}
+.checkout-summary dl div{display:flex;justify-content:space-between;gap:.75rem;padding-block:.35rem}
+.checkout-summary dd{margin:0;text-align:end}
+.checkout-summary dl div:last-child{border-top:1px solid currentColor;font-weight:700}
+.checkout-conditions{display:grid;gap:.6rem;margin-block:1rem}
+#checkoutPaymentHint{margin-top:.4rem}
 .free-shipping{margin-block:1rem;padding:.8rem 1rem;border:1px solid currentColor;border-radius:.75rem}.free-shipping p{margin:0 0 .45rem}.free-shipping progress{display:block;width:100%;height:.65rem;accent-color:currentColor}
 
 /* Decorative Lucide icons use logical spacing; Persian text keeps its wrapping. */

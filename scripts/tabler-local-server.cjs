@@ -48,11 +48,7 @@ async function start(){
     app.use('/api/payment',require('../src/routes/payment'));
     app.use('/api/admin/oms/orders',admin,require('../src/routes/oms-orders'));
     app.use('/api/site',require('../src/routes/site-content'));
-    app.get('/invoices/:id',async(req,res)=>{
-      res.set({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'"});
-      try{const {phone}=await require('../src/lib/customer-account').requireCustomer(req,db);const i=await require('../src/lib/invoice').view(db,req.params.id,phone);if(!i)return res.sendStatus(404);res.type('html').send(require('../src/lib/invoice').render(i));}
-      catch(e){if(e.statusCode===401)return res.redirect('/account');res.sendStatus(e.statusCode||503);}
-    });
+    app.get('/invoices/:id', require('../src/routes/invoice')(db));
     app.use(require('../src/routes/storefront'));
     let running=false;setInterval(async()=>{if(running)return;running=true;try{await require('../src/lib/checkout').releaseExpired(db);}catch{console.error('Local reservation cleanup requires review');}finally{running=false;}},15000).unref();
   }

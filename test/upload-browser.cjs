@@ -40,7 +40,7 @@ const assert = require('node:assert/strict');
     await page.waitForFunction(() => document.querySelector('#message').textContent.includes('capturing'));
     assert.deepEqual(saved.images, ['https://images.test/3.webp', 'https://images.test/1.webp']);
     assert.deepEqual(saved.variants[0].itemImages, ['https://images.test/4.webp']);
-    await page.screenshot({ path: '/tmp/motif-upload-mobile.png', fullPage: true });
+    await page.screenshot({ path: require('node:path').join(require('node:os').tmpdir(), 'motif-upload-mobile.png'), fullPage: true });
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });
 

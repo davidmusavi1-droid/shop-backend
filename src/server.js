@@ -27,17 +27,7 @@ if(require('./lib/commerce-v2').enabled() && process.env.MOTIF_TABLER_PREVIEW!==
 app.use(cors());
 app.use(express.json({limit:'256kb'}));
 app.use('/api/account', require('./routes/customer-account')(prisma));
-app.get('/invoices/:id', async (req,res) => {
-  res.set({'Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow',
-    'Content-Security-Policy':"default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'"});
-  if (!require('./lib/commerce-v2').enabled()) return res.sendStatus(404);
-  try {
-    const {phone}=await require('./lib/customer-account').requireCustomer(req,prisma);
-    const data=await require('./lib/invoice').view(prisma,req.params.id,phone);
-    if (!data) return res.sendStatus(404);
-    res.type('html').send(require('./lib/invoice').render(data));
-  } catch(e) { if(e.statusCode===401)return res.redirect('/account');res.sendStatus(e.statusCode||503); }
-});
+app.get('/invoices/:id', require('./routes/invoice')(prisma));
 
 app.get('/health', async (req, res) => {
   try { await contentSchema.ready(prisma);res.json({ok:true,contentReady:true}); }

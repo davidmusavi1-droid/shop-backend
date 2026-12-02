@@ -44,11 +44,24 @@
   </div>
   <section id="shippingDetails" class="shipping-details" aria-label="شرایط ارسال">
   <div class="shipping-line"><svg class="shipping-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/shipping-icons.svg#clock"></use></svg><p id="shippingEta" aria-live="polite"></p></div>
-<div class="shipping-line"><svg class="shipping-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/shipping-icons.svg#wallet"></use></svg><p id="checkoutShipping" role="status" aria-live="polite"></p></div><button id="quoteShipping" type="button" hidden>مشاهده هزینه و شرایط ارسال</button>
+  <p id="courierContact">ارسال فوری تهران و کرج با هماهنگی <a href="tel:09101850629">۰۹۱۰۱۸۵۰۶۲۹</a></p>
+  <button id="quoteShipping" type="button" hidden>محاسبه هزینه ارسال</button>
   </section>
-  <p>ارسال فوری تهران و کرج با هماهنگی <a href="tel:09101850629">۰۹۱۰۱۸۵۰۶۲۹</a></p><a class="shipping-guide-link" href="/shipping-guide" target="_blank" rel="noopener">مطالعه کامل شرایط ارسال</a>
-  <label id="postpaidAgreement" hidden><input type="checkbox"><span>نشانی، روش ارسال، مبلغ نهایی و شرایط ارسال را بررسی و تأیید می‌کنم.</span></label>
-  <button class="primary">پرداخت</button>
+  <section class="checkout-summary" aria-labelledby="checkoutSummaryHeading">
+    <h3 id="checkoutSummaryHeading"><svg class="shipping-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><use href="/shipping-icons.svg#wallet"></use></svg>خلاصه مبلغ سفارش</h3>
+    <p id="checkoutShipping" role="status"></p>
+    <dl id="checkoutAmounts" hidden>
+      <div><dt>مبلغ کالاها</dt><dd id="checkoutGoodsTotal"></dd></div>
+      <div><dt>هزینه ارسال</dt><dd id="checkoutShippingFee"></dd></div>
+      <div><dt>جمع پرداخت</dt><dd id="checkoutPayable"></dd></div>
+    </dl>
+  </section>
+  <div class="checkout-conditions">
+    <a class="shipping-guide-link" href="/shipping-guide" target="_blank" rel="noopener">راهنمای شرایط ارسال</a>
+    <label id="postpaidAgreement" hidden><input type="checkbox"><span>نشانی، روش ارسال، مبلغ نهایی و شرایط ارسال را تأیید می‌کنم.</span></label>
+  </div>
+  <button class="primary" aria-describedby="checkoutPaymentHint">پرداخت</button>
+  <p id="checkoutPaymentHint" role="status" hidden></p>
 </form><p class="notice">پرداخت آنلاین هنوز فعال نشده است. افزودن به این سبد، کالا را رزرو نمی‌کند.</p><a class="button" href="/collection">افزودن کالای دیگر</a></section>
 <section id="contact" class="section" hidden><h1>ارتباط با MOTIF</h1><p>ما را دنبال کن یا از راه‌های ارتباطی زیر پیام بده.</p><p>تماس و هماهنگی ارسال: <a href="tel:09101850629">۰۹۱۰۱۸۵۰۶۲۹</a></p><div id="contactSocials" class="socials"></div><p id="contactEmpty" hidden>راه‌های ارتباطی به‌زودی اینجا ثبت می‌شوند.</p></section>
 <section id="trackingPage" class="section" hidden><h1>پیگیری سفارش</h1><details id="order-tracking">

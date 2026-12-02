@@ -190,11 +190,17 @@ function invalidateShipping() {
   const agreement=$('postpaidAgreement').querySelector('input');
   agreement.checked=false;agreement.required=false;$('postpaidAgreement').hidden=true;
   shippingQuote = null; $('guestCheckout').querySelector(':scope > button.primary').disabled = true;
-  $('checkoutShipping').textContent = postpaidCheckout ? 'پس از تکمیل نشانی، شرایط ارسال و مبلغ کالا را ببینید.' : 'پس از تکمیل مقصد، هزینه قطعی ارسال را محاسبه کنید.';
+  $('checkoutAmounts').hidden = true;
+  $('checkoutShipping').textContent = 'پس از تکمیل نشانی، هزینه ارسال را محاسبه کنید.';
+  $('checkoutPaymentHint').hidden = false;
+  $('checkoutPaymentHint').textContent = 'برای پرداخت، ابتدا هزینه ارسال را محاسبه کنید.';
 }
 $('guestCheckout').addEventListener('input', event => {
   if ($('postpaidAgreement').contains(event.target)) {
-    if(postpaidCheckout)$('guestCheckout').querySelector(':scope > button.primary').disabled=!shippingQuote||!event.target.checked;
+    if(postpaidCheckout) {
+      $('guestCheckout').querySelector(':scope > button.primary').disabled=!shippingQuote||!event.target.checked;
+      $('checkoutPaymentHint').hidden = event.target.checked;
+    }
     return;
   }
   if(!event.target.closest('#courierCoordination')&&event.target.getAttribute('aria-label')!=='روش ارسال') invalidateShipping();
@@ -222,7 +228,14 @@ $('quoteShipping').onclick = async () => {
     shippingQuote = {...q,body};
     agreement.checked=false;agreement.required=postpaidCheckout;
     $('postpaidAgreement').hidden=!postpaidCheckout;
-    $('checkoutShipping').textContent = q.shippingChargeMode ? q.terms+' جمع قابل پرداخت: '+money(q.totalPrice) : 'هزینه قطعی ارسال '+money(q.shippingFee)+' · جمع نهایی '+money(q.totalPrice)+' · دریافت هزینه اضافی بدون توافق شما مجاز نیست.';
+    $('checkoutShipping').textContent = q.terms || '';
+    $('checkoutGoodsTotal').textContent = money(q.goodsTotal ?? q.totalPrice - q.shippingFee);
+    $('checkoutShippingFee').textContent = q.shippingChargeMode === 'RECIPIENT_AT_DELIVERY'
+      ? 'جداگانه هنگام تحویل' : q.shippingFee === 0 ? 'رایگان' : money(q.shippingFee);
+    $('checkoutPayable').textContent = money(q.totalPrice);
+    $('checkoutAmounts').hidden = false;
+    $('checkoutPaymentHint').textContent = 'برای پرداخت، نشانی و شرایط ارسال را تأیید کنید.';
+    $('checkoutPaymentHint').hidden = !postpaidCheckout;
     updateShippingEstimate(q);
     const submit=form.querySelector(':scope > button.primary');submit.disabled=postpaidCheckout;
   } catch(error) { invalidateShipping();$('checkoutShipping').textContent=error.message; } finally { button.disabled=false; }
@@ -255,7 +268,7 @@ async function showCheckout(ticket, total) {
     if (ticket !== requestId || location.pathname !== '/cart') return;
     postpaidCheckout=['merchant-postal','postpaid'].includes(shippingConfig.mode);
     $('postpaidAgreement').hidden=true;$('postpaidAgreement').querySelector('input').required=false;
-    $('quoteShipping').textContent=postpaidCheckout?'نمایش خلاصه سفارش و ارسال':'محاسبه هزینه ارسال';
+    $('quoteShipping').textContent='محاسبه هزینه ارسال';
     if(shippingConfig.mode==='destination'||postpaidCheckout){
       destinationCheckout=true;destinationCities=shippingConfig.cities||{};
       const field=$('guestCheckout').elements.province;
@@ -300,8 +313,7 @@ $('guestCheckout').addEventListener('submit', async event => {
   }
   button.disabled = true;
   try {
-    const account=await window.MotifCustomer.ensure(form.elements.phone.value);
-    if(!account)return;
+    if (commerceV2) await window.MotifCustomer.current().catch(() => null);
     checkoutRequest = await MotifCheckoutState.request(body, sessionStorage);
     const response = await checkoutWrite('/api/checkout/orders', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': checkoutRequest.key }, body,
@@ -382,7 +394,7 @@ $('cardReceipt').addEventListener('submit', async event => {
 
 let trackingChallengeId;
 const trackingLabels = {
-  PENDING: 'در انتظار پرداخت', PAID: 'پرداخت‌شده', PROCESSING: 'در حال آماده‌سازی',
+  PENDING: 'در انتظار پرداخت', PAID: 'در صف آماده‌سازی', PROCESSING: 'در حال آماده‌سازی', READY: 'آماده ارسال',
   SHIPPED: 'ارسال‌شده', DELIVERED: 'تحویل‌شده', CANCELED: 'لغوشده',
 };
 const trackingDigits = value => value.trim().replace(/[۰-۹٠-٩]/g, digit =>
@@ -424,6 +436,11 @@ submitTracking('trackingVerify', 'verify', fields => ({
     trackingLabels[order.status], order.paid ? 'پرداخت تأیید شده' : 'پرداخت تأیید نشده',
     money(order.totalPrice), order.shipmentTrackingCode && 'کد مرسوله ' + order.shipmentTrackingCode,
   ].filter(Boolean).join(' · ');
+  if (order.invoiceAvailable) {
+    const link = el('a', 'مشاهده فاکتور');
+    link.href = '/invoices/' + encodeURIComponent(order.orderNumber);
+    $('trackingResult').append(document.createElement('br'), link);
+  }
   form.hidden = true;
   form.reset();
   trackingChallengeId = undefined;
@@ -524,7 +541,7 @@ function updateShippingEstimate(quote) {
  const threshold=quote?.freeShippingThreshold??(courier?(karaj?policy.karajFreeThreshold:policy.tehranFreeThreshold):policy.postalFreeThreshold);
  const postalAlwaysFree=!courier&&threshold===0;
  const panel=$('freeShippingProgress');
- panel.hidden=!cartNetGoodsTotal||!Number.isInteger(threshold)||(courier&&!karaj&&!tehran);
+  panel.hidden=commerceV2||!cartNetGoodsTotal||!Number.isInteger(threshold)||(courier&&!karaj&&!tehran);
  if(!panel.hidden){
   const meter=$('freeShippingMeter');
   const remaining=quote?.remainingForFreeShipping??Math.max(0,threshold-cartNetGoodsTotal);
@@ -533,4 +550,5 @@ function updateShippingEstimate(quote) {
  }
  const eta=quote?.eta||(courier?'':normal(f.province.value)==='البرز'?policy.postalLocalEta:policy.postalEta);
  $('shippingEta').textContent=eta?'زمان تقریبی: '+eta:'';
+ $('courierContact').hidden = commerceV2 && !courier;
 }

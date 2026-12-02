@@ -66,6 +66,9 @@ if($commerce){
  $env:MOTIF_ACCOUNT_PROVIDER='local-file'
  $env:MOTIF_ACCOUNT_ORIGIN='https://127.0.0.1:4188'
  $env:MOTIF_ACCOUNT_SECRET=$cfg.db+$cfg.admin
+ $env:MOTIF_TRACKING_PROVIDER='mock'
+ $env:MOTIF_TRACKING_MOCK_PHONE='09111111111'
+ $env:MOTIF_TRACKING_OTP_SECRET='tracking-'+$cfg.db+$cfg.admin
 }
 if(!(Test-Path 'node_modules\@tabler\core')){
  & npm.cmd install

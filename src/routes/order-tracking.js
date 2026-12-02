@@ -4,9 +4,18 @@ const { createMockProvider, createTracking, uuid } = require('../lib/order-track
 
 const router = express.Router();
 const { liveTrackingReady, createKavenegarProvider } = require('../lib/kavenegar');
+const mockReady = () => process.env.NODE_ENV === 'test' &&
+  process.env.MOTIF_TRACKING_PROVIDER === 'mock' &&
+  process.env.MOTIF_TRACKING_OTP_SECRET?.length >= 32 &&
+  /^09\d{9}$/.test(process.env.MOTIF_TRACKING_MOCK_PHONE || '');
+const localCapture = () => mockReady() && process.env.MOTIF_ACCOUNT_PROVIDER === 'local-file' &&
+  process.env.ADMIN_ORIGIN === 'https://127.0.0.1:4188';
+const captureCode = ({token}) => require('node:fs').writeFileSync(
+  require('node:path').resolve(__dirname, '../../.tabler-local/TRACKING-OTP.txt'), token, {mode:0o600},
+);
 router.get('/availability', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json({ available: liveTrackingReady() });
+  res.json({ available: localCapture() || liveTrackingReady() });
 });
 function handle(action) {
   return async (req, res) => {
@@ -21,9 +30,8 @@ router.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
   const secret = process.env.MOTIF_TRACKING_OTP_SECRET;
   const testPhone = process.env.MOTIF_TRACKING_MOCK_PHONE;
-  const mock = process.env.NODE_ENV === 'test' && process.env.MOTIF_TRACKING_PROVIDER === 'mock' &&
-    secret && secret.length >= 32 && /^09\d{9}$/.test(testPhone || '');
-  const provider = mock ? createMockProvider() : createKavenegarProvider();
+  const mock = mockReady();
+  const provider = mock ? createMockProvider(localCapture() ? captureCode : undefined) : createKavenegarProvider();
   if (!provider) return res.sendStatus(404);
   res.locals.testPhone = mock ? testPhone : null;
   res.locals.tracking = createTracking({ prisma, provider, secret });
@@ -50,6 +58,17 @@ router.post('/verify', handle(async (req, res) => {
   }
   const result = await res.locals.tracking.verify(challengeId, code);
   if (!result) return res.status(400).json({ error: 'کد نامعتبر یا منقضی است' });
+  if (require('../lib/commerce-v2').enabled() &&
+      req.get('Origin') === (process.env.MOTIF_ACCOUNT_ORIGIN || 'https://motifdress.com')) {
+    const order = await prisma.order.findFirst({
+      where: { id: result.orderNumber, accountPhone: null, invoice: { isNot: null } },
+      select: { id: true },
+    });
+    if (order) {
+      require('../lib/checkout-owner').setTrackedInvoice(res, order.id, process.env.MOTIF_TRACKING_OTP_SECRET);
+      result.invoiceAvailable = true;
+    }
+  }
   res.json(result);
 }));
 
