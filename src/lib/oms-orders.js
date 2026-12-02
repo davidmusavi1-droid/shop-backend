@@ -23,6 +23,7 @@ const summary = {
   payment: { select: paymentFields },
 };
 const detail = { ...summary, checkout: { select: delivery }, shipmentTrackingCode: true,
+  invoice: {select: {orderId: true}},
   dispatchMethod: true, carrier: true, shippingSnapshot: { select: { fee: true, details: true } },
   items: { select: { quantity: true, unitPrice: true,
     product: { select: { id: true, title: true, productCode: true, images: true } },
@@ -94,8 +95,9 @@ function orderView(row, full = false) {
     payment.attempts = p.zibalAttempts.map(({ events, ...a }) => ({ ...a, latestInquiryOrAlert: latestInquiryOrAlert(events) || null }));
   }
   const timestamp = status => row.events.find(e => e.kind === 'STATUS' && e.current === status)?.createdAt || null;
-  return { ...base, recipient: row.checkout || row.customer, items: row.items, history: row.events,
+  return { ...base, invoiceAvailable: Boolean(row.invoice), recipient: row.checkout || row.customer, items: row.items, history: row.events,
     shipping: { checkoutFee: row.shippingSnapshot?.fee ?? row.checkout?.shippingFee ?? null,
+      chargeMode: row.shippingSnapshot?.details?.shippingChargeMode ?? null, terms: row.shippingSnapshot?.details?.terms ?? '',
       checkoutMethod: row.shippingSnapshot?.details?.method ?? null, dispatchMethod: row.dispatchMethod,
       carrier: row.carrier, trackingCode: row.shipmentTrackingCode, readyAt: row.readyAt,
       shippedAt: timestamp('SHIPPED'), deliveredAt: timestamp('DELIVERED') } };

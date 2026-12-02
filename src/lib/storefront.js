@@ -65,7 +65,7 @@ function renderCollection(products,params=new URLSearchParams(),settings=site.de
     summary:type ? 'پوشاک دستهٔ '+type+' در MOTIF، همراه با اندازه‌های واقعی و وضعیت هر آیتم.' : HOME_DESCRIPTION,
     body:`<section class="section"><h1>${escape(title)}</h1><nav class="breadcrumb" aria-label="دسته‌بندی اصلی">${categoryLinks(products)}</nav><p>${list.length.toLocaleString('fa-IR')} محصول</p><div class="grid">${cards(list)}</div>${list.length?'':'<p>محصولی با این انتخاب پیدا نشد.</p>'}</section>`});
 }
-function renderUtility(kind,settings=site.defaults){return page({settings,pathname:'/'+kind,title:(kind==='contact'?'ارتباط با MOTIF':'سبد انتخاب‌ها')+' | MOTIF',body:kind==='contact'?`<h1>ارتباط با MOTIF</h1><div class="socials">${socials(settings)||'راه‌های ارتباطی هنوز ثبت نشده‌اند.'}</div>`:'<h1>سبد انتخاب‌ها</h1><p>برای نمایش سبد انتخاب‌ها، جاوااسکریپت را فعال کنید. پرداخت آنلاین هنوز فعال نشده است.</p>'});}
+function renderUtility(kind,settings=site.defaults){return page({settings,pathname:'/'+kind,title:({contact:'ارتباط با MOTIF',cart:'سبد انتخاب‌ها',account:'حساب من و سفارش‌ها',tracking:'پیگیری سفارش'})[kind]+' | MOTIF',body:kind==='contact'?`<h1>ارتباط با MOTIF</h1><div class="socials">${socials(settings)||'راه‌های ارتباطی هنوز ثبت نشده‌اند.'}</div>`:'<h1>سبد انتخاب‌ها</h1><p>برای نمایش سبد انتخاب‌ها، جاوااسکریپت را فعال کنید. پرداخت آنلاین هنوز فعال نشده است.</p>'});}
 function sitemap(products) {
   const stocked = products.filter(inStock);
   const categories = [...new Set(stocked.flatMap(catalog.categoriesOf))];

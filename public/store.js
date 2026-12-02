@@ -119,7 +119,7 @@ function metadata(p) {
  const category = collection ? MotifCatalog.collectionCategory(products, query) : '';
  const path = p ? '/products/'+encodeURIComponent(p.id) : collection ? MotifCatalog.categoryPath(category) : location.pathname;
  const title = p ? p.title+' | MOTIF' : collection ? MotifCatalog.categoryTitle(category)
-   : ({'/cart':'سبد انتخاب‌ها | MOTIF','/contact':'ارتباط با MOTIF | MOTIF'})[path] || 'MOTIF | پوشاک برای هر روز';
+   : ({'/cart':'سبد انتخاب‌ها | MOTIF','/contact':'ارتباط با MOTIF | MOTIF','/account':'حساب من و سفارش‌ها | MOTIF','/tracking':'پیگیری سفارش | MOTIF'})[path] || 'MOTIF | پوشاک برای هر روز';
  document.title = title;
  let canonical = document.querySelector('link[rel=canonical]');
  if (!canonical) {
@@ -334,8 +334,8 @@ async function presentPaymentOptions(order) {
   const choice=$('paymentChoice'),cardForm=$('cardReceipt');
   choice.querySelector('[data-card-choice]')?.remove();
   if(activeCardOrder){const label=el('label');label.dataset.cardChoice='true';const radio=el('input');radio.type='radio';radio.name='paymentMethod';radio.value='card';label.append(radio,document.createTextNode('کارت‌به‌کارت'));choice.insertBefore(label,$('onlinePayment'));choice.hidden=false;cardForm.hidden=true;
-    radio.onchange=()=>{cardForm.hidden=!radio.checked;$('onlinePayment').disabled=true;};
-    $('zibalChoice').addEventListener('change',()=>{cardForm.hidden=true;});
+    radio.onchange=()=>{cardForm.hidden=!radio.checked;$('onlinePayment').disabled=true;$('onlinePayment').hidden=radio.checked;$('onlinePaymentStatus').textContent='اطلاعات کارت مقصد را بررسی کنید؛ پس از واریز، تصویر رسید یا کد رهگیری بانکی را ثبت کنید.';};
+    $('zibalChoice').addEventListener('change',()=>{cardForm.hidden=true;$('onlinePayment').hidden=false;$('onlinePaymentStatus').textContent='برای ادامه، دکمه پرداخت و انتقال به درگاه را بزنید.';});
   }
   const invoiceLink=el('a','مشاهده فاکتور سفارش');invoiceLink.href='/invoices/'+encodeURIComponent(order.number);choice.querySelector('[data-invoice]')?.remove();invoiceLink.dataset.invoice='true';choice.append(invoiceLink);
   const target=!$('paymentChoice').hidden?$('paymentChoice'):!$('cardReceipt').hidden?$('cardReceipt'):$('onlinePaymentStatus');

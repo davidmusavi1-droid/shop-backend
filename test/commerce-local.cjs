@@ -70,7 +70,7 @@ async function main(){
   assert.equal(await db.customerNotification.count({where:{orderId:online.orderNumber,kind:'PAID'}}),1);
   // Admin UI: shared sidebar, order detail, settings separation, embedded dossiers.
   const adminPage=await admin.newPage();adminPage.on('pageerror',e=>errors.push(e.message));adminPage.on('dialog',d=>d.accept());await adminPage.goto(origin+'/tabler-preview/');
-  await adminPage.locator('#workspace').waitFor({state:'visible'});await adminPage.locator('#desktopNav [data-view=orders]').click();await adminPage.locator('#omsWorkspace article').first().waitFor();
+  await adminPage.locator('#workspace').waitFor({state:'visible'});await adminPage.locator('#desktopNav [data-view=orders]').click();await adminPage.locator('#omsWorkspace .oms-order').first().waitFor();
   fs.mkdirSync('test-results/commerce',{recursive:true});await adminPage.screenshot({path:'test-results/commerce/orders-desktop.png',fullPage:true});
   await adminPage.locator('#desktopNav [data-view=dossiers]').click();await adminPage.frameLocator('#dossierWorkspace').locator('#main').waitFor();assert.equal(await adminPage.frameLocator('#dossierWorkspace').locator('.sidebar').isVisible(),false);
   await adminPage.screenshot({path:'test-results/commerce/dossiers-desktop.png',fullPage:true});

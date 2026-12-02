@@ -20,7 +20,7 @@ const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toStr
 function eligible(){const f=form.elements,n=s=>s.trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک');return (n(f.province.value)==='تهران'&&n(f.city.value)==='تهران')||(n(f.province.value)==='البرز'&&n(f.city.value)==='کرج');}
 function sync(){
  if(window.MotifCommerceV2){
-   const allowed=eligible();select.options[1].disabled=!allowed;select.options[1].hidden=false;
+   const allowed=config?.courierEnabled&&eligible();select.options[1].disabled=!allowed;select.options[1].hidden=false;
    if(!allowed&&select.value==='COORDINATED_COURIER')select.value='POST_PISHTAZ';
    box.hidden=true;document.getElementById('quoteShipping').hidden=false;form.querySelector(':scope > button.primary').hidden=false;return;
  }

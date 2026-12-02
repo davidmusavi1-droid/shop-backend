@@ -12,7 +12,8 @@ async function load(){
  const refresh=E('button','تازه‌سازی تنظیمات و درخواست‌ها');refresh.type='button';refresh.onclick=()=>load().catch(e=>status.textContent=e.message);root.append(refresh);
  const settings=E('form');settings.append(E('h3','ارسال فوری'));
  field(settings,'supportPhone','شماره عمومی پشتیبانی',data.settings.supportPhone).required=false;
- for(const [n,t]of [['requestMinutes','انقضای درخواست، دقیقه (۱ تا ۱۴۴۰)'],['offerMinutes','اعتبار پیشنهاد، دقیقه (حداکثر ۳۰)'],['reservationMinutes','رزرو اولیه پس از پذیرش، ثابت ۳۰ دقیقه']])field(settings,n,t,data.settings[n],'number');
+ const legacyTiming=E('details');legacyTiming.append(E('summary','مهلت‌های درخواست قدیمی؛ تنظیمات پیشرفته'));settings.append(legacyTiming);
+ for(const [n,t]of [['requestMinutes','انقضای درخواست، دقیقه (۱ تا ۱۴۴۰)'],['offerMinutes','اعتبار پیشنهاد، دقیقه (حداکثر ۳۰)'],['reservationMinutes','رزرو اولیه پس از پذیرش، ثابت ۳۰ دقیقه']])field(legacyTiming,n,t,data.settings[n],'number');
  settings.elements.reservationMinutes.readOnly=true;settings.elements.reservationMinutes.min='30';settings.elements.reservationMinutes.max='30';
  const cutoff=field(settings,'courierCutoff','پایان پذیرش امروز، به وقت تهران',data.settings.courierCutoff,'time');cutoff.step='60';
  const enabled=field(settings,'courierEnabled','ارسال فوری برای شهر تهران و شهر کرج','','checkbox');enabled.required=false;enabled.checked=data.settings.courierEnabled;
@@ -45,7 +46,7 @@ async function load(){
  for(const e of data.orders)report.append(E('p',[e.orderId,e.method,e.destination?.city,'دریافت‌شده '+e.charged,'واقعی '+e.actualTotal,'اختلاف '+e.difference].join(' · ')));
  if(data.truncated)report.append(E('p','گزارش به ۵۰۰ سفارش محدود است؛ برای گزارش کامل خروجی اختصاصی لازم است.'));}
  const reportButton=E('button','گزارش اختلاف برای اصلاح تعرفه‌های آینده');reportButton.type='button';reportButton.onclick=()=>loadReport().catch(e=>status.textContent=e.message);
- root.append(audit,reportButton,report);
+ const costs=E('details');costs.append(E('summary','ثبت و گزارش هزینه واقعی ارسال (اختیاری)'),audit,reportButton,report);root.append(costs);
  const advanced=E('details');advanced.append(E('summary','ابزارهای قدیمی وزن و ابعاد؛ اختیاری و خارج از روند سفارش'));root.append(advanced);
  const weights=E('form');weights.append(E('h3','وزن واقعی محصول / تنوع'));
  const label=E('label','انتخاب کالا'),select=E('select');select.name='variantId';select.required=true;
@@ -64,7 +65,7 @@ async function load(){
  for(const[n,t]of [['tareGrams','وزن بسته‌بندی خالی، گرم'],['lengthMm','طول بسته نهایی، میلی‌متر'],['widthMm','عرض بسته نهایی، میلی‌متر'],['heightMm','ارتفاع بسته نهایی، میلی‌متر']])field(packing,n,t,'','number');
  const approved=field(packing,'approved','این ترکیب را واقعاً بسته‌بندی و اندازه‌گیری کرده‌ام','','checkbox');approved.checked=false;
  action(packing,'ذخیره بسته‌بندی',async()=>{const body={items:rows.map(r=>({variantId:r.choice.value,quantity:r.qty.valueAsNumber})),approved:approved.checked};for(const n of ['tareGrams','lengthMm','widthMm','heightMm'])body[n]=packing.elements[n].valueAsNumber;await api(base+'/packing-plans',{method:'POST',body:JSON.stringify(body)});await load();});
- root.append(packing,E('p',data.plans.length+' ترکیب بسته‌بندی تأییدشده ثبت است.'));
+ advanced.append(packing,E('p',data.plans.length+' ترکیب بسته‌بندی تأییدشده ثبت است.'));
  root.append(E('h3','درخواست‌های ارسال فوری'));
  for(const r of data.requests){const box=E('article');box.append(E('p',r.id+' · '+r.state+' · مهلت '+new Date(r.expiresAt).toLocaleString('fa-IR')));if(r.payload.deliveryDate)box.append(E('p','روز درخواستی: '+new Date(r.payload.deliveryDate+'T12:00:00Z').toLocaleDateString('fa-IR',{timeZone:'Asia/Tehran'})));const c=r.payload.customer;box.append(E('p',[c.fullName,c.phone,c.city,c.address].join(' · ')));box.append(E('p','اقلام: '+r.payload.items.map(x=>x.variantId+' × '+x.quantity).join('، ')));
  if(r.offer)box.append(E('p','پیشنهاد فعلی '+r.offer.totalPrice.toLocaleString('fa-IR')+' تومان · '+r.offer.eta));

@@ -66,7 +66,8 @@
   if(approve)approve.onclick=()=>document.getElementById('openC22')?.click();
   const drawer=document.getElementById('drawerNav');
   function fillDrawer(){
-    if(!drawer||drawer.children.length)return;
+    if(!drawer)return;
+    drawer.replaceChildren();
     document.querySelectorAll('#desktopNav .nav-button, #nav [data-page]').forEach(original=>{
       const clone=original.cloneNode(true);
       clone.onclick=()=>{original.click();document.querySelector('#previewDrawer [data-bs-dismiss]')?.click()};

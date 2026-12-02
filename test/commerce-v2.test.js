@@ -36,3 +36,14 @@ test('notifications remain disabled by default and ambiguous sends cannot be ret
  await deliver(db,{MOTIF_CUSTOMER_SMS_ENABLED:'true',KAVENEGAR_API_KEY:'a'.repeat(30),KAVENEGAR_INVOICE_TEMPLATE:'invoice',KAVENEGAR_EVIDENCE_TEMPLATE:'evidence'},async()=>{calls++;throw Error('timeout');});
  assert.equal(calls,1);assert.deepEqual(states,['SENDING','REVIEW']);
 });
+test('new courier defaults use the approved contact and an explicit off switch is honored',async()=>{
+ const old=process.env.MOTIF_COMMERCE_V2;process.env.MOTIF_COMMERCE_V2='true';
+ try{
+  const parcel=require('../src/lib/parcel-shipping'),post=require('../src/lib/postpaid-shipping');
+  const defaultDb={shippingOperations:{findUnique:async()=>null}};
+  const settings=await parcel.settings(defaultDb);assert.equal(settings.supportPhone,'09101850629');assert.equal(settings.courierEnabled,true);
+  const disabled={shippingOperations:{findUnique:async({where})=>where.id==='default'?{settings:{courierEnabled:false,supportPhone:'09101850629'}}:null}};
+  assert.equal((await parcel.settings(disabled)).courierEnabled,false);
+  await assert.rejects(post.quote(disabled,{province:'البرز',city:'کرج',postalCode:'1234567890'},[{unitPrice:1200000,quantity:1}],'COORDINATED_COURIER'),/غیرفعال/);
+ }finally{if(old===undefined)delete process.env.MOTIF_COMMERCE_V2;else process.env.MOTIF_COMMERCE_V2=old;}
+});

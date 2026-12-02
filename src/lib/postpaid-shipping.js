@@ -12,6 +12,7 @@ async function quote(db,customer,items,method='POST_PISHTAZ'){
  if(!Number.isSafeInteger(goodsTotal)||goodsTotal<=0||goodsTotal>2147483647)throw fail(400,'مبلغ کالا نامعتبر است');
  const current=await policy.read(db);
  const v2=require('./commerce-v2').enabled();
+ if(v2&&method==='COORDINATED_COURIER'&&!(await require('./parcel-shipping').settings(db)).courierEnabled)throw fail(409,'ارسال فوری فعلاً غیرفعال است؛ پست پیشتاز را انتخاب کنید');
  const calculated=policy.calculate(current,v2?method:'POST_PISHTAZ',customer,goodsTotal);
  const cost=v2?calculated:{...calculated,policyRevision:'postal-all-free-v1',terms};
  return {...cost,tariffId:merchantTariffId,details:{...cost,

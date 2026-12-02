@@ -49,7 +49,8 @@ function settingsInput(b) {
 }
 async function settings(db) {
   const saved=(await db.shippingOperations.findUnique({where:{id:'default'}}))?.settings;
-  return {...defaults,...saved,reservationMinutes:30,courierCutoff:validCutoff(saved?.courierCutoff)?saved.courierCutoff:defaults.courierCutoff};
+  const commerceDefaults=require('./commerce-v2').enabled()?{supportPhone:'09101850629',courierEnabled:true}:{};
+  return {...defaults,...commerceDefaults,...saved,reservationMinutes:30,courierCutoff:validCutoff(saved?.courierCutoff)?saved.courierCutoff:defaults.courierCutoff};
 }
 function weightInput(b) {if(b?.approved!==true)throw fail(400,'اندازه‌گیری واقعی را تأیید کنید');return {grams:integer(b.grams,1,100000),approvedAt:new Date()};}
 function planInput(b) {
