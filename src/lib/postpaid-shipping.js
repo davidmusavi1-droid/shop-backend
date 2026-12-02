@@ -5,20 +5,22 @@ const required=()=>process.env.NODE_ENV==='production'||process.env.MOTIF_POSTPA
 const mode=policy.recipientPays;
 const merchantTariffId='motif-prepaid-post-pishtaz';
 const terms='پست پیشتاز برای همه سفارش‌ها رایگان است. MOTIF کرایه را هنگام تحویل مرسوله به پست در مبدأ می‌پردازد.';
-async function quote(db,customer,items){
+async function quote(db,customer,items,method='POST_PISHTAZ'){
  const destination=shipping.destination(customer);
  let goodsTotal=0;
  for(const x of items){if(!Number.isSafeInteger(x.unitPrice)||x.unitPrice<0)throw fail(400,'مبلغ کالا نامعتبر است');goodsTotal+=x.unitPrice*x.quantity;}
  if(!Number.isSafeInteger(goodsTotal)||goodsTotal<=0||goodsTotal>2147483647)throw fail(400,'مبلغ کالا نامعتبر است');
  const current=await policy.read(db);
- const cost={...policy.calculate(current,'POST_PISHTAZ',customer,goodsTotal),policyRevision:'postal-all-free-v1',terms};
+ const v2=require('./commerce-v2').enabled();
+ const calculated=policy.calculate(current,v2?method:'POST_PISHTAZ',customer,goodsTotal);
+ const cost=v2?calculated:{...calculated,policyRevision:'postal-all-free-v1',terms};
  return {...cost,tariffId:merchantTariffId,details:{...cost,
- method:'POST_PISHTAZ',carrier:'POST_PISHTAZ',customerAccepted:true,originProvince:'البرز',originCity:'کرج',destination,policyId:merchantTariffId,source:'MOTIF origin postage'
+ method:v2?method:'POST_PISHTAZ',carrier:v2?method:'POST_PISHTAZ',customerAccepted:true,originProvince:'البرز',originCity:'کرج',destination,policyId:merchantTariffId,source:'MOTIF origin postage'
  }};
 }
 function accepted(input,q){
  const a=input.shippingAcceptance;
- if(!a||a.tariffId!==q.tariffId||a.shippingFee!==0||a.totalPrice!==q.totalPrice||a.shippingChargeMode!==q.shippingChargeMode||a.termsAccepted!==true||
+ if(!a||a.tariffId!==q.tariffId||a.shippingFee!==q.shippingFee||a.totalPrice!==q.totalPrice||a.shippingChargeMode!==q.shippingChargeMode||a.termsAccepted!==true||
     a.policyRevision!==q.policyRevision)throw fail(409,'شرایط ارسال و مبلغ کالا را صریحاً تأیید کنید');
 }
 module.exports={required,mode,terms,quote,accepted};

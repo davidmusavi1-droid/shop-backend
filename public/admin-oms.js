@@ -1,0 +1,54 @@
+'use strict';
+window.MotifOMS=(()=>{
+ const root=document.getElementById('omsWorkspace'),E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
+ const stages={PENDING:'در انتظار پرداخت',PAID:'پرداخت تأییدشده',PROCESSING:'در حال آماده‌سازی',READY:'آماده ارسال',SHIPPED:'تحویل به پست / پیک',DELIVERED:'تحویل موفق',CANCELED:'لغوشده'};
+ const payments={NONE:'در انتظار پرداخت',PENDING:'در انتظار پرداخت',AWAITING_REVIEW:'در انتظار تأیید مدیر',PAID:'پرداخت تأییدشده',REVIEW:'نیازمند بررسی',REJECTED:'مدرک رد شده',CLOSED_UNPAID:'بسته‌شده بدون پرداخت'};
+ const base='/api/admin/oms/orders';let filters={q:'',stage:'',paid:''},lastOrder=null;
+ async function api(url,body,method='POST'){const r=await MotifAdminSession.request(url,{...(body?{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw Error(d.error||'خطای سفارش');return d;}
+ const money=n=>Number(n).toLocaleString('fa-IR')+' تومان';
+ function action(root,label,fn){const b=E('button',label,'btn');b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){const p=E('p',e.message);p.setAttribute('role','alert');root.append(p);}finally{b.disabled=false;}};root.append(b);return b;}
+ async function open(){
+  root.replaceChildren(E('p','در حال دریافت سفارش‌ها…'));
+  const bar=E('form',null,'oms-filters'),q=E('input'),stage=E('select'),paid=E('select');q.placeholder='شماره سفارش، مشتری، موبایل یا کد MOTIF';q.value=filters.q;q.setAttribute('aria-label','جست‌وجوی سفارش');
+  for(const [value,title]of [['','همه مراحل'],...Object.entries(stages)]){const o=E('option',title);o.value=value;stage.append(o);}stage.value=filters.stage;stage.setAttribute('aria-label','مرحله سفارش');
+  for(const [value,title]of [['','همه پرداخت‌ها'],['true','پرداخت تأییدشده'],['false','پرداخت تأییدنشده']]){const o=E('option',title);o.value=value;paid.append(o);}paid.value=filters.paid;paid.setAttribute('aria-label','وضعیت پرداخت');
+  const submit=E('button','جست‌وجو');bar.append(q,stage,paid,submit);bar.onsubmit=e=>{e.preventDefault();filters={q:q.value,stage:stage.value,paid:paid.value};void open();};
+  try{
+   const data=await api(base+'?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v)));
+   root.replaceChildren(bar);const list=E('div');root.append(list);
+   function rows(orders){for(const o of orders){const card=E('article',null,'oms-order card');card.append(E('strong',o.id),E('p',o.customer),E('p',money(o.totalPrice)+' · '+payments[o.payment.state]+' · '+stages[o.stage]));action(card,'مشاهده و رسیدگی',()=>detail(o.id));list.append(card);}}
+   rows(data.orders);if(!data.orders.length)list.append(E('p','سفارشی با این فیلتر وجود ندارد.'));
+   let next=data.next;const more=action(root,'سفارش‌های بیشتر',async()=>{const d=await api(base+'?'+new URLSearchParams({...Object.fromEntries(Object.entries(filters).filter(([,v])=>v)),after:next}));rows(d.orders);next=d.next;more.hidden=!next;window.MotifTabler?.enhance(root);});more.hidden=!next;
+   window.MotifTabler?.enhance(root);
+  }catch(e){root.replaceChildren(bar,E('p',e.message));}
+ }
+ async function detail(id){
+  const o=await api(base+'/'+encodeURIComponent(id));lastOrder=id;root.replaceChildren();action(root,'بازگشت به فهرست سفارش‌ها',open);
+  root.append(E('h3','سفارش '+o.id),E('p',payments[o.payment.state]+' · '+stages[o.stage]),E('p',money(o.totalPrice)));
+  const r=o.recipient;root.append(E('h4','گیرنده'),E('p',[r.fullName,r.phone,r.province,r.city,r.address,r.postalCode].filter(Boolean).join(' · ')));
+  const lines=E('div',null,'oms-lines');root.append(lines);
+  for(const x of o.items){const p=E('article');const src=x.variant.itemImages[0]||x.product.images[0];if(src&&/^https:\/\//.test(src)){const img=E('img');img.src=src;img.alt=x.product.title;p.append(img);}p.append(E('p',[x.product.title,x.product.productCode||x.variant.sku,x.variant.size,x.variant.color,'تعداد '+x.quantity,money(x.unitPrice)].join(' · ')));lines.append(p);}
+  root.append(E('p','روش ارسال: '+(o.shipping.checkoutMethod==='COORDINATED_COURIER'?'ارسال فوری با هماهنگی':'پست پیشتاز')+' · هزینه ثبت‌شده '+money(o.shipping.checkoutFee||0)));
+  action(root,'مشاهده فاکتور',()=>window.open(base+'/'+encodeURIComponent(id)+'/invoice','_blank','noopener'));
+  const card=o.payment.card;
+  if(card){root.append(E('p','کد بانکی: '+(card.bankTrackingCode||'ثبت نشده')));
+   if(card.hasReceipt)action(root,'دریافت تصویر رسید',async()=>{const r=await MotifAdminSession.request('/api/checkout/card-transfer/orders/'+encodeURIComponent(id)+'/receipt');if(!r.ok)throw Error('دریافت رسید ممکن نیست');const url=URL.createObjectURL(await r.blob());const a=E('a');a.href=url;a.download='receipt.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);});
+   if(!card.reviewedAt){const deadline=new Date(+new Date(o.payment.createdAt)+3600000);root.append(E('p','مهلت بررسی: '+deadline.toLocaleString('fa-IR')+(deadline<Date.now()?' · مهلت گذشته؛ موجودی همچنان محفوظ است':''),deadline<Date.now()?'oms-overdue':''));
+    for(const [approved,label]of [[true,'تأیید واریز واقعی'],[false,'رد مدرک و لغو سفارش']])action(root,label,async()=>{if(!confirm(approved?'واریز واقعی و مبلغ را در حساب بانک تطبیق داده‌اید؟':'با رد مدرک، سفارش لغو و موجودی آزاد می‌شود. از نبود واریز مطمئن هستید؟'))return;await api('/api/checkout/card-transfer/orders/'+encodeURIComponent(id)+'/review',{approved});await detail(id);});
+   }
+  }
+  const next={PAID:'PROCESSING',PROCESSING:'READY',READY:'SHIPPED',SHIPPED:'DELIVERED'}[o.stage];
+  if(next&&o.payment.state==='PAID'){
+   const form=E('form',null,'oms-actions');let method,carrier,tracking;
+   if(next==='SHIPPED'){
+    method=E('select');for(const [v,t]of [['POST_PISHTAZ','پست پیشتاز'],['COORDINATED_COURIER','پیک با هماهنگی']]){const opt=E('option',t);opt.value=v;method.append(opt);}method.value=o.shipping.checkoutMethod==='COORDINATED_COURIER'?'COORDINATED_COURIER':'POST_PISHTAZ';method.setAttribute('aria-label','روش تحویل');
+    carrier=E('input');carrier.placeholder='نام سرویس ارسال';carrier.required=true;carrier.setAttribute('aria-label','نام سرویس ارسال');tracking=E('input');tracking.placeholder='کد پست یا توضیح تحویل به پیک';tracking.setAttribute('aria-label','رهگیری یا توضیح ارسال');form.append(method,carrier,tracking);
+   }
+   const b=E('button',next==='PROCESSING'?'آغاز آماده‌سازی':next==='READY'?'بسته‌بندی انجام شد؛ آماده ارسال':next==='SHIPPED'?'ثبت تحویل واقعی به پست / پیک':'ثبت تحویل موفق');form.append(b);root.append(form);
+   form.onsubmit=async e=>{e.preventDefault();if(next==='DELIVERED'&&!confirm('تحویل به مشتری را با مدرک معتبر بررسی کرده‌اید؟'))return;b.disabled=true;try{await api(base+'/'+encodeURIComponent(id)+'/stage',{stage:next,...(method?{method:method.value,carrier:carrier.value,trackingCode:tracking.value}: {})},'PATCH');await detail(id);}catch(e){root.append(E('p',e.message));b.disabled=false;}};
+  }
+  root.append(E('h4','تاریخچه سفارش'));for(const event of o.history)root.append(E('p',new Date(event.createdAt).toLocaleString('fa-IR')+' · '+({CREATED:'ثبت سفارش',STATUS:'تغییر وضعیت',TRACKING:'رهگیری'}[event.kind]||event.kind)+' · '+(stages[event.current]||event.current)));
+  window.MotifTabler?.enhance(root);
+ }
+ return {open,detail};
+})();

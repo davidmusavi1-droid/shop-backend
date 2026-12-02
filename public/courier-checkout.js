@@ -19,6 +19,11 @@ try{saved=JSON.parse(sessionStorage.getItem('motif-courier-request'));}catch{}
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
 function eligible(){const f=form.elements,n=s=>s.trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک');return (n(f.province.value)==='تهران'&&n(f.city.value)==='تهران')||(n(f.province.value)==='البرز'&&n(f.city.value)==='کرج');}
 function sync(){
+ if(window.MotifCommerceV2){
+   const allowed=eligible();select.options[1].disabled=!allowed;select.options[1].hidden=false;
+   if(!allowed&&select.value==='COORDINATED_COURIER')select.value='POST_PISHTAZ';
+   box.hidden=true;document.getElementById('quoteShipping').hidden=false;form.querySelector(':scope > button.primary').hidden=false;return;
+ }
  const available=config?.courierEnabled&&eligible();
  select.options[1].disabled=!available;select.options[1].hidden=!available;
  if(!available&&select.value==='COORDINATED_COURIER'){select.value='POST_PISHTAZ';updateShippingEstimate();}
@@ -32,7 +37,8 @@ function sync(){
  note.textContent='تا ساعت '+cutoff+' به وقت تهران، هدف تحویل همان روز است. بعد از این ساعت ارسال روز بعد را درخواست کنید. امکان ارسال و کرایه را پشتیبانی تأیید می‌کند.'+(config?.supportPhone?' پشتیبانی: '+config.supportPhone:'');
  if(courier&&!result.childElementCount)document.getElementById('checkoutShipping').textContent='کرایه در پاسخ پشتیبانی مشخص می‌شود.';
 }
-select.onchange=()=>{invalidateShipping();sync();if(select.value==='COORDINATED_COURIER')void refreshSettings();};
+select.onchange=()=>{invalidateShipping();sync();if(!window.MotifCommerceV2&&select.value==='COORDINATED_COURIER')void refreshSettings();};
+window.addEventListener('motif-commerce-ready',sync);
 form.addEventListener('input',event=>{
  if(!box.contains(event.target)&&event.target!==select&&result.childElementCount){result.replaceChildren();sync();}
 });

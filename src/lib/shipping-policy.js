@@ -21,6 +21,7 @@ async function read(db){
  const saved=row?.settings||{},value={revision:'free-shipping-v1:'+(saved.revision||'initial'),...defaults,...thresholds};
  for(const key of etaKeys)if(typeof saved[key]==='string'&&saved[key].trim().length>=3&&saved[key].length<=250)value[key]=saved[key];
  for(const key of amountKeys)if(Number.isInteger(saved[key])&&saved[key]>0&&saved[key]<=2147483647)value[key]=saved[key];
+ if(require('./commerce-v2').enabled())Object.assign(value,{postalFreeThreshold:5000000,postalFee:95000,revision:'commerce-v2:'+value.revision});
  return value;
 }
 function validate(b){
@@ -58,15 +59,18 @@ function calculate(policy,method,customer,goodsTotal){
  const tehran=normal(customer.province)==='تهران'&&normal(customer.city)==='تهران';
  if(courier&&!karaj&&!tehran)throw fail(409,'ارسال فوری فقط برای شهر کرج و شهر تهران است');
  const key=karaj?'karajFreeThreshold':'tehranFreeThreshold';
- const freeShippingThreshold=courier?(policy[key]??thresholds[key]):0;
+ const v2=require('./commerce-v2').enabled();
+ const freeShippingThreshold=courier?(policy[key]??thresholds[key]):v2?5000000:0;
  const remainingForFreeShipping=Math.max(0,freeShippingThreshold-goodsTotal);
  const freeShipping=remainingForFreeShipping===0;
- const terms=freeShipping
+ let terms=freeShipping
   ? (courier?'کرایه ارسال فوری بر عهده MOTIF است. امکان ارسال و زمان تحویل با هماهنگی تأیید می‌شود.':'ارسال پست پیشتاز رایگان است. MOTIF کرایه را در مبدأ می‌پردازد.')
   : 'کرایه ارسال فوری با توافق مشتری تعیین و هنگام تحویل پرداخت می‌شود؛ این کرایه جدا از مبلغ کالا و پرداخت آنلاین است.';
- return {policyRevision:policy.revision,shippingFee:0,goodsTotal,totalPrice:goodsTotal,shippingChargeMode:freeShipping?merchantPays:recipientPays,
+ const shippingFee=v2&&!courier&&!freeShipping?95000:0;
+ if(shippingFee)terms='هزینه پست پیشتاز ۹۵٬۰۰۰ تومان است و همراه مبلغ کالا دریافت می‌شود.';
+ return {policyRevision:policy.revision,shippingFee,goodsTotal,totalPrice:goodsTotal+shippingFee,shippingChargeMode:shippingFee?'PREPAID':freeShipping?merchantPays:recipientPays,
   freeShipping,freeShippingThreshold,remainingForFreeShipping,shippingDueAtDelivery:freeShipping?0:null,terms,
  eta:courier?(karaj?policy.karajEta:policy.tehranEta):normal(customer.province)==='البرز'?policy.postalLocalEta:policy.postalEta};
 }
-function publicView(policy){return {revision:policy.revision,postalFreeThreshold:0,...Object.fromEntries(etaKeys.map(key=>[key,policy[key]])),...Object.fromEntries(amountKeys.map(key=>[key,policy[key]??thresholds[key]]))};}
+function publicView(policy){return {revision:policy.revision,postalFreeThreshold:policy.postalFreeThreshold,postalFee:policy.postalFee||0,...Object.fromEntries(etaKeys.map(key=>[key,policy[key]])),...Object.fromEntries(amountKeys.map(key=>[key,policy[key]??thresholds[key]]))};}
 module.exports={defaults,thresholds,recipientPays,merchantPays,read,validate,save,calculate,publicView};

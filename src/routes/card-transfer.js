@@ -55,6 +55,10 @@ function readUpload(req, res, next) {
 }
 
 router.post('/orders/:id/receipt', handle(async (req, res, next) => {
+  if(require('../lib/commerce-v2').enabled()){
+    const {phone}=await require('../lib/customer-account').requireCustomer(req,prisma);
+    if(!await prisma.order.findFirst({where:{id:req.params.id,accountPhone:phone},select:{id:true}}))throw fail(404,'سفارش پیدا نشد');
+  }
   const key = req.get('Idempotency-Key');
   if (!key || !/^[0-9a-f-]{36}$/.test(key)) throw fail(404, 'سفارش پیدا نشد');
   const match = await prisma.checkoutReservation.findFirst({ where: { orderId: req.params.id, requestKey: key }, select: { orderId: true } });

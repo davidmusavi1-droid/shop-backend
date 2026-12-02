@@ -59,6 +59,7 @@
       {label:'پوشاک کاربردی',target:{kind:'need',value:'مناسب کار'}},
       {label:'انتخاب‌های وینتیج',target:{kind:'need',value:'وینتیج'}}
     ],
+    covers: [{"label":"بادگیرها","image":"","alt":"بادگیر MOTIF بر تن مدل","target":{"kind":"type","value":"بادگیر"}},{"label":"نیم‌زیپای پاییزه","image":"","alt":"نیم‌زیپ پاییزه MOTIF بر تن مدل","target":{"kind":"halfzip","value":""}},{"label":"مناسب کار","image":"","alt":"پوشاک مناسب کار در فضای کارگاه","target":{"kind":"need","value":"مناسب کار"}}],
     socials: []
   };
   function fail(message) { throw Object.assign(new Error(message), {statusCode:400}); }
@@ -73,12 +74,14 @@
     fail('لینک باید HTTPS و معتبر باشد');
   }
   function target(t) {
-    if (!t || !['newest','need','type','product'].includes(t.kind)) fail('مقصد دکمه را انتخاب کنید');
+    if (!t || !['newest','need','type','product','halfzip'].includes(t.kind)) fail('مقصد دکمه را انتخاب کنید');
+    if(t.kind==='halfzip')return {kind:'halfzip',value:''};
     if(t.kind==='newest')return {kind:'newest',value:''};
     const value=typeof t.value==='string'?text(t.value,100):'';
     return value?{kind:t.kind,value}:{kind:'newest',value:''};
   }
   function targetHref(t) {
+    if(t.kind==='halfzip')return '/collection?halfzip=1&season='+encodeURIComponent('پاییز');
     if (t.kind==='product') return '/products/'+encodeURIComponent(t.value);
     const q=new URLSearchParams();
     if (t.kind==='need') q.set('need',t.value);
@@ -94,7 +97,8 @@
     return '';
   }
   function draftTarget(value) {
-    if(!value||!['newest','need','type','product'].includes(value.kind)||value.kind==='newest')return {kind:'newest',value:''};
+    if(value?.kind==='halfzip')return {kind:'halfzip',value:''};
+    if(!value||!['newest','need','type','product','halfzip'].includes(value.kind)||value.kind==='newest')return {kind:'newest',value:''};
     const targetValue=draftText(value.value,100);return targetValue?{kind:value.kind,value:targetValue}:{kind:'newest',value:''};
   }
   function draftFocus(value) { return Number.isFinite(value)&&value>=0&&value<=100?value:50; }
@@ -110,7 +114,7 @@
     const categories=(Array.isArray(input.categories)?input.categories:[]).slice(0,8).map(c=>{c=c&&typeof c==='object'?c:{};return {label:draftText(c.label,80),target:draftTarget(c.target)};});
     const featuredIds=[...new Set((Array.isArray(input.featuredIds)?input.featuredIds:[]).slice(0,12).map(id=>draftText(id,100)).filter(Boolean))];
     const socials=(Array.isArray(input.socials)?input.socials:[]).slice(0,6).map(s=>{s=s&&typeof s==='object'?s:{};const label=draftText(s.label,80),url=draftHttps(s.url);return {platform:['instagram','telegram','whatsapp','other'].includes(s.platform)?s.platform:'other',label,url,enabled:s.enabled===true&&!!label&&!!url};});
-    return {logo:draftHttps(input.logo),accent:['rust','orange'].includes(input.accent)?input.accent:defaults.accent,font:fontKey(input.font),theme:themeOf(input),palettes:savedPalettes(input.palettes),text,slides,categories,featuredIds,socials};
+    return {logo:draftHttps(input.logo),accent:['rust','orange'].includes(input.accent)?input.accent:defaults.accent,font:fontKey(input.font),theme:themeOf(input),palettes:savedPalettes(input.palettes),text,slides,categories,featuredIds,socials,covers:(Array.isArray(input.covers)?input.covers:defaults.covers).slice(0,3).map(c=>({label:draftText(c.label,80),image:draftHttps(c.image),alt:draftText(c.alt,200),target:draftTarget(c.target)}))};
   }
   function validate(input) {
     if (!input || typeof input!=='object' || Array.isArray(input)) fail('تنظیمات نامعتبر است');
@@ -131,6 +135,7 @@
     });
     if (out.slides.filter(s=>s.enabled).length>5) fail('حداکثر پنج اسلاید فعال مجاز است');
     out.categories=array(input.categories,8).filter(c=>typeof c?.label==='string'&&c.label.trim()).map(c=>({label:text(c.label,80),target:target(c.target)}));
+    out.covers=array(input.covers===undefined?defaults.covers:input.covers,3).map(c=>({label:text(c.label,80,true),image:https(c.image||''),alt:text(c.alt||'',200),target:target(c.target)}));
     out.featuredIds=[...new Set(array(input.featuredIds,12).map(id=>text(id,100)).filter(Boolean))];
     const platforms=new Set();
     out.socials=array(input.socials,6).map(s=>{

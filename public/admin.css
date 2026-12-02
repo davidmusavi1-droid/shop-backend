@@ -850,3 +850,5 @@ fieldset[data-key] .choice-editor label {
   border: 0;
   margin-block-start: .5rem;
 }
+
+@media(max-width:800px){main{padding-bottom:calc(180px + env(safe-area-inset-bottom))}.editor-actions{bottom:calc(140px + env(safe-area-inset-bottom))}}

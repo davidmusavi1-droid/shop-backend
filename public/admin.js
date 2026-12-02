@@ -98,7 +98,7 @@ for (const root of [$("desktopNav"), $("mobileNav")])
     ["dashboard", "داشبورد"],
     ["products", "محصولات"],
     ["create", "ثبت محصول"],
-    ["settings", "تنظیمات"],
+    ["orders", "سفارش‌ها"], ["shipping", "ارسال و هماهنگی"], ["dossiers", "پرونده و تأیید"], ["appearance", "ظاهر و محتوای سایت"], ["settings", "تنظیمات مدیریت"],
   ]) {
     const b = button(
       "",
@@ -109,7 +109,7 @@ for (const root of [$("desktopNav"), $("mobileNav")])
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML = icons[view];
+    svg.innerHTML = icons[view] || icons.settings;
     b.append(svg, el("span", title));
     root.append(b);
   }
@@ -179,20 +179,22 @@ function display(view) {
     ["dashboard", "dashboard"],
     ["productListSection", "products"],
     ["editor", "editor"],
-    ["settings", "settings"],
+    ["settings", "settings"], ["shippingPanel", "shipping"], ["ordersPanel", "orders"], ["dossiersPanel", "dossiers"],
   ])
     $(id).hidden = view !== v;
   $("sitePanel").hidden = true;
   if (view === "settings") {
-    void loadShippingSettings();
     void loadCardSettings();
-    void loadCheckoutOrders();
   }
+  if(view === "shipping") { void loadShippingSettings(); window.dispatchEvent(new Event("motif-logistics-open")); }
+  if(view === "orders") void window.MotifOMS?.open();
+  if(view === "dossiers") { const f=$("dossierWorkspace"); if(!f.src)f.src=f.dataset.src; }
+  if(view === "appearance") MotifSiteAdmin.open(products);
   $("pageTitle").textContent = {
     dashboard: "داشبورد",
     products: "محصولات",
     editor: editing ? "ویرایش محصول" : "ثبت محصول",
-    settings: "تنظیمات",
+    settings: "تنظیمات مدیریت", shipping: "ارسال و هماهنگی", orders: "مرکز سفارش‌ها", dossiers: "پرونده و تأیید محصولات", appearance: "ظاهر و محتوای سایت",
   }[view];
   document.querySelectorAll("[data-view]").forEach((b) => {
     if (
@@ -204,6 +206,7 @@ function display(view) {
   });
   window.scrollTo(0, 0);
 }
+window.MotifAdminNavigate = view => navigate(view);
 function navigate(view) {
   if (!leave()) return;
   display(view);
@@ -1139,15 +1142,7 @@ $("logout").onclick = async () => {
     $("logout").disabled = false;
   }
 };
-$("siteButton").onclick = () => {
-  if (!leave()) return;
-  display("settings");
-  void loadShippingSettings();
-  void loadCardSettings();
-  void loadCheckoutOrders();
-  $("settings").hidden = true;
-  MotifSiteAdmin.open(products);
-};
+$("siteButton").onclick = () => navigate("appearance");
 $("newProduct").onclick = () => openEditor();
 $("nextProduct").onclick = () => openEditor();
 $("allProducts").onclick = () => filterList("all");
@@ -1380,3 +1375,6 @@ function renderCheckoutOrder(order) {
   }
   return element;
 }
+
+$("shippingPanel").append($("logisticsAdmin"),$("shippingSettings"));
+$("checkoutOrders").hidden=true;

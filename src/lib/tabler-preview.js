@@ -23,6 +23,7 @@ function render(html){
   const shell='<nav class="preview-switch" aria-label="محرر محصولات"><a class="btn btn-outline-primary" href="/tabler-preview/">محصولات و گونه‌ها</a><a class="btn btn-outline-primary" href="/tabler-preview/dossiers">پرونده، تأیید و انتشار</a><button type="button" class="btn btn-outline-secondary" data-appearance></button><button type="button" class="btn btn-outline-secondary mobile-menu" data-bs-toggle="offcanvas" data-bs-target="#previewDrawer" aria-controls="previewDrawer">منو</button></nav>';
   html=html.replace('</head>','<script src="/tabler-preview/theme.js"></script><link rel="stylesheet" href="/tabler-preview/tabler.css"><link rel="stylesheet" href="/tabler-preview/motif.css"></head>');
   html=html.replace('<body>','<body>'+shell);
+  html=html.replace('href="/admin.html"','href="/tabler-preview/"');
   html=html.replace('class="sidebar"','class="sidebar navbar navbar-vertical navbar-expand-lg"')
     .replace('id="desktopNav"','class="navbar-nav" id="desktopNav"');
   html=html.replace('انتخاب‌های تازه را آماده کنیم.','ادامهٔ کار محصولات')
@@ -43,7 +44,11 @@ function router(){
     next();
   });
   app.get('/',(req,res)=>res.type('html').send(render(fs.readFileSync(path.join(root,'public/admin.html'),'utf8'))));
-  app.get('/dossiers',(req,res)=>res.type('html').send(render(fs.readFileSync(path.join(root,'private/smart-panel/index.html'),'utf8'))));
+  app.get('/dossiers',(req,res)=>res.redirect('/tabler-preview/#dossiers'));
+  app.get('/dossier-content',(req,res)=>{
+    const source=render(fs.readFileSync(path.join(root,'private/smart-panel/index.html'),'utf8'));
+    res.type('html').send(source.replace('<body>','<body class="dossier-embedded">'));
+  });
   app.get('/tabler.css',(req,res)=>res.sendFile(path.join(root,'node_modules/@tabler/core/dist/css/tabler.rtl.min.css')));
   app.get('/tabler.js',(req,res)=>res.sendFile(path.join(root,'node_modules/@tabler/core/dist/js/tabler.min.js')));
   for(const name of ['admin.js','admin-fields.js'])app.get('/'+name,(req,res)=>res.type('js').send(script(name,fs.readFileSync(path.join(root,'public',name),'utf8'))));

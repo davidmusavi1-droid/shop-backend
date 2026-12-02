@@ -1,4 +1,6 @@
-param([ValidateSet('Start','Stop','Clean')][string]$Action='Start')
+param([ValidateSet('Start','StartCommerce','Stop','Clean')][string]$Action='Start',[switch]$NoLaunch)
+$commerce=$Action -eq 'StartCommerce'
+if($commerce){$Action='Start'}
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $repo
@@ -49,13 +51,22 @@ if(!(Test-Path "$data\settings.json")){
 }
 $cfg=Get-Content "$data\settings.json"|ConvertFrom-Json
 # Remove inherited production configuration before spawning tools or application.
-Get-ChildItem Env:|Where-Object {$_.Name -match '^(LIARA_|S3_|AWS_|MOTIF_|ADMIN_|PG)|^(DATABASE_URL|DIRECT_URL|SHADOW_DATABASE_URL)$'}|ForEach-Object {Remove-Item "Env:\$($_.Name)"}
+Get-ChildItem Env:|Where-Object {$_.Name -match '^(LIARA_|S3_|AWS_|KAVENEGAR_|ZIBAL_|MOTIF_|ADMIN_|PG)|^(DATABASE_URL|DIRECT_URL|SHADOW_DATABASE_URL)$'}|ForEach-Object {Remove-Item "Env:\$($_.Name)"}
 $env:NODE_ENV='test'
 $env:PGPASSWORD=$cfg.db
 $env:DATABASE_URL="postgresql://motif_smart_test:$($cfg.db)@127.0.0.1:59473/motif_smart_test"
 $env:ADMIN_ORIGIN='https://127.0.0.1:4188'
 $env:ADMIN_TOKEN=$cfg.admin
 $env:PORT='4188'
+if($commerce){
+ $env:MOTIF_COMMERCE_V2='true'
+ $env:MOTIF_CHECKOUT_PREVIEW='true'
+ $env:MOTIF_POSTPAID_SHIPPING='true'
+ $env:MOTIF_ZIBAL_PROVIDER='mock'
+ $env:MOTIF_ACCOUNT_PROVIDER='local-file'
+ $env:MOTIF_ACCOUNT_ORIGIN='https://127.0.0.1:4188'
+ $env:MOTIF_ACCOUNT_SECRET=$cfg.db+$cfg.admin
+}
 if(!(Test-Path 'node_modules\@tabler\core')){
  & npm.cmd install
  if($LASTEXITCODE){throw 'Dependency installation failed'}
@@ -79,15 +90,21 @@ if($exists -ne '1'){& "$pg\createdb.exe" motif_smart_test;if($LASTEXITCODE){thro
 if($LASTEXITCODE){throw 'Prisma generation failed'}
 & .\node_modules\.bin\prisma.cmd db push --skip-generate
 if($LASTEXITCODE){throw 'Isolated schema preparation failed'}
+if($commerce){
+ & $node scripts/prepare-commerce-local.cjs
+ if($LASTEXITCODE){throw 'Local commerce preparation failed'}
+}
 if(!(Test-Path "$data\tls.json")){
  & $node -e "const fs=require('fs');const c=require('selfsigned').generate([{name:'commonName',value:'127.0.0.1'}],{days:30,keySize:2048,algorithm:'sha256',extensions:[{name:'subjectAltName',altNames:[{type:7,ip:'127.0.0.1'}]}]});fs.writeFileSync('.tabler-local/tls.json',JSON.stringify({key:c.private,cert:c.cert}));"
  if($LASTEXITCODE){throw 'Local TLS preparation failed'}
 }
-[IO.File]::WriteAllText("$data\LOGIN.txt","https://127.0.0.1:4188/tabler-preview/\r\n"+$cfg.admin)
+[IO.File]::WriteAllText("$data\LOGIN.txt","https://127.0.0.1:4188/tabler-preview/`r`n"+$cfg.admin)
 $server=Start-Process $node -ArgumentList ('"'+ "$repo\scripts\tabler-local-server.cjs" +'"') -WindowStyle Hidden -RedirectStandardOutput "$data\app.log" -RedirectStandardError "$data\error.log" -PassThru
 $server.Id|Set-Content "$data\server.pid"
 Start-Sleep -Seconds 3
 if($server.HasExited){throw 'Application startup failed. See .tabler-local/error.log'}
-Start-Process notepad.exe -ArgumentList ('"'+ "$data\LOGIN.txt" +'"')
-Start-Process 'https://127.0.0.1:4188/tabler-preview/'
+if(!$NoLaunch){
+ Start-Process notepad.exe -ArgumentList ('"'+ "$data\LOGIN.txt" +'"')
+ Start-Process 'https://127.0.0.1:4188/tabler-preview/'
+}
 Write-Host 'Use Stop-Tabler.cmd to stop. Browser certificate warning is expected for this local-only certificate.'

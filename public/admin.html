@@ -153,12 +153,12 @@
             </button>
           </div>
         </form>
-        <section id="settings" class="panel" hidden>
-          <h2>تنظیمات فروشگاه</h2>
+        <section id="shippingPanel" class="panel" hidden><h2>ارسال و هماهنگی</h2></section><section id="ordersPanel" class="panel" hidden><h2>مرکز سفارش‌ها</h2><div id="omsWorkspace"></div></section><section id="dossiersPanel" hidden><iframe id="dossierWorkspace" title="پرونده محصولات" data-src="/tabler-preview/dossier-content"></iframe></section><section id="settings" class="panel" hidden>
+          <h2>تنظیمات مدیریت و پرداخت</h2>
           <p>
-            متن‌ها، رنگ‌ها، بنرها و محصولات منتخب صفحهٔ اصلی را مدیریت کنید.
+            حساب مقصد کارت‌به‌کارت و دسترسی مدیریت را تنظیم کنید. ظاهر سایت و ارسال بخش مستقل دارند.
           </p>
-          <section id="logisticsAdmin" class="panel"><h3>وزن، بسته‌بندی و ارسال فوری</h3></section>
+          <section id="logisticsAdmin" class="panel"><h3>هماهنگی ارسال فوری</h3></section>
 <form id="shippingSettings" hidden>
 <h3>تعرفه قطعی ارسال بر اساس مقصد</h3><p>نسخه جدید، مبلغ سفارش‌های قبلی را تغییر نمی‌دهد. تمام هزینه‌های حمل، بسته‌بندی، مالیات و خدمات جانبی را لحاظ کنید.</p>
 <label>شرکت و نوع خدمت<input name="carrier" maxlength="80" required></label>
@@ -177,7 +177,7 @@
             <p id="cardSettingsStatus" role="status"></p>
           </form>
           <section id="checkoutOrders" hidden>
-            <h2>سفارش‌های مهمان</h2>
+            <h2>سفارش‌ها</h2>
             <p id="checkoutOrderStatus" role="status"></p>
             <div id="checkoutOrderList"></div>
             <button id="moreCheckoutOrders" type="button" hidden>سفارش‌های بیشتر</button>
@@ -213,7 +213,7 @@
     <script src="/admin-site.js?v=20261107-session"></script>
     <script src="/admin-fields.js?v=20261107-session"></script>
     <script src="/admin.js?v=20261128-postal-free"></script>
-  <script src="/admin-logistics.js?v=20261128-postal-free"></script>
+  <script src="/admin-oms.js"></script><script src="/admin-logistics.js?v=20261128-postal-free"></script>
   </body>
 </html>
 

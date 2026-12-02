@@ -1,5 +1,5 @@
 <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MOTIF | پوشاک برای هر روز</title><!--SEO_HEAD--><link rel="stylesheet" href="/store.css"></head><body>
-<header><div class="wrap head"><details class="type-menu"><summary aria-label="نوع کالا">☰</summary><nav id="types" aria-label="نوع کالا"></nav></details><a href="/" class="logo" dir="ltr" aria-label="صفحه اصلی موتیف">MOTIF<span>.</span></a><div class="head-actions"><a class="icon" href="/collection" aria-label="جست‌وجوی محصولات">⌕</a><a class="icon cart-icon" href="/cart" aria-label="سبد خرید"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18l-2 12H5L3 8ZM8 8l4-6 4 6M9 12v4m6-4v4"/></svg><span id="cartCount" hidden></span></a></div></div></header>
+<header><div class="wrap head"><details class="type-menu"><summary aria-label="نوع کالا">☰</summary><nav id="types" aria-label="نوع کالا"></nav></details><a href="/" class="logo" dir="ltr" aria-label="صفحه اصلی موتیف">MOTIF<span>.</span></a><div class="head-actions"><a href="/account">حساب من</a><a class="icon" href="/collection" aria-label="جست‌وجوی محصولات">⌕</a><a class="icon cart-icon" href="/cart" aria-label="سبد خرید"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18l-2 12H5L3 8ZM8 8l4-6 4 6M9 12v4m6-4v4"/></svg><span id="cartCount" hidden></span></a></div></div></header>
 <div id="previewNotice" class="preview-notice" hidden>پیش‌نمایش پیش‌نویس؛ تغییرات هنوز منتشر نشده‌اند.</div>
 <main class="wrap" id="main"><div id="app" hidden>
 <section id="homepage" hidden><section id="hero" class="hero" aria-label="مجموعه‌های موتیف"></section>
@@ -11,19 +11,7 @@
 <p id="rangeError" role="alert" hidden>بازه نامعتبر است؛ عدد مثبت وارد کن و مقدار «از» را بزرگ‌تر از «تا» نگذار.</p><div class="section-head"><span id="count"></span><label class="sort-label">مرتب‌سازی<select id="sort"><option value="fit">نزدیک‌ترین اندازه</option><option value="new">تازه‌ترین</option><option value="price">قیمت کمتر</option></select></label></div><div id="catalogStatus" class="state" role="status"></div><button id="retry" class="button" hidden>تلاش دوباره</button><div id="products" class="grid"></div><p class="hint">اندازه‌های ثبت‌شدهٔ هر آیتم معیارند؛ فرم و کشسانی لباس را هم بررسی کن.</p></div></section>
 <section id="product" hidden><nav id="productBreadcrumb" class="breadcrumb" aria-label="مسیر صفحه"></nav><a class="back" href="/collection">بازگشت به انتخاب‌ها</a><div id="productStatus" role="status" class="state"></div><button id="detailRetry" class="button" hidden>تلاش دوباره</button><div id="detail" class="detail" hidden></div></section>
 <section id="cart" class="section" hidden><h1>سبد انتخاب‌ها</h1><div id="cartItems"></div><p id="cartTotal"></p><p id="checkoutMessage" role="status" aria-live="polite"></p>
-<details id="order-tracking">
-  <summary><svg class="shipping-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/shipping-icons.svg#package-search"></use></svg>پیگیری سفارش</summary>
-  <form id="trackingChallenge">
-    <label>شماره سفارش<input name="orderNumber" required maxlength="36"></label>
-    <label>موبایل<input name="phone" type="tel" inputmode="numeric" required maxlength="11"></label>
-    <button type="submit">درخواست کد تأیید</button>
-  </form>
-  <form id="trackingVerify" hidden>
-    <label>کد تأیید<input name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="6"></label>
-    <button type="submit">نمایش وضعیت سفارش</button>
-  </form>
-  <p id="trackingResult" role="status">پیگیری پیامکی هنوز فعال نشده است؛ شماره سفارش را نگه دارید و برای پیگیری از راه‌های تماس فروشگاه استفاده کنید.</p>
-</details>
+
 <section id="paymentChoice" hidden aria-labelledby="paymentTitle">
   <h2 id="paymentTitle">روش پرداخت</h2>
   <p id="paymentOrderSummary"></p>
@@ -58,10 +46,22 @@
   <div class="shipping-line"><svg class="shipping-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/shipping-icons.svg#clock"></use></svg><p id="shippingEta" aria-live="polite"></p></div>
 <div class="shipping-line"><svg class="shipping-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/shipping-icons.svg#wallet"></use></svg><p id="checkoutShipping" role="status" aria-live="polite"></p></div><button id="quoteShipping" type="button" hidden>مشاهده هزینه و شرایط ارسال</button>
   </section>
-  <a class="shipping-guide-link" href="/shipping-guide" target="_blank" rel="noopener">مطالعه کامل شرایط ارسال</a>
-  <label id="postpaidAgreement" hidden><input type="checkbox"><span>شرایط ارسال و مبلغ کالا را تأیید می‌کنم.</span></label>
-  <button class="primary">تأیید شرایط ارسال و مبلغ کالا</button>
-</form><p class="notice">پرداخت آنلاین هنوز فعال نشده است. افزودن به این سبد، کالا را رزرو نمی‌کند.</p><a class="button" href="/collection">ادامهٔ انتخاب</a></section>
-<section id="contact" class="section" hidden><h1>ارتباط با MOTIF</h1><p>ما را دنبال کن یا از راه‌های ارتباطی زیر پیام بده.</p><div id="contactSocials" class="socials"></div><p id="contactEmpty" hidden>راه‌های ارتباطی به‌زودی اینجا ثبت می‌شوند.</p></section>
-</div><!--SERVER_CONTENT--></main><footer class="wrap"><a class="logo" href="/" dir="ltr">MOTIF<span>.</span></a><a href="/contact">تماس با ما</a><div id="socials" class="socials" aria-label="شبکه‌های اجتماعی"></div><nav class="customer-guides" aria-label="راهنمای خرید"><a href="/shipping-guide"><svg class="shipping-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/shipping-icons.svg#package"></use></svg>راهنمای ارسال</a><a href="/payment-guide">راهنمای پرداخت</a><a href="/tracking-guide"><svg class="shipping-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/shipping-icons.svg#package-search"></use></svg>راهنمای پیگیری</a></nav></footer>
-<!--SITE_CONTENT--><script src="/catalog.js"></script><script src="/site-content.js?v=20261030-theme"></script><script src="/checkout-state.js?v=20261120"></script><script src="/store.js?v=20261130-zibal-flow"></script><script src="/courier-checkout.js?v=20261128-ship-flow"></script></body></html>
+  <p>ارسال فوری تهران و کرج با هماهنگی <a href="tel:09101850629">۰۹۱۰۱۸۵۰۶۲۹</a></p><a class="shipping-guide-link" href="/shipping-guide" target="_blank" rel="noopener">مطالعه کامل شرایط ارسال</a>
+  <label id="postpaidAgreement" hidden><input type="checkbox"><span>نشانی، روش ارسال، مبلغ نهایی و شرایط ارسال را بررسی و تأیید می‌کنم.</span></label>
+  <button class="primary">پرداخت</button>
+</form><p class="notice">پرداخت آنلاین هنوز فعال نشده است. افزودن به این سبد، کالا را رزرو نمی‌کند.</p><a class="button" href="/collection">افزودن کالای دیگر</a></section>
+<section id="contact" class="section" hidden><h1>ارتباط با MOTIF</h1><p>ما را دنبال کن یا از راه‌های ارتباطی زیر پیام بده.</p><p>تماس و هماهنگی ارسال: <a href="tel:09101850629">۰۹۱۰۱۸۵۰۶۲۹</a></p><div id="contactSocials" class="socials"></div><p id="contactEmpty" hidden>راه‌های ارتباطی به‌زودی اینجا ثبت می‌شوند.</p></section>
+<section id="trackingPage" class="section" hidden><h1>پیگیری سفارش</h1><details id="order-tracking">
+  <summary><svg class="shipping-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/shipping-icons.svg#package-search"></use></svg>پیگیری سفارش</summary>
+  <form id="trackingChallenge">
+    <label>شماره سفارش<input name="orderNumber" required maxlength="36"></label>
+    <label>موبایل<input name="phone" type="tel" inputmode="numeric" required maxlength="11"></label>
+    <button type="submit">درخواست کد تأیید</button>
+  </form>
+  <form id="trackingVerify" hidden>
+    <label>کد تأیید<input name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="6"></label>
+    <button type="submit">نمایش وضعیت سفارش</button>
+  </form>
+  <p id="trackingResult" role="status">پیگیری پیامکی هنوز فعال نشده است؛ شماره سفارش را نگه دارید و برای پیگیری از راه‌های تماس فروشگاه استفاده کنید.</p>
+</details><p><a href="/account">سفارش‌های من و فاکتورها</a></p></section><section id="accountPage" class="section" hidden><h1>حساب من · سفارش‌ها</h1><button id="accountLogin" type="button">ورود با شماره موبایل</button><button id="accountLogout" type="button">خروج از حساب</button><div id="customerOrders"></div><button id="moreCustomerOrders" type="button" hidden>سفارش‌های بیشتر</button></section></div><!--SERVER_CONTENT--></main><footer class="wrap"><a class="logo" href="/" dir="ltr">MOTIF<span>.</span></a><a href="/contact">تماس با ما</a><a href="tel:09101850629">۰۹۱۰۱۸۵۰۶۲۹</a><a href="/tracking">پیگیری سفارش</a><div id="socials" class="socials" aria-label="شبکه‌های اجتماعی"></div><nav class="customer-guides" aria-label="راهنمای خرید"><a href="/shipping-guide"><svg class="shipping-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/shipping-icons.svg#package"></use></svg>راهنمای ارسال</a><a href="/payment-guide">راهنمای پرداخت</a><a href="/tracking-guide"><svg class="shipping-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="/shipping-icons.svg#package-search"></use></svg>راهنمای پیگیری</a></nav></footer>
+<!--SITE_CONTENT--><script src="/catalog.js"></script><script src="/site-content.js?v=20261030-theme"></script><script src="/checkout-state.js?v=20261120"></script><script src="/customer-account.js"></script><script src="/store.js?v=20261130-zibal-flow"></script><script src="/courier-checkout.js?v=20261128-ship-flow"></script></body></html>

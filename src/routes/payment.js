@@ -71,6 +71,10 @@ router.post('/request/:orderId', customerAccess, handle(async (req, res) => {
   }
   const key = req.get('Idempotency-Key');
   if (!key || !/^[0-9a-f-]{36}$/.test(key)) return res.sendStatus(404);
+  if(require('../lib/commerce-v2').enabled()){
+    const {phone}=await require('../lib/customer-account').requireCustomer(req,prisma);
+    if(!await prisma.order.findFirst({where:{id:req.params.orderId,accountPhone:phone},select:{id:true}}))return res.sendStatus(404);
+  }
   const pilot = res.locals.live || res.locals.sandbox;
   if (pilot && !(await pilotOrder(req.params.orderId, key, pilot))) return res.sendStatus(404);
   res.json(await res.locals.payment.start(req.params.orderId, key));

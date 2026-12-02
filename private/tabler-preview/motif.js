@@ -74,6 +74,11 @@
     });
   }
   document.addEventListener('DOMContentLoaded',()=>{
+    document.querySelectorAll('.preview-switch>a').forEach(a=>a.hidden=true);
+    const top=document.querySelector('.topbar');
+    if(top){const back=document.createElement('button');back.type='button';back.className='btn';back.textContent='بازگشت به داشبورد';back.onclick=()=>window.MotifAdminNavigate('dashboard');top.append(back);}
+    const initial=location.hash.slice(1);if(['orders','shipping','dossiers','appearance'].includes(initial))window.MotifAdminNavigate(initial);
+    window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['orders','shipping','dossiers','appearance'].includes(v))window.MotifAdminNavigate(v);});
     document.querySelector('.mobile-menu')?.addEventListener('click',fillDrawer);
     fillDrawer();render();editor();
     const dossier=document.querySelector('.layout #main');

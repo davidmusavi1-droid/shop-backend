@@ -24,8 +24,9 @@ function renderContent(){
  $('homeCategories').replaceChildren();for(const c of content.categories){const a=el('a',c.label);a.href=MotifSite.targetHref(c.target);$('homeCategories').append(a);}
  socialLinks($('socials'));socialLinks($('contactSocials'));$('contactEmpty').hidden=content.socials.some(s=>s.enabled);
  const list=content.featuredIds.length?content.featuredIds.map(id=>products.find(p=>p.id===id)).filter(Boolean):products.slice(0,8);
- $('featured').replaceChildren(...list.map(p=>productCard(p,available(p),true)));
- $('featuredStatus').textContent=loaded?(list.length?'':'فعلاً محصول موجودی برای نمایش نیست.'):'در حال دریافت محصولات…';
+ $('featured').classList.add('category-covers');
+ $('featured').replaceChildren(...(content.covers||MotifSite.defaults.covers).map(c=>{const a=el('a',null,'category-cover');a.href=MotifSite.targetHref(c.target);if(c.image){const img=el('img');img.src=c.image;img.alt=c.alt;img.loading='lazy';a.append(img);}a.append(el('h3',c.label));return a;}));
+ $('featuredStatus').textContent='';
  renderHero();
 }
 function renderHero(){
@@ -110,6 +111,7 @@ async function renderCart(){const ticket=++requestId;$('cartItems').textContent=
  cartNetGoodsTotal=confirmed>0&&confirmed===cartLines.length?total:0;
  updateShippingEstimate();
  if(cartNetGoodsTotal>0) await showCheckout(ticket,total);
+ if(!cartLines.length)try{const pending=JSON.parse(sessionStorage.getItem('motif-card-order'));if(pending?.number){$('cartItems').textContent='سفارش ثبت شده است؛ ادامه پرداخت موجودی را دوباره کم نمی‌کند.';$('cartTotal').textContent='مبلغ سفارش ثبت‌شده: '+money(pending.total);$('checkoutMessage').textContent='شماره سفارش '+pending.number;}}catch{}
 }
 function metadata(p) {
  const origin = 'https://motifdress.com';
@@ -147,12 +149,12 @@ function metadata(p) {
 }
 async function route(){
  if(['/shipping-guide','/payment-guide','/tracking-guide'].includes(location.pathname)){
-  $('app').hidden=false;for(const id of ['homepage','catalog','product','cart','contact'])$(id).hidden=true;
+  $('app').hidden=false;for(const id of ['homepage','catalog','product','cart','contact','trackingPage','accountPage'])$(id).hidden=true;
   if($('serverContent'))$('serverContent').hidden=false;return;
  }
  const ticket=++requestId,match=location.pathname.match(/^\/products\/([^/]+)\/?$/);if(location.pathname==='/collection')query=new URLSearchParams(location.search);
- $('app').hidden=false;for(const id of ['homepage','catalog','product','cart','contact'])$(id).hidden=true;if($('serverContent'))$('serverContent').hidden=true;
- if(!match){const id=location.pathname==='/collection'?'catalog':location.pathname==='/cart'?'cart':location.pathname==='/contact'?'contact':'homepage';$(id).hidden=false;if(id==='catalog'){syncControls();renderCatalog();}if(id==='cart'){renderCart();if(location.hash==='#order-tracking'){$('order-tracking').open=true;$('order-tracking').scrollIntoView({block:'start'});}}metadata();return;}
+ $('app').hidden=false;for(const id of ['homepage','catalog','product','cart','contact','trackingPage','accountPage'])$(id).hidden=true;if($('serverContent'))$('serverContent').hidden=true;
+ if(!match){const id=location.pathname==='/collection'?'catalog':location.pathname==='/cart'?'cart':location.pathname==='/contact'?'contact':location.pathname==='/tracking'?'trackingPage':location.pathname==='/account'?'accountPage':'homepage';$(id).hidden=false;if(id==='accountPage')document.dispatchEvent(new Event('motif-account-open'));if(id==='trackingPage')$('order-tracking').open=true;if(id==='catalog'){syncControls();renderCatalog();}if(id==='cart'){renderCart();if(location.hash==='#order-tracking'){$('order-tracking').open=true;$('order-tracking').scrollIntoView({block:'start'});}}metadata();return;}
  $('product').hidden=false;$('detail').hidden=true;$('detailRetry').hidden=true;$('productStatus').hidden=false;$('productStatus').textContent='در حال دریافت مشخصات…';document.querySelector('.back').href=returnUrl;
  try{const r=await fetch('/api/products/'+encodeURIComponent(decodeURIComponent(match[1])),{cache:'no-store'});if(ticket!==requestId)return;if(r.status===404){$('productStatus').textContent='این محصول دیگر موجود یا قابل نمایش نیست.';return;}if(!r.ok)throw Error();const p=await r.json();if(ticket!==requestId)return;
  if(recoveredPilotOrder?.items.some(item=>item.productId===p.id)){
@@ -180,8 +182,8 @@ async function init(){try{const r=await fetch('/api/site',{cache:'no-store'});if
 init();
 
 let customerShippingPolicy = null, cartNetGoodsTotal = 0;
-let destinationCheckout = false, shippingQuote = null, destinationCities = {}, postpaidCheckout = false;
-function shippingPayload() { return JSON.stringify({ items: cart.map(({variantId,quantity})=>({variantId,quantity})), customer: Object.fromEntries(new FormData($('guestCheckout'))) }); }
+let destinationCheckout = false, shippingQuote = null, destinationCities = {}, postpaidCheckout = false, commerceV2 = false;
+function shippingPayload() { return JSON.stringify({ ...(commerceV2?{shippingMethod:document.querySelector('[aria-label="روش ارسال"]')?.value||'POST_PISHTAZ'}:{}), items: cart.map(({variantId,quantity})=>({variantId,quantity})), customer: Object.fromEntries(new FormData($('guestCheckout'))) }); }
 function invalidateShipping() {
   updateShippingEstimate();
   if (!destinationCheckout) return;
@@ -200,6 +202,7 @@ $('guestCheckout').addEventListener('input', event => {
 $('guestCheckout').elements.province.addEventListener('change', () => {
   if (!destinationCheckout) return;
   const form = $('guestCheckout'); form.elements.city.value = '';
+  const cityField=form.elements.city;cityField.placeholder='شهر را انتخاب یا وارد کنید';
   $('checkoutCities').replaceChildren(...(destinationCities[form.elements.province.value] || []).map(city=>{const o=el('option');o.value=city;return o;}));
   invalidateShipping();
 });
@@ -215,17 +218,18 @@ $('quoteShipping').onclick = async () => {
   try {
     const response = await checkoutWrite('/api/checkout/shipping/quote', {method:'POST',headers:{'Content-Type':'application/json'},body});
     const q = await response.json(); if (!response.ok) throw Error(q.error || 'هزینه ارسال قابل محاسبه نیست.');
-    if (body !== shippingPayload() || document.querySelector('[aria-label="روش ارسال"]')?.value==='COORDINATED_COURIER') return;
+    if (body !== shippingPayload() || !commerceV2&&document.querySelector('[aria-label="روش ارسال"]')?.value==='COORDINATED_COURIER') return;
     shippingQuote = {...q,body};
     agreement.checked=false;agreement.required=postpaidCheckout;
     $('postpaidAgreement').hidden=!postpaidCheckout;
-    $('checkoutShipping').textContent = q.shippingChargeMode ? q.terms+' مبلغ کالا / پرداخت آنلاین: '+money(q.totalPrice) : 'هزینه قطعی ارسال '+money(q.shippingFee)+' · جمع نهایی '+money(q.totalPrice)+' · دریافت هزینه اضافی بدون توافق شما مجاز نیست.';
+    $('checkoutShipping').textContent = q.shippingChargeMode ? q.terms+' جمع قابل پرداخت: '+money(q.totalPrice) : 'هزینه قطعی ارسال '+money(q.shippingFee)+' · جمع نهایی '+money(q.totalPrice)+' · دریافت هزینه اضافی بدون توافق شما مجاز نیست.';
     updateShippingEstimate(q);
     const submit=form.querySelector(':scope > button.primary');submit.disabled=postpaidCheckout;
   } catch(error) { invalidateShipping();$('checkoutShipping').textContent=error.message; } finally { button.disabled=false; }
 };
 async function checkoutWrite(url, options) {
   const headers = new Headers(options.headers);
+  const customerCsrf=globalThis.MotifCustomer?.csrf();if(customerCsrf)headers.set("X-Customer-CSRF",customerCsrf);
   const session = await fetch('/api/admin/session', { cache: 'no-store', credentials: 'same-origin' });
   if (session.ok) {
     const state = await session.json();
@@ -243,13 +247,15 @@ async function showCheckout(ticket, total) {
     if(policy){customerShippingPolicy=policy;updateShippingEstimate();}
     if (!response.ok) return;
     const shippingConfig=await response.json();
+    commerceV2=shippingConfig.commerceV2===true;
+    window.MotifCommerceV2=commerceV2;window.dispatchEvent(new Event('motif-commerce-ready'));
     customerShippingPolicy=shippingConfig.policy||customerShippingPolicy;
     updateShippingEstimate();
     const {shippingFee,public:customerCheckout,trackingAvailable}=shippingConfig;
     if (ticket !== requestId || location.pathname !== '/cart') return;
     postpaidCheckout=['merchant-postal','postpaid'].includes(shippingConfig.mode);
     $('postpaidAgreement').hidden=true;$('postpaidAgreement').querySelector('input').required=false;
-    $('quoteShipping').textContent=postpaidCheckout?'مشاهده هزینه و شرایط ارسال':'محاسبه هزینه ارسال';
+    $('quoteShipping').textContent=postpaidCheckout?'نمایش خلاصه سفارش و ارسال':'محاسبه هزینه ارسال';
     if(shippingConfig.mode==='destination'||postpaidCheckout){
       destinationCheckout=true;destinationCities=shippingConfig.cities||{};
       const field=$('guestCheckout').elements.province;
@@ -267,7 +273,7 @@ async function showCheckout(ticket, total) {
     }
     $('checkoutShipping').textContent = 'ارسال ' + money(shippingFee) + ' · مبلغ نهایی ' + money(total + shippingFee);
     if (customerCheckout) {
-      $('guestCheckout').querySelector('button').textContent = 'ثبت سفارش';
+      $('guestCheckout').querySelector(':scope > button.primary').textContent = 'پرداخت';
       document.querySelector('#cart .notice').textContent = 'افزودن به سبد کالا را رزرو نمی‌کند؛ رزرو موجودی هنگام ثبت سفارش انجام می‌شود.';
       if (!trackingAvailable) {
         $('trackingChallenge').hidden = true;
@@ -286,7 +292,7 @@ $('guestCheckout').addEventListener('submit', async event => {
   const button = form.querySelector(':scope > button.primary');
   if (button.disabled) return;
   const items = cart.map(({ variantId, quantity }) => ({ variantId, quantity }));
-  let body=JSON.stringify({items,customer:Object.fromEntries(new FormData(form))});
+  let body=commerceV2?shippingPayload():JSON.stringify({items,customer:Object.fromEntries(new FormData(form))});
   if(destinationCheckout){
     if(!shippingQuote||shippingQuote.body!==body){invalidateShipping();return;}
     if(postpaidCheckout&&!$('postpaidAgreement').querySelector('input').checked)return;
@@ -294,6 +300,8 @@ $('guestCheckout').addEventListener('submit', async event => {
   }
   button.disabled = true;
   try {
+    const account=await window.MotifCustomer.ensure(form.elements.phone.value);
+    if(!account)return;
     checkoutRequest = await MotifCheckoutState.request(body, sessionStorage);
     const response = await checkoutWrite('/api/checkout/orders', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': checkoutRequest.key }, body,
@@ -323,6 +331,13 @@ $('guestCheckout').addEventListener('submit', async event => {
 
 async function presentPaymentOptions(order) {
   await Promise.all([showCardReceipt(order),showOnlinePayment(order)]);
+  const choice=$('paymentChoice'),cardForm=$('cardReceipt');
+  choice.querySelector('[data-card-choice]')?.remove();
+  if(activeCardOrder){const label=el('label');label.dataset.cardChoice='true';const radio=el('input');radio.type='radio';radio.name='paymentMethod';radio.value='card';label.append(radio,document.createTextNode('کارت‌به‌کارت'));choice.insertBefore(label,$('onlinePayment'));choice.hidden=false;cardForm.hidden=true;
+    radio.onchange=()=>{cardForm.hidden=!radio.checked;$('onlinePayment').disabled=true;};
+    $('zibalChoice').addEventListener('change',()=>{cardForm.hidden=true;});
+  }
+  const invoiceLink=el('a','مشاهده فاکتور سفارش');invoiceLink.href='/invoices/'+encodeURIComponent(order.number);choice.querySelector('[data-invoice]')?.remove();invoiceLink.dataset.invoice='true';choice.append(invoiceLink);
   const target=!$('paymentChoice').hidden?$('paymentChoice'):!$('cardReceipt').hidden?$('cardReceipt'):$('onlinePaymentStatus');
   target?.scrollIntoView({block:'nearest'});
 }
@@ -340,7 +355,6 @@ async function showCardReceipt(order) {
     $('cardReceipt').hidden = false;
   } catch {}
 }
-try { void showCardReceipt(JSON.parse(sessionStorage.getItem('motif-card-order'))); } catch {}
 $('cardReceipt').addEventListener('submit', async event => {
   event.preventDefault();
   if (!activeCardOrder) return;
@@ -358,6 +372,8 @@ $('cardReceipt').addEventListener('submit', async event => {
     form.reset();
     try { sessionStorage.removeItem('motif-card-order'); } catch {}
     $('cardReceiptStatus').textContent = 'مدرک ثبت شد؛ موجودی تا بررسی واریز واقعی و تصمیم مدیر نگه داشته می‌شود.';
+    const invoice=el('a','مشاهده فاکتور · در انتظار تأیید مدیر');invoice.href='/invoices/'+encodeURIComponent(activeCardOrder.number);$('cardReceiptStatus').append(document.createElement('br'),invoice);
+    $('cardReceiptStatus').append(el('p','مدیر تا یک ساعت پس از ثبت مدرک، واریز را بررسی می‌کند.'));
     activeCardOrder = undefined;
   } catch (error) {
     $('cardReceiptStatus').textContent = error.message || 'ارسال رسید ممکن نیست.';
@@ -483,7 +499,7 @@ async function showOnlinePayment(order) {
     radio.disabled=false;
   } catch { note('ارتباط برای بررسی روش پرداخت برقرار نشد؛ شماره سفارش را نگه دارید و همین صفحه را دوباره بررسی کنید.'); }
 }
-try { const order=JSON.parse(sessionStorage.getItem('motif-card-order'));if(order)void showOnlinePayment(order); } catch {}
+try { const order=JSON.parse(sessionStorage.getItem('motif-card-order'));if(order&&location.pathname==='/cart')void window.MotifCustomer.current().then(()=>presentPaymentOptions(order)); } catch {}
 
 async function refreshTrackingAvailability() {
   let available = false;

@@ -144,11 +144,12 @@ function command(input) {
   if (Object.keys(input).some(k => !keys.includes(k))) throw fail(400, 'فیلد نامعتبر است');
   if (target !== 'SHIPPED') return { target };
   const { method, carrier, trackingCode } = input;
+  const code = method === 'COORDINATED_COURIER' && !trackingCode?.trim() ? 'تحویل به پیک با هماهنگی' : trackingCode;
   if (!['POST_PISHTAZ', 'COORDINATED_COURIER'].includes(method) ||
       typeof carrier !== 'string' || !/^[\p{L}\p{N} .‌-]{1,80}$/u.test(carrier) || !carrier.trim() ||
-      typeof trackingCode !== 'string' || !/^[\p{L}\d -]{4,80}$/u.test(trackingCode) ||
-      trackingCode.trim().length < 4) throw fail(400, 'اطلاعات مرسوله نامعتبر است');
-  return { target, shipment: { dispatchMethod: method, carrier: carrier.trim(), shipmentTrackingCode: trackingCode.trim() } };
+      typeof code !== 'string' || !/^[\p{L}\d ‌-]{4,80}$/u.test(code) ||
+      code.trim().length < 4) throw fail(400, 'اطلاعات مرسوله نامعتبر است');
+  return { target, shipment: { dispatchMethod: method, carrier: carrier.trim(), shipmentTrackingCode: code.trim() } };
 }
 
 async function advance(db, id, input, legacyDispatch = false) {

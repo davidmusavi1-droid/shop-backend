@@ -20,7 +20,7 @@ async function load(){
  root.append(settings);
  const policy=await api(base+'/policy');
  const policyForm=E('form');policyForm.append(E('h3','سیاست و زمان تقریبی ارسال'));
- policyForm.append(E('p','پست پیشتاز برای همه مبالغ رایگان است و MOTIF کرایه را به پست در مبدأ می‌پردازد. آستانه‌های ارسال فوری بر اساس جمع مبلغ کالا پس از تخفیف و به تومان‌اند. در ارسال رایگان کرایه بر عهده MOTIF است؛ تیپاکس غیرفعال است.'));
+ policyForm.append(E('p','در نسخه جدید، پست زیر پنج میلیون ۹۵ هزار تومان و از پنج میلیون رایگان است. آستانه‌های ارسال فوری بر اساس جمع مبلغ کالا پس از تخفیف و به تومان‌اند. در ارسال رایگان کرایه بر عهده MOTIF است؛ تیپاکس غیرفعال است.'));
  const thresholdFields=[['karajFreeThreshold','آستانه پیک کرج'],['tehranFreeThreshold','آستانه پیک تهران']];
  for(const [name,label] of thresholdFields)field(policyForm,name,label+'، تومان',policy[name],'number').max='2147483647';
  for(const [n,t] of [['postalEta','زمان تقریبی پست سایر استان‌ها'],['postalLocalEta','زمان تقریبی پست استان البرز'],['karajEta','زمان تقریبی پیک کرج'],['tehranEta','زمان تقریبی پیک تهران']])field(policyForm,n,t,policy[n]);
@@ -46,6 +46,7 @@ async function load(){
  if(data.truncated)report.append(E('p','گزارش به ۵۰۰ سفارش محدود است؛ برای گزارش کامل خروجی اختصاصی لازم است.'));}
  const reportButton=E('button','گزارش اختلاف برای اصلاح تعرفه‌های آینده');reportButton.type='button';reportButton.onclick=()=>loadReport().catch(e=>status.textContent=e.message);
  root.append(audit,reportButton,report);
+ const advanced=E('details');advanced.append(E('summary','ابزارهای قدیمی وزن و ابعاد؛ اختیاری و خارج از روند سفارش'));root.append(advanced);
  const weights=E('form');weights.append(E('h3','وزن واقعی محصول / تنوع'));
  const label=E('label','انتخاب کالا'),select=E('select');select.name='variantId';select.required=true;
  for(const product of products)for(const v of product.variants||[]){const o=E('option',product.title+' · '+v.size+' · '+v.sku);o.value=v.id;select.append(o);}
@@ -54,7 +55,7 @@ async function load(){
  select.onchange=()=>{grams.value=data.measurements.find(x=>x.variantId===select.value)?.grams??'';};select.onchange();
  const confirmWeight=field(weights,'approved','این وزن را واقعاً اندازه‌گیری کرده‌ام','','checkbox');confirmWeight.checked=false;
  action(weights,'تأیید و ذخیره وزن',async()=>{await api(base+'/measurements/'+encodeURIComponent(select.value),{method:'PUT',body:JSON.stringify({grams:grams.valueAsNumber,approved:confirmWeight.checked})});await load();});
- root.append(weights);
+ advanced.append(weights);
  const packing=E('form');packing.append(E('h3','بسته‌بندی اندازه‌گیری‌شده برای ترکیب سفارش'));
  packing.append(E('p','ابعاد بیرونی بسته نهایی به میلی‌متر است. برای چند کالا، همان ترکیب را بسته‌بندی و اندازه‌گیری کنید؛ ابعاد به‌صورت حدسی جمع نمی‌شوند.'));
  const lines=E('div'),rows=[];
@@ -70,6 +71,8 @@ async function load(){
  if(!r.orderId&&Date.parse(r.expiresAt)>Date.now()){const form=E('form');const fee=field(form,'fee','کرایه واقعی توافق‌شده، تومان','','number');fee.min='1';const eta=field(form,'eta','بازه تحویل تأییدشده');const ok=field(form,'confirmed','امکان ارسال، ظرفیت، کرایه و بازه تحویل را بررسی کرده‌ام','','checkbox');ok.checked=false;
  action(form,'اعلام پیشنهاد به مشتری',async()=>{await api(base+'/courier/'+encodeURIComponent(r.id)+'/offer',{method:'POST',body:JSON.stringify({fee:fee.valueAsNumber,eta:eta.value.trim(),availabilityConfirmed:ok.checked,expectedRevision:r.revision})});await load();});box.append(form);}
  if(r.orderId)box.append(E('p','شماره سفارش '+r.orderId));root.append(box);}
+window.MotifTabler?.enhance(root);
 }
-const start=E('button','مدیریت وزن، بسته‌بندی و پیک فوری');start.type='button';start.onclick=()=>load().catch(e=>status.textContent=e.message);root.append(start);
+const start=E('button','تنظیمات و هماهنگی ارسال');start.type='button';start.onclick=()=>load().catch(e=>status.textContent=e.message);root.append(start);
+window.addEventListener("motif-logistics-open",()=>load().catch(e=>status.textContent=e.message));
 })();

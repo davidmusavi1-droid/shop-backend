@@ -41,7 +41,7 @@ router.use('/card-transfer', require('./card-transfer'));
 
 router.get('/shipping', handle(async (req, res) => {
   if(postpaid.required()){
-    return res.json({mode:'merchant-postal',shippingFee:0,ready:true,provinces:shipping.provinces,cities:{},terms:postpaid.terms,public:publicCheckout(),trackingAvailable:liveTrackingReady(),policy:shippingPolicy.publicView(await shippingPolicy.read(prisma))});
+    return res.json({mode:'merchant-postal',commerceV2:require('../lib/commerce-v2').enabled(),shippingFee:0,ready:true,provinces:shipping.provinces,cities:require('../lib/commerce-v2').enabled()?require('../../public/iran-cities.json'):{},terms:postpaid.terms,public:publicCheckout(),trackingAvailable:liveTrackingReady(),policy:shippingPolicy.publicView(await shippingPolicy.read(prisma))});
   }
   if (shipping.required()) {
     let tariff;
@@ -85,12 +85,17 @@ router.post('/shipping/quote', handle(async (req, res) => {
     if (!v?.product.isActive || v.stock < item.quantity) throw checkout.fail(409,'موجودی کالا قابل تأیید نیست');
     lines.push({ ...item, unitPrice: v.product.basePrice + v.priceDelta });
   }
-  const q=await (postpaid.required()?postpaid:shipping).quote(prisma,input.customer,lines);
+  const q=await (postpaid.required()?postpaid:shipping).quote(prisma,input.customer,lines,input.shippingMethod);
   res.json({tariffId:q.tariffId,shippingFee:q.shippingFee,goodsTotal:q.goodsTotal,totalPrice:q.totalPrice,carrier:q.details.carrier,...(q.shippingChargeMode?{shippingChargeMode:q.shippingChargeMode,terms:q.terms,eta:q.eta,policyRevision:q.policyRevision,freeShipping:q.freeShipping,freeShippingThreshold:q.freeShippingThreshold,remainingForFreeShipping:q.remainingForFreeShipping}:{})});
 }));
 
 router.post('/orders', handle(async (req, res) => {
   const input = checkout.checkoutInput(req.body, req.get('Idempotency-Key'));
+  if (require('../lib/commerce-v2').enabled()) {
+    const session=await require('../lib/customer-account').requireCustomer(req,prisma);
+    input.accountPhone=session.phone;
+    input.requestHash=require('node:crypto').createHash('sha256').update(input.requestHash+':'+session.phone).digest('hex');
+  }
   await checkout.releaseExpired(prisma);
   res.status(201).json(await checkout.reserve(prisma, input));
 }));

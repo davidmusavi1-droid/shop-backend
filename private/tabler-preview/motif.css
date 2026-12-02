@@ -117,3 +117,14 @@ html{scroll-behavior:auto!important}
 body .sidebar.navbar{inset-inline-start:0;inset-inline-end:auto;width:228px;padding:2rem 1.25rem}
 body .sidebar .navbar-nav{margin:0;width:100%;min-width:0}
 body .sidebar .wordmark{font-size:28px;letter-spacing:4px;text-align:center;max-width:100%}
+
+/* A single outer shell owns navigation; embedded dossier retains business handlers. */
+#dossierWorkspace{width:100%;height:calc(100dvh - 180px);min-height:600px;border:0;border-radius:12px;background:var(--tblr-body-bg)}
+.dossier-embedded .sidebar,.dossier-embedded .preview-switch,.dossier-embedded .top,.dossier-embedded .mobile-nav{display:none!important}
+.dossier-embedded .layout{display:block!important;grid-template-columns:1fr!important}
+.dossier-embedded .layout .workspace{margin:0!important;padding:0!important;width:100%!important}
+.dossier-embedded main{padding:1rem!important;margin:0!important;max-width:100%!important}
+#mobileNav{grid-template-columns:repeat(4,minmax(0,1fr));max-height:150px;overflow:auto}
+.oms-filters{display:flex;flex-wrap:wrap;gap:.75rem;margin-bottom:1rem}.oms-order{padding:1rem;margin:1rem 0}.oms-lines img{width:64px;height:80px;object-fit:contain}.oms-actions{display:flex;gap:.5rem;flex-wrap:wrap}.oms-overdue{color:#d63939}.oms-table{width:100%;text-align:start}.oms-table td,.oms-table th{padding:.75rem;border-bottom:1px solid var(--tblr-border-color)}
+
+@media(max-width:991.98px){#workspace>main{padding-bottom:12rem}#editor>.editor-actions:not(#c22Actions){bottom:130px}}
