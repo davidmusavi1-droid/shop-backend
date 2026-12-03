@@ -14,18 +14,76 @@ function picture(url,title){const box=el('div',null,'photo');if(!url){box.append
 function navigate(url){history.pushState(null,'',url);route();window.scrollTo(0,0);}
 function setParam(key,value,remove=[]){remove.forEach(k=>query.delete(k));value?query.set(key,value):query.delete(key);history.replaceState(null,'','/collection'+(query.size?'?'+query:''));renderCatalog();metadata();}
 function options(id,values){const select=$(id);select.replaceChildren(select.options[0]);for(const v of [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa',{numeric:true}))){const o=el('option',v);o.value=v;select.append(o);}}
-function productCard(p,variants,featured=false){const prices=variants.map(v=>p.basePrice+v.priceDelta),v=variants[0];const a=el('a',null,'card');a.href='/products/'+encodeURIComponent(p.id)+(variants.length < available(p).length ? '#variant='+encodeURIComponent(v.id) : '');a.append(picture(safeImages([...(p.images||[]),...variants.flatMap(v=>v.itemImages||[])])[0],p.title));if(p.brand)a.append(el('span',p.brand,'tag'));a.append(el('h3',p.title));const grade=v.itemGrade||p.qualityGrade;if(grade)a.append(el('span','گرید '+MotifCatalog.gradeLetter(grade),'tag'));if(!featured)a.append(el('p',(new Set(prices).size>1?'از ':'')+money(Math.min(...prices))),el('p','سایزهای منطبق و موجود: '+[...new Set(variants.map(v=>v.size))].join(' · '),'sizes'));return a;}
+function productCard(p,variants,featured=false){const prices=variants.map(v=>p.basePrice+v.priceDelta),v=variants[0];const a=el('a',null,'card');a.href='/products/'+encodeURIComponent(p.id)+(variants.length < available(p).length ? '#variant='+encodeURIComponent(v.id) : '');a.append(picture(safeImages([...(p.images||[]),...variants.flatMap(v=>v.itemImages||[])])[0],p.title));if(p.brand)a.append(el('span',p.brand,'tag'));a.append(el('h3',p.title));const grade=v.itemGrade||p.qualityGrade;if(grade)a.append(el('span','گرید '+MotifCatalog.gradeLetter(grade),'tag'));if(!featured)a.append(el('p',(new Set(prices).size>1?'از ':'')+money(Math.min(...prices)),'price'),el('p','سایزهای منطبق و موجود: '+[...new Set(variants.map(v=>v.size))].join(' · '),'sizes'));return a;}
 function socialLinks(root){root.replaceChildren();for(const s of content.socials.filter(s=>s.enabled)){const a=el('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';if(s.platform!=='other'){const img=el('img');img.src='/icons/'+s.platform+'.svg';img.alt='';img.width=20;img.height=20;a.append(img);}a.append(el('span',s.label));root.append(a);}}
+const coverMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+let coverSnapshot,coverTimer,coverPaused=false;
+function renderCovers(){
+ const featured=$('featured');
+ const covers=content.covers||MotifSite.defaults.covers;
+ const snapshot=JSON.stringify(covers);
+ if(snapshot===coverSnapshot)return;
+ coverSnapshot=snapshot;
+ clearInterval(coverTimer);
+ const carousels=[];
+ featured.classList.add('category-covers');
+ featured.replaceChildren(...covers.map(cover=>{
+   const card=el('a',null,'category-cover');
+   card.href=MotifSite.targetHref(cover.target);
+   const photos=MotifSite.coverImages(cover).map(({image,alt},index)=>{
+     const img=el('img',null,'category-cover-photo');
+     img.src=image;img.alt=alt;img.loading='lazy';
+     img.dataset.active=String(index===0);
+     img.setAttribute('aria-hidden',String(index!==0));
+     return img;
+   });
+   if(photos.length>1)carousels.push({card,photos,index:0});
+   card.append(...photos,el('h3',cover.label));
+   return card;
+ }));
+ let toggle=$('coverRotation');
+ if(!toggle&&carousels.length){
+   toggle=el('button',null,'text-button');
+   toggle.id='coverRotation';toggle.type='button';
+   toggle.setAttribute('aria-controls','featured');
+   featured.before(toggle);
+   toggle.onclick=()=>{coverPaused=!coverPaused;syncToggle();};
+   coverMotion.addEventListener('change',()=>syncToggle());
+ }
+ function syncToggle(){
+   if(!toggle)return;
+   toggle.textContent=coverPaused?'ادامهٔ تعویض کاورها':'توقف تعویض کاورها';
+   toggle.setAttribute('aria-pressed',String(coverPaused));
+   toggle.hidden=!featured.querySelector('.category-cover-photo[aria-hidden=true]')||coverMotion.matches;
+ }
+ syncToggle();
+ if(carousels.length)coverTimer=setInterval(()=>{
+   if(coverPaused||coverMotion.matches||document.hidden||$('homepage').hidden)return;
+   for(const carousel of carousels){
+     const {card,photos,index}=carousel;
+     if(card.matches(':hover, :focus-within')||!card.getBoundingClientRect().width)continue;
+     for(let step=1;step<photos.length;step++){
+       const next=(index+step)%photos.length;
+       if(!photos[next].complete||!photos[next].naturalWidth)continue;
+       photos[index].dataset.active='false';photos[index].setAttribute('aria-hidden','true');
+       photos[next].dataset.active='true';photos[next].setAttribute('aria-hidden','false');
+       carousel.index=next;
+       break;
+     }
+   }
+ },MotifSite.coverIntervalMs);
+}
 function renderContent(){
- document.documentElement.dataset.font=MotifSite.fontKey(content.font);
+ document.documentElement.dataset.font=MotifSite.fontKey(content.font,content);
+ let typography=$('storeTypography');
+ if(!typography){typography=el('style');typography.id='storeTypography';document.head.append(typography);}
+ typography.textContent=MotifSite.typographyCSS(content);
  const theme=MotifSite.themeVariables(content);for(const [key,value] of Object.entries(theme))document.documentElement.style.setProperty('--'+key,value);document.documentElement.style.setProperty('--on-accent',MotifSite.onColor(theme.accent));
  document.querySelectorAll('[data-copy]').forEach(n=>n.textContent=content.text[n.dataset.copy]);
  document.querySelectorAll('.logo').forEach(n=>{n.replaceChildren();if(content.logo){const img=el('img');img.alt='MOTIF';img.src=content.logo;n.append(img);}else n.append(document.createTextNode('MOTIF'),el('span','.'));});
  $('homeCategories').replaceChildren();for(const c of content.categories){const a=el('a',c.label);a.href=MotifSite.targetHref(c.target);$('homeCategories').append(a);}
  socialLinks($('socials'));socialLinks($('contactSocials'));$('contactEmpty').hidden=content.socials.some(s=>s.enabled);
- const list=content.featuredIds.length?content.featuredIds.map(id=>products.find(p=>p.id===id)).filter(Boolean):products.slice(0,8);
- $('featured').classList.add('category-covers');
- $('featured').replaceChildren(...(content.covers||MotifSite.defaults.covers).map(c=>{const a=el('a',null,'category-cover');a.href=MotifSite.targetHref(c.target);if(c.image){const img=el('img');img.src=c.image;img.alt=c.alt;img.loading='lazy';a.append(img);}a.append(el('h3',c.label));return a;}));
+ renderCovers();
  $('featuredStatus').textContent='';
  renderHero();
 }
@@ -105,7 +163,7 @@ async function renderCart(){const ticket=++requestId;$('cartItems').textContent=
  }));
  if(ticket!==requestId||location.pathname!=='/cart')return;
  for(const line of cartLines){const p=productsById.get(line.productId);
- const v=p?.variants.find(v=>v.id===line.variantId);const row=el('div',null,'cart-row');if(p&&v&&p.isActive&&v.stock>=line.quantity){row.append(picture(safeImages([...(v.itemImages||[]),...(p.images||[])])[0],p.title));const copy=el('div'),a=el('a',p.title);a.href='/products/'+encodeURIComponent(p.id)+'?variant='+encodeURIComponent(v.id);copy.append(a,el('p',v.size+' · '+fa(line.quantity)+' عدد'),el('p','گرید '+(MotifCatalog.gradeLetter(v.itemGrade||p.qualityGrade)||'ثبت نشده')),el('p',money(p.basePrice+v.priceDelta)+(line.quantity>1?' برای هر عدد':'')));row.append(copy);total+=(p.basePrice+v.priceDelta)*line.quantity;confirmed++;}else row.append(el('p',(p?.title||'محصول')+' — موجودی یا قیمت قابل تأیید نیست؛ این مورد را حذف یا دوباره بررسی کن.'));
+ const v=p?.variants.find(v=>v.id===line.variantId);const row=el('div',null,'cart-row');if(p&&v&&p.isActive&&v.stock>=line.quantity){row.append(picture(safeImages([...(v.itemImages||[]),...(p.images||[])])[0],p.title));const copy=el('div'),a=el('a',p.title);a.href='/products/'+encodeURIComponent(p.id)+'?variant='+encodeURIComponent(v.id);copy.append(a,el('p',v.size+' · '+fa(line.quantity)+' عدد'),el('p','گرید '+(MotifCatalog.gradeLetter(v.itemGrade||p.qualityGrade)||'ثبت نشده')),el('p',money(p.basePrice+v.priceDelta)+(line.quantity>1?' برای هر عدد':''),'price'));row.append(copy);total+=(p.basePrice+v.priceDelta)*line.quantity;confirmed++;}else row.append(el('p',(p?.title||'محصول')+' — موجودی یا قیمت قابل تأیید نیست؛ این مورد را حذف یا دوباره بررسی کن.'));
  const remove=el('button','حذف');remove.onclick=()=>{cart=cart.filter(x=>x.variantId!==line.variantId);saveCart();renderCart();};row.append(remove);rows.push(row);}
  if(ticket!==requestId||location.pathname!=='/cart')return;$('cartItems').replaceChildren(...(rows.length?rows:[el('p','سبد انتخاب‌ها خالی است.')]));$('cartTotal').textContent='جمع اقلام قابل تأیید: '+money(total);
  cartNetGoodsTotal=confirmed>0&&confirmed===cartLines.length?total:0;

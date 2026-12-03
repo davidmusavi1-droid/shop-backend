@@ -296,6 +296,11 @@ model ZibalAttemptEvent {
   @@index([attemptId, createdAt])
 }
 
+model StoreFont {
+  id    String @id
+  bytes Bytes
+}
+
 model SiteContent {
   id        String   @id
   version   Int      @default(0)

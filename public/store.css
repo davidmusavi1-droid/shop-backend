@@ -1,4 +1,7 @@
 @import url('/fonts.css');
+.category-cover>.category-cover-photo{position:absolute;inset:0;opacity:0;transition:opacity 350ms ease}
+.category-cover>.category-cover-photo[data-active=true]{opacity:1}
+@media(prefers-reduced-motion:reduce){.category-cover>.category-cover-photo{transition:none}}
 :root{--store-font:"Vazirmatn Variable",Tahoma,sans-serif}
 :root[data-font=estedad]{--store-font:"Estedad Variable",Tahoma,sans-serif}
 :root[data-font=tahoma]{--store-font:Tahoma,sans-serif}
