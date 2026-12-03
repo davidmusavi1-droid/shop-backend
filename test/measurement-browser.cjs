@@ -23,7 +23,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  assert(new URL(page.url()).pathname.startsWith('/products/'));
  assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'),'https://motifdress.com/products/'+encodeURIComponent('بادگیر'));
  assert.equal(await page.locator('.choices button[aria-pressed=true]').count(),1);
- assert((await page.locator('.price').innerText()).includes('۱۸۰'));
+ assert((await page.locator('#detail .price').innerText()).includes('۱۸۰'));
  await page.locator('.choices button').first().click();assert((await page.locator('.match-note').innerText()).includes('منطبق نیست'));
  await page.locator('.back').click();assert.equal(await page.inputValue('#widthMin'),'۵۵');
  await page.fill('#widthMin','۷۰');assert(await page.locator('#rangeError').isVisible());assert.equal(await page.locator('#products .card').count(),0);
@@ -32,8 +32,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await page.locator('#resetFilters').click();await page.getByRole('button',{name:'پاییزه',exact:true}).click();assert.equal(await page.locator('#products .card').count(),1);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.setViewportSize({width:1280,height:900});await page.screenshot({path:require('node:path').join(require('node:os').tmpdir(), 'motif-measurements-desktop.png'),fullPage:true});
- await page.goto('http://motif.test/products/'+encodeURIComponent('بادگیر')+'?variant=fit');await page.locator('#detail').waitFor();assert((await page.locator('.price').innerText()).includes('۱۸۰'));
- await page.reload();await page.locator('#detail').waitFor();assert((await page.locator('.price').innerText()).includes('۱۸۰'));
+ await page.goto('http://motif.test/products/'+encodeURIComponent('بادگیر')+'?variant=fit');await page.locator('#detail').waitFor();assert((await page.locator('#detail .price').innerText()).includes('۱۸۰'));
+ await page.reload();await page.locator('#detail').waitFor();assert((await page.locator('#detail .price').innerText()).includes('۱۸۰'));
  await page.goto('http://motif.test/#product/'+encodeURIComponent('بادگیر')+'?variant=fit');await page.locator('#detail').waitFor();assert(new URL(page.url()).pathname.startsWith('/products/'));
  await page.setViewportSize({width:390,height:844});await page.goto('http://motif.test/');await page.locator('#featured .category-cover').first().waitFor();
  assert.equal(await page.locator('#quickForm').isVisible(),false);await page.locator('#quickToggle').click();await page.selectOption('#quickKind','pants');await page.fill('#quickWidth','۴۲');await page.fill('#quickLength','۱۰۰');await page.selectOption('#quickSize','L');await page.locator('#quickExtra>summary').click();await page.fill('#quickRise','۳۰');await page.fill('#quickThigh','۳۲');await page.fill('#quickHem','۲۰');
