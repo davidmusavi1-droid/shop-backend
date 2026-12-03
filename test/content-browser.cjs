@@ -33,7 +33,7 @@ const {defaults,validate,validateDraft}=require('../public/site-content');
  await page.locator('#products .card').click();await page.locator('#detail').waitFor();assert((await page.locator('#detail .tag').textContent()).includes('THE NORTH FACE / MOTIF SELECTION'));
  assert.equal(await page.locator('.thumbs button').count(),5);await page.locator('.thumbs button').nth(3).click();assert.equal(await page.locator('.main-photo img').getAttribute('src'),images[3]);
  assert.equal(await page.locator('#detail .main-photo').evaluate(e=>getComputedStyle(e,'::after').backgroundImage),'none');
- await page.getByRole('button',{name:'L · مشکی',exact:true}).click();assert((await page.locator('.price').innerText()).includes('۳٬۰۰۰٬۰۰۰'));assert.equal(await page.locator('.thumbs button').count(),6);
+ await page.getByRole('button',{name:'L · مشکی',exact:true}).click();assert((await page.locator('#detail .price').innerText()).includes('۳٬۰۰۰٬۰۰۰'));assert.equal(await page.locator('.thumbs button').count(),6);
  await page.getByRole('button',{name:'افزودن به سبد',exact:true}).click();await page.locator('a[href="/cart"]').click();await page.locator('.cart-row').waitFor();assert((await page.locator('#cartTotal').innerText()).includes('۳٬۰۰۰٬۰۰۰'));assert.equal(orderRequests,0);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.screenshot({path:require('node:path').join(require('node:os').tmpdir(),'motif-cart-mobile.png'),fullPage:true});
