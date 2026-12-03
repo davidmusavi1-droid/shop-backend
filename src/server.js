@@ -16,6 +16,8 @@ const ordersRouter = require('./routes/orders');
 const paymentRouter = require('./routes/payment');
 
 const app = express();
+const stagingAccess = require('./lib/staging-access').createStagingAccess(process.env);
+if (stagingAccess) app.use(stagingAccess);
 if (process.env.MOTIF_TABLER_PREVIEW === 'true') {
   if (!smartTest) throw new Error('Tabler preview requires the isolated smart-panel test environment');
   app.use('/tabler-preview', require('./lib/tabler-preview').router());
