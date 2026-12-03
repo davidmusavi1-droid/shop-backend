@@ -1,7 +1,7 @@
 name: Storefront checks
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/tabler-rtl-product-pilot]
   push:
     branches: [feat/motif-storefront, feat/motif-design-content-panel]
 permissions:
