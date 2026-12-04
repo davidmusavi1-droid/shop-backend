@@ -18,6 +18,7 @@
 - Integration checks include unauthorized and stale approval rejection, publication rejection before approval with transaction rollback, unchanged stored image URLs, approval without publication, image-change invalidation, and successful reapproval.
 - No legacy HTML page was requested by the approval/publication flow. Shared renderer assets remain in use.
 - `MOTIF_DAILY_BROWSER=1 node test/daily-readiness-integration.cjs`: passed in both existing-view and Tabler modes on the dedicated local database. Analysis/research, reviewed text and gallery transfers, cancellation and quota concurrency use injected providers only. The harness now serves the embedded Tabler route in both modes.
+- `node test/product-integration.cjs`: passed on a new isolated schema, including guest order creation, inventory conflicts, mobile editing, settings restore, cookie protection and session expiry. Stale fixture expectations were aligned with the previously approved font settings, category covers, guest checkout and settings-menu identifier; application behavior was not changed for those fixes.
 
 ## Release boundary
 
