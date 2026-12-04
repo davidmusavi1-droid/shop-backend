@@ -12,7 +12,7 @@ const token = process.env.ADMIN_TOKEN;
 assert(token);
 const { loginAdmin } = require('../scripts/admin-http-client.cjs');
 let adminHeaders;
-const server = spawn(process.execPath, ['src/server.js'], { env: {...process.env, ADMIN_ORIGIN: base}, stdio: 'inherit' });
+const server = spawn(process.execPath, ['src/server.js'], { env: {...process.env, NODE_ENV: 'development', ADMIN_ORIGIN: base}, stdio: 'inherit' });
 let browser;
 async function api(path, method = 'GET', body, auth = true) {
   const response = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(auth ? adminHeaders : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -86,7 +86,8 @@ async function main() {
   // A real order changes stock after the administrator has loaded the form.
   const stale = edit(p);
   const orderInput = { customer: { fullName: 'Integration test', phone: '09000000000' }, items: [{ variantId: originalId, quantity: 1 }] };
-  const order = await api('/api/orders', 'POST', orderInput, false);
+  assert.equal((await api('/api/orders', 'POST', orderInput, false)).status, 401);
+  const order = await api('/api/orders', 'POST', orderInput);
   assert.equal(order.status, 201);
   stale.title = 'Must roll back';
   assert.equal((await api('/api/products/' + p.id, 'PATCH', stale)).status, 409);
