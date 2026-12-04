@@ -49,8 +49,7 @@
       li.classList.toggle('active',Boolean(li.querySelector('[aria-current=step]')));
     });
     const approve=document.getElementById('approveDossier');
-    const open=document.getElementById('openC22');
-    if(approve)approve.disabled=!open||open.closest('[hidden]')!==null;
+    if(approve)approve.disabled=false;
   }
   function render(){
     for(const id of ['stats','quickActions','recent','list'])enhance(document.getElementById(id));
@@ -63,7 +62,7 @@
     b.onclick=()=>window.MotifAppearance.toggle();
   });
   const approve=document.getElementById('approveDossier');
-  if(approve)approve.onclick=()=>document.getElementById('openC22')?.click();
+  if(approve)approve.onclick=()=>window.MotifApproveProduct?.();
   const drawer=document.getElementById('drawerNav');
   function fillDrawer(){
     if(!drawer)return;

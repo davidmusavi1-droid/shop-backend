@@ -6,6 +6,18 @@ const catalog = require('../../public/catalog');
 const fabricOptions = require('../lib/fabric-options');
 const { checkCode } = require('../lib/motif-code');
 const router = express.Router();
+const productApproval = require('../lib/product-approval');
+
+router.post('/:id/approve', requireAdmin, async (req,res,next)=>{
+  try {
+    await prisma.$transaction(async tx=>{
+      const product=await tx.product.findUnique({where:{id:req.params.id},include:{variants:true}});
+      if(!product) throw Object.assign(new Error('محصول پیدا نشد'),{statusCode:404});
+      await productApproval.approve(tx,product,req.body?.updatedAt,req.adminSession?.tokenHash);
+    },{isolationLevel:'Serializable'});
+    res.json({approved:true});
+  } catch(err){productError(err,next);}
+});
 
 // Administrative reads include inactive and sold-out products.
 router.get('/admin/list', requireAdmin, async (req, res, next) => {
@@ -235,7 +247,16 @@ router.patch('/:id', requireAdmin, async (req, res, next) => {
           if (updated.count !== 1) throw conflict();
         } else await tx.variant.create({ data: { ...variants[i], productId: current.id } });
       }
-      return tx.product.findUnique({ where: { id: current.id }, include: { variants: true } });
+      const saved = await tx.product.findUnique({ where: { id: current.id }, include: { variants: true } });
+      if(require('../lib/commerce-v2').enabled() && saved.isActive &&
+          (!current.isActive || req.body.publicationIntent === true) && !await productApproval.approved(tx,saved)) {
+        throw Object.assign(new Error('نسخهٔ فعلی محصول نیازمند تأیید نهایی پرونده است.'),{statusCode:409});
+      }
+      if(require('../lib/commerce-v2').enabled() && productApproval.digest(current)!==productApproval.digest(saved)) {
+        await tx.smartDossier.updateMany({where:{productId:current.id,approvedVersion:{not:null}},
+          data:{phase:'draft',approvedVersion:null,version:{increment:1}}});
+      }
+      return saved;
     }, { isolationLevel: 'Serializable' });
     res.json(result);
   } catch (err) { productError(err, next); }
@@ -278,6 +299,7 @@ router.post('/', requireAdmin, async (req, res, next) => {
   try {
     if (req.body?.c22Transfer !== undefined) throw invalid('ابتدا پیش‌نویس محصول را ذخیره کنید.');
     const { data, variants } = normalize(req.body);
+    if(require('../lib/commerce-v2').enabled() && data.isActive) throw invalid('ابتدا پیش‌نویس را ذخیره و تأیید نهایی کنید.');
     const created = await prisma.$transaction(async tx => {
       await checkCode(tx, data.productCode, { final: data.isActive });
       await resolveFabrics(tx, data, null, req.body);

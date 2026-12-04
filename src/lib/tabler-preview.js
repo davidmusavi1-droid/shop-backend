@@ -28,7 +28,7 @@ function render(html){
     .replace('id="desktopNav"','class="navbar-nav" id="desktopNav"');
   html=html.replace('انتخاب‌های تازه را آماده کنیم.','ادامهٔ کار محصولات')
     .replace('از اولین جزئیات تا آخرین بررسی؛ همه‌چیز یک‌جا.','پیش‌نویس‌ها و محصولات نیازمند تکمیل را بررسی کنید.');
-  html=html.replace('<button type="button" id="publish"','<button type="button" id="approveDossier" class="btn btn-outline-primary" disabled title="ابتدا محصول را ذخیره و پروندهٔ هوشمند را باز کنید.">تأیید نهایی پرونده…</button><button type="button" id="publish"');
+  html=html.replace('<button type="button" id="publish"','<button type="button" id="approveDossier" class="btn btn-outline-primary" title="تأیید اطلاعات و تصاویر همین فرم؛ انتشار اقدام مستقلی است.">تأیید نهایی پرونده…</button><button type="button" id="publish"');
   html=html.replace(/src="\/admin(?:-fields)?\.js[^"]*"/g,match=>match.replace('/admin','/tabler-preview/admin'));
   const insert='<script src="/tabler-preview/tabler.js"></script><script src="/tabler-preview/motif.js"></script>';
   if(html.includes('src="/tabler-preview/admin-fields.js')){

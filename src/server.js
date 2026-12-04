@@ -21,6 +21,7 @@ if (stagingAccess) app.use(stagingAccess);
 if (process.env.MOTIF_TABLER_PREVIEW === 'true') {
   if (!smartTest) throw new Error('Tabler preview requires the isolated smart-panel test environment');
   app.use('/tabler-preview', require('./lib/tabler-preview').router());
+  app.get('/admin.html',(req,res)=>res.redirect('/tabler-preview/'));
 }
 if(require('./lib/commerce-v2').enabled() && process.env.MOTIF_TABLER_PREVIEW!=='true'){
   app.use('/tabler-preview',require('./lib/tabler-preview').router());
@@ -53,6 +54,9 @@ if (smartTest || smartStore) {
     storage: smartStore ? require('./lib/image-storage').createStorage() : null,
     c2: c2 && { ...c2, provider: liaraProvider(c2) },
   }));
+  if (require('./lib/commerce-v2').enabled() || process.env.MOTIF_TABLER_PREVIEW === 'true') {
+    app.get(['/smart-panel','/smart-panel/','/smart-panel/index.html'],(req,res)=>res.redirect('/tabler-preview/#dossiers'));
+  }
   app.use('/smart-panel', panel.assets(smartStore));
 }
 app.use('/api/uploads', require('./routes/uploads'));

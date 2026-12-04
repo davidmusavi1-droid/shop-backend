@@ -58,6 +58,8 @@ async function start(){
   app.use('/api/uploads',require('../src/routes/uploads').createRouter({provider}));
   app.use('/api/products',require('../src/routes/products'));
   app.use('/api/admin/smart-panel',admin,panel.createRouter(db,{store:true,storage:provider}));
+  app.get(['/smart-panel','/smart-panel/','/smart-panel/index.html'],(req,res)=>res.redirect('/tabler-preview/#dossiers'));
+  app.get('/admin.html',(req,res)=>res.redirect('/tabler-preview/'));
   app.use('/smart-panel',panel.assets(true));
   app.use('/tabler-preview',require('../src/lib/tabler-preview').router());
   app.use(express.static(path.join(root,'public')));

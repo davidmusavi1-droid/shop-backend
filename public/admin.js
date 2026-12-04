@@ -928,6 +928,21 @@ async function save(publish = false) {
   }
 }
 const c22Targets = ["identityHistory", "identityDesign", "identityUseCases"];
+window.MotifApproveProduct = async () => {
+  if (busy || MotifImages.guard()) return;
+  const issues = MotifReadiness.issues(snapshot());
+  if (issues.length) { step=5;showStep();review();notice('موارد بازبینی را برای تأیید نهایی تکمیل کنید.');return; }
+  const product = dirty || !editing ? await save() : editing;
+  if (!product || editing!==product) return;
+  if (!confirm('نسخهٔ فعلی اطلاعات و تصاویر محصول تأیید نهایی شود؟')) return;
+  try {
+    busy=true;
+    $("editor").inert=true;
+    await api("/api/products/"+product.id+"/approve",{method:"POST",body:JSON.stringify({updatedAt:product.updatedAt})});
+    notice('پروندهٔ همین نسخه تأیید شد. برای انتشار، دکمهٔ انتشار را جداگانه انتخاب کنید.');
+  } catch(err) { notice(err.message); }
+  finally { busy=false;$("editor").inert=false; }
+};
 const productInput = (key) => $("productFields").querySelector('[data-key="' + key + '"]');
 const comparableBrand = (value) => (value || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 function syncC22() {
@@ -943,13 +958,13 @@ function syncC22() {
 
 $("openC22").onclick = async () => {
   if (!c22Enabled || busy) return;
-  const product = editing || await save();
+  const product = dirty || !editing ? await save() : editing;
   if (!product || editing !== product || busy) return;
   $("openC22").disabled = true;
   try {
     const dossier = await api("/api/admin/smart-panel/store/products/" + product.id + "/dossier", { method: "POST" });
     if (editing !== product || $("workspace").hidden || $("editor").hidden) return;
-    $("c22Frame").src = "/smart-panel/?product=1#dossier=" + dossier.id;
+    $("c22Frame").src = "/tabler-preview/dossier-content?product=1#dossier=" + dossier.id;
     $("c22Dialog").showModal();
   } catch (err) {
     notice(err.message);
@@ -965,6 +980,16 @@ $("clearC22").onclick = () => {
 };
 
 window.addEventListener("message", async (event) => {
+  if(event.origin===location.origin && event.data?.type==='motif-open-product-editor' && event.data.productId &&
+      ((event.source===$("dossierWorkspace").contentWindow && !$("dossiersPanel").hidden) ||
+       (event.source===$("c22Frame").contentWindow && $("c22Dialog").open))) {
+    const product=products.find(p=>p.id===event.data.productId);
+    if(!product || (dirty && !confirm('تغییرات ذخیره‌نشده کنار گذاشته شوند؟'))) return;
+    $("c22Dialog").close();
+    openEditor(product);
+    $("approveDossier")?.focus();
+    return;
+  }
   if (event.origin === location.origin && event.source === $("dossierWorkspace").contentWindow &&
       !$("dossiersPanel").hidden && event.data?.type === "motif-open-product-editor") {
     openEditor();

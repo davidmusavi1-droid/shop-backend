@@ -869,6 +869,10 @@ document.addEventListener("click",e=>{
   }
   if(act==="mark-review"){changeDossier(p,"/review","POST",{},"پرونده آمادهٔ بررسی است.");return;}
   if(act==="approve"){
+    if(p.store && window.parent!==window && document.body.classList.contains('dossier-embedded')) {
+      window.parent.postMessage({type:'motif-open-product-editor',productId:p.productId},location.origin);
+      return;
+    }
     if(p.store){
       dialog("تأیید نهایی پرونده","<p>نسخهٔ فعلی پرونده ثبت می‌شود. وضعیت انتشار محصول تغییر نمی‌کند.</p>",
         ()=>changeDossier(p,"/approve","POST",{},"پرونده تأیید شد."),"تأیید نهایی","انصراف");
