@@ -318,9 +318,13 @@ const previewDirectory=path.join(require("node:os").tmpdir(),"motif-admin-previe
       await stage(5);
       assert.equal(await page.locator("#review .issue").count(), 0);
       await page.locator("#publish").click();
-      assert(await page.locator("#publishDialog").isVisible());
+      if (process.env.MOTIF_TABLER_BROWSER === '1') {
+        assert.equal(await page.locator("#publishDialog").isVisible(),false);
+      } else {
+        assert(await page.locator("#publishDialog").isVisible());
+        await page.locator("#cancelPublish").click();
+      }
       assert.equal(posts, i);
-      await page.locator("#cancelPublish").click();
       if (process.env.DEBUG_ADMIN) console.log("save");
       await page.locator("#save").click();
       await page

@@ -23,6 +23,20 @@ async function approved(db, product) {
   const approval=await db.smartApproval.findUnique({where:{dossierId_version:{dossierId:dossier.id,version:dossier.approvedVersion}}});
   return approval?.snapshot?.productDigest===digest(product);
 }
+// Read only the current digest, without returning historical approval snapshots.
+async function withApprovals(db, products) {
+  if (!products.length) return [];
+  const rows = await db.$queryRaw`
+    SELECT d."productId", a.snapshot->>'productDigest' AS digest
+    FROM "SmartDossier" d JOIN "SmartApproval" a
+      ON a."dossierId" = d.id AND a.version = d."approvedVersion"
+    WHERE d."archivedAt" IS NULL AND d.phase = 'approved'
+      AND d."productId" IN (${Prisma.join(products.map(product => product.id))})`;
+  const byProduct = new Map(rows.map(row => [row.productId, row.digest]));
+  return products.map(product => ({ ...product,
+    approved: byProduct.has(product.id) && byProduct.get(product.id) === digest(product),
+  }));
+}
 async function approve(db, product, updatedAt, actorToken = '') {
   if(product.updatedAt.toISOString()!==updatedAt) throw failure('محصول تغییر کرده است؛ دوباره بارگذاری کنید.');
   const issues=readiness.issues(product);
@@ -43,4 +57,6 @@ async function approve(db, product, updatedAt, actorToken = '') {
   await db.smartEvent.create({data:{dossierId:dossier.id,version,action:'approved',
     actor:createHash('sha256').update(actorToken).digest('hex').slice(0,16)}});
 }
-module.exports={approve,approved,digest};
+const enabled = (env = process.env) => require('./commerce-v2').enabled(env) ||
+  env.MOTIF_TABLER_PREVIEW === 'true' || env.MOTIF_SMART_PANEL === 'store';
+module.exports={approve,approved,digest,withApprovals,enabled};

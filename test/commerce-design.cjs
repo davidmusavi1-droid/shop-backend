@@ -31,7 +31,7 @@ let browser;
   if(width<992)assert.equal(await a.locator('#mobileNav .nav-button:visible').count(),5);
   await a.evaluate(()=>window.MotifAdminNavigate('appearance'));await a.getByText('سه کاور اصلی صفحه',{exact:true}).waitFor();await a.getByText('سه کاور اصلی صفحه',{exact:true}).click();await capture(a,'appearance-'+width);
   assert.equal(await a.locator('#sitePanel img:not([src]):visible').count(),0);
-  await a.evaluate(()=>window.MotifAdminNavigate('dossiers'));await a.frameLocator('#dossierWorkspace').locator('#main').waitFor();assert.equal(await a.frameLocator('#dossierWorkspace').locator('.sidebar').isVisible(),false);await capture(a,'dossiers-'+width);
+  await a.evaluate(()=>window.MotifAdminNavigate('dossiers'));await a.locator('#dossiersPanel').waitFor();assert.equal(await a.locator('#dossierWorkspace').count(),0);await capture(a,'dossiers-'+width);
   await c.setViewportSize({width,height:900});await c.goto(origin+'/account');await c.locator('.account-order').first().waitFor();assert.equal(await c.locator('#accountLogin').isVisible(),false);assert.equal(await c.locator('#accountLogout').isVisible(),true);await capture(c,'account-'+width);
   await c.goto(origin+'/invoices/'+order.id);await c.locator('#printInvoice').waitFor();await capture(c,'invoice-'+width);
   await c.goto(origin+'/');await c.locator('.category-cover').first().waitFor();await capture(c,'home-'+width);

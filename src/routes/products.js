@@ -1,4 +1,4 @@
-const { checkTransfer } = require('../lib/smart-panel/store');
+const { checkTransfer, syncResearchIdentity } = require('../lib/smart-panel/store');
 const express = require('express');
 const prisma = require('../lib/prisma');
 const requireAdmin = require('../middleware/requireAdmin');
@@ -7,6 +7,8 @@ const fabricOptions = require('../lib/fabric-options');
 const { checkCode } = require('../lib/motif-code');
 const router = express.Router();
 const productApproval = require('../lib/product-approval');
+
+const productWorkflow = productApproval.enabled;
 
 router.post('/:id/approve', requireAdmin, async (req,res,next)=>{
   try {
@@ -22,7 +24,8 @@ router.post('/:id/approve', requireAdmin, async (req,res,next)=>{
 // Administrative reads include inactive and sold-out products.
 router.get('/admin/list', requireAdmin, async (req, res, next) => {
   try {
-    res.json(await prisma.product.findMany({ include: { variants: true }, orderBy: { createdAt: 'desc' } }));
+    const products = await prisma.product.findMany({ include: { variants: true }, orderBy: { createdAt: 'desc' } });
+    res.set('Cache-Control', 'no-store').json(productWorkflow() ? await productApproval.withApprovals(prisma, products) : products);
   } catch (err) { next(err); }
 });
 
@@ -248,15 +251,19 @@ router.patch('/:id', requireAdmin, async (req, res, next) => {
         } else await tx.variant.create({ data: { ...variants[i], productId: current.id } });
       }
       const saved = await tx.product.findUnique({ where: { id: current.id }, include: { variants: true } });
-      if(require('../lib/commerce-v2').enabled() && saved.isActive &&
+      if (productWorkflow() && !current.isActive && saved.isActive && req.body.publicationIntent !== true) {
+        throw Object.assign(new Error('انتشار باید جداگانه تأیید شود.'), { statusCode:409 });
+      }
+      if(productWorkflow() && saved.isActive &&
           (!current.isActive || req.body.publicationIntent === true) && !await productApproval.approved(tx,saved)) {
         throw Object.assign(new Error('نسخهٔ فعلی محصول نیازمند تأیید نهایی پرونده است.'),{statusCode:409});
       }
-      if(require('../lib/commerce-v2').enabled() && productApproval.digest(current)!==productApproval.digest(saved)) {
+      if(productWorkflow() && productApproval.digest(current)!==productApproval.digest(saved)) {
+        await syncResearchIdentity(tx, saved, current);
         await tx.smartDossier.updateMany({where:{productId:current.id,approvedVersion:{not:null}},
           data:{phase:'draft',approvedVersion:null,version:{increment:1}}});
       }
-      return saved;
+      return productWorkflow() ? { ...saved, approved: await productApproval.approved(tx,saved) } : saved;
     }, { isolationLevel: 'Serializable' });
     res.json(result);
   } catch (err) { productError(err, next); }
@@ -299,7 +306,7 @@ router.post('/', requireAdmin, async (req, res, next) => {
   try {
     if (req.body?.c22Transfer !== undefined) throw invalid('ابتدا پیش‌نویس محصول را ذخیره کنید.');
     const { data, variants } = normalize(req.body);
-    if(require('../lib/commerce-v2').enabled() && data.isActive) throw invalid('ابتدا پیش‌نویس را ذخیره و تأیید نهایی کنید.');
+    if(productWorkflow() && data.isActive) throw invalid('ابتدا پیش‌نویس را ذخیره و تأیید نهایی کنید.');
     const created = await prisma.$transaction(async tx => {
       await checkCode(tx, data.productCode, { final: data.isActive });
       await resolveFabrics(tx, data, null, req.body);

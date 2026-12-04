@@ -73,6 +73,7 @@
           <div id="recent" class="products"></div>
         </section>
         <section id="productListSection" hidden>
+          <div id="dossiersPanel" class="section-heading" hidden><h2>پرونده و تأیید محصولات</h2><button type="button" id="createFromDossiers">افزودن محصول جدید</button></div>
           <div class="panel filters">
             <label class="search-label"
               >جست‌وجوی محصولات<input
@@ -101,6 +102,7 @@
                   <option value="draft">پیش‌نویس</option>
                   <option value="incomplete">ناقص</option>
                   <option value="ready">آماده بررسی</option>
+                  <option value="approved">تأییدشده و آماده انتشار</option>
                   <option value="available">موجود و فعال</option>
                   <option value="sold">ناموجود</option>
                   <option value="inactive">غیرفعال</option>
@@ -126,6 +128,7 @@
           <div class="section-heading">
             <div>
               <h2 id="editorTitle"></h2>
+              <p id="approvalState" class="muted" aria-live="polite"></p>
               <p id="dirtyState" class="muted"></p>
             </div>
             <button type="button" id="cancel">بستن فرم</button>
@@ -153,7 +156,7 @@
             </button>
           </div>
         </form>
-        <section id="shippingPanel" class="panel" hidden><h2>ارسال و هماهنگی</h2></section><section id="ordersPanel" class="panel" hidden><h2>مرکز سفارش‌ها</h2><div id="omsWorkspace"></div></section><section id="dossiersPanel" hidden><iframe id="dossierWorkspace" title="پرونده محصولات" data-src="/tabler-preview/dossier-content"></iframe></section><section id="settings" class="panel" hidden>
+        <section id="shippingPanel" class="panel" hidden><h2>ارسال و هماهنگی</h2></section><section id="ordersPanel" class="panel" hidden><h2>مرکز سفارش‌ها</h2><div id="omsWorkspace"></div></section><section id="settings" class="panel" hidden>
           <h2>تنظیمات مدیریت و پرداخت</h2>
           <p>
             حساب مقصد کارت‌به‌کارت و دسترسی مدیریت را تنظیم کنید. ظاهر سایت و ارسال بخش مستقل دارند.

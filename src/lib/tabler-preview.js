@@ -43,11 +43,17 @@ function router(){
       'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'"});
     next();
   });
-  app.get('/',(req,res)=>res.type('html').send(render(fs.readFileSync(path.join(root,'public/admin.html'),'utf8'))));
+  app.get('/',(req,res)=>{
+    res.set('Content-Security-Policy',res.get('Content-Security-Policy').replace("frame-ancestors 'self'","frame-ancestors 'none'"));
+    res.type('html').send(render(fs.readFileSync(path.join(root,'public/admin.html'),'utf8')));
+  });
   app.get('/dossiers',(req,res)=>res.redirect('/tabler-preview/#dossiers'));
   app.get('/dossier-content',(req,res)=>{
-    const source=render(fs.readFileSync(path.join(root,'private/smart-panel/index.html'),'utf8'));
-    res.type('html').send(source.replace('<body>','<body class="dossier-embedded">'));
+    const {uuid} = require('./smart-panel/validation');
+    if (![req.query.product,req.query.dossier].every(id => typeof id === 'string' && uuid.test(id))) {
+      return res.status(400).type('text').send('برای تحقیق، یک محصول را از داخل فرم Tabler باز کنید.');
+    }
+    res.sendFile(path.join(root,'private/tabler-preview/research.html'));
   });
   app.get('/tabler.css',(req,res)=>res.sendFile(path.join(root,'node_modules/@tabler/core/dist/css/tabler.rtl.min.css')));
   app.get('/tabler.js',(req,res)=>res.sendFile(path.join(root,'node_modules/@tabler/core/dist/js/tabler.min.js')));

@@ -113,11 +113,8 @@ function heading(title, subtitle, buttons="", over="میز کار MOTIF") {
   return '<div class="page-heading"><div><div class="eyebrow">'+esc(over)+'</div><h1>'+esc(title)+'</h1><p>'+esc(subtitle)+'</p></div><div class="actions">'+buttons+'</div></div>';
 }
 function openPage(page, extra={}) {
+  if (embedded && (page !== 'editor' || extra.id !== researchContext.get('dossier'))) return;
   if(page==="new") {
-    if (window.parent !== window && location.pathname === "/tabler-preview/dossier-content") {
-      window.parent.postMessage({type:"motif-open-product-editor"}, location.origin);
-      return;
-    }
     withAction(async () => {
       const p=await requestPanel('/dossiers','POST',{id:crypto.randomUUID()});
       state.products.unshift(p);
@@ -128,7 +125,7 @@ function openPage(page, extra={}) {
   }
   view={page,id:"",step:0,mode:"edit",section:"",filter:"all",q:"",...extra};
   const fragment=page==="editor"?'#dossier='+view.id:location.pathname;
-  history.replaceState(null,'',fragment);
+  if (!embedded) history.replaceState(null,'',fragment);
   render();
   main.focus({preventScroll:true});
   window.scrollTo(0,0);
@@ -136,6 +133,16 @@ function openPage(page, extra={}) {
 }
 function current() { return state.products.find(p=>p.id===view.id); }
 function render() {
+  if (embedded) {
+    const p = current();
+    if (!p) { main.textContent = 'تحقیق محصول در دسترس نیست.'; return; }
+    main.innerHTML = '<header class="editor-tools"><strong>'+esc(p.product.title)+' · '+esc(p.code)+'</strong>'+
+      '<small id="save-label" aria-live="polite"></small>'+
+      btn('بررسی تعارض','resolve-conflict','compact','alert',conflicts.has(p.id)?'':'hidden')+'</header>'+
+      '<div class="stack">'+['images','analysis','research'].map(key=>accordion(p,key,key==='images')).join('')+'</div>';
+    updateSaveLabel();
+    return;
+  }
   const page=view.page;
   $("#nav").innerHTML=navMarkup(Object.keys(pages));
   $("#mobile").innerHTML=navMarkup(["dashboard","products","new","queue","more"],true);
@@ -603,6 +610,7 @@ function refreshSources(p,k) {
 }
 
 function navigate(page, extra={}) {
+  if (embedded) return;
   if(page==="codes" || page==="history"){
     withAction(async()=>{
       if(page==="codes") await refreshRegistry();
@@ -686,7 +694,7 @@ document.addEventListener("click",e=>{
     const description=mock?"پیشنهاد از آداپتور آزمایشی آمده است.":"منشأ این فیلد مطابق اطلاعات ثبت‌شده در پرونده است.";
     dialog("منبع "+labels[key],'<div class="row">'+metaBadge(sources[kind])+(mock?metaBadge("منبع آزمایشی","amber"):"")+'</div><p>'+description+'</p>'+
       '<p>آخرین ذخیرهٔ سرور: '+date(p.updated)+'</p>'+
-      (inferred && file?'<p>فایل مرتبط: <a href="'+esc(file.url)+'">'+esc(file.name)+'</a></p>':""));
+      (inferred && file?'<p>فایل مرتبط: <a target="_blank" rel="noopener noreferrer" href="'+esc(file.url)+'">'+esc(file.name)+'</a></p>':""));
     return;
   }
   if(act==="jump"){jump(key);return;}
@@ -869,15 +877,7 @@ document.addEventListener("click",e=>{
   }
   if(act==="mark-review"){changeDossier(p,"/review","POST",{},"پرونده آمادهٔ بررسی است.");return;}
   if(act==="approve"){
-    if(p.store && window.parent!==window && document.body.classList.contains('dossier-embedded')) {
-      window.parent.postMessage({type:'motif-open-product-editor',productId:p.productId},location.origin);
-      return;
-    }
-    if(p.store){
-      dialog("تأیید نهایی پرونده","<p>نسخهٔ فعلی پرونده ثبت می‌شود. وضعیت انتشار محصول تغییر نمی‌کند.</p>",
-        ()=>changeDossier(p,"/approve","POST",{},"پرونده تأیید شد."),"تأیید نهایی","انصراف");
-      return;
-    }
+    if(p.store){toast("تأیید نهایی را از فرم محصول Tabler انجام دهید.");return;}
     if(productChecks(p).length){syncReview(p);toast("موارد ضروری را در بازبینی تکمیل کنید.");return;}
     dialog("تأیید نهایی پرونده",'<p>با تأیید، کد <bdi>'+esc(normalizedCode(p.code))+'</bdi> برای همین پرونده رزرو و نسخهٔ پرونده تثبیت می‌شود.</p>',
       ()=>changeDossier(p,"/approve","POST",{},"پرونده تأیید شد."),"تأیید نهایی","انصراف");

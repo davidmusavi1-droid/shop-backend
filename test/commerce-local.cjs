@@ -119,10 +119,10 @@ async function main(){
   const adminPage=await admin.newPage();adminPage.on('pageerror',e=>errors.push(e.message));adminPage.on('dialog',d=>d.accept());await adminPage.goto(origin+'/tabler-preview/');
   await adminPage.locator('#workspace').waitFor({state:'visible'});await adminPage.locator('#desktopNav [data-view=orders]').click();await adminPage.locator('#omsWorkspace .oms-order').first().waitFor();
   fs.mkdirSync('test-results/commerce',{recursive:true});await adminPage.screenshot({path:'test-results/commerce/orders-desktop.png',fullPage:true});
-  await adminPage.locator('#desktopNav [data-view=dossiers]').click();await adminPage.frameLocator('#dossierWorkspace').locator('#main').waitFor();assert.equal(await adminPage.frameLocator('#dossierWorkspace').locator('.sidebar').isVisible(),false);
+  await adminPage.locator('#desktopNav [data-view=dossiers]').click();await adminPage.locator('#dossiersPanel').waitFor();assert.equal(await adminPage.locator('#dossierWorkspace').count(),0);
   await adminPage.screenshot({path:'test-results/commerce/dossiers-desktop.png',fullPage:true});
   assert.deepEqual(await adminPage.locator('#desktopNav [data-view]').evaluateAll(nodes=>nodes.map(node=>node.dataset.view)),['dashboard','products','create','dossiers','orders','shipping','appearance','settings']);
-  await adminPage.frameLocator('#dossierWorkspace').getByRole('button',{name:'افزودن محصول جدید',exact:true}).filter({visible:true}).first().click();await adminPage.locator('#editor').waitFor({state:'visible'});
+  await adminPage.locator('#dossiersPanel').getByRole('button',{name:'افزودن محصول جدید',exact:true}).filter({visible:true}).first().click();await adminPage.locator('#editor').waitFor({state:'visible'});
   await adminPage.locator('#desktopNav [data-view=settings]').click();await adminPage.locator('#settings').waitFor({state:'visible'});
   await adminPage.locator('#desktopNav [data-view=appearance]').click();await adminPage.getByText('سه کاور اصلی صفحه',{exact:true}).waitFor();
   await adminPage.setViewportSize({width:390,height:844});await adminPage.screenshot({path:'test-results/commerce/panel-mobile.png',fullPage:true});

@@ -179,7 +179,7 @@ function display(view) {
     ["dashboard", "dashboard"],
     ["productListSection", "products"],
     ["editor", "editor"],
-    ["settings", "settings"], ["shippingPanel", "shipping"], ["ordersPanel", "orders"], ["dossiersPanel", "dossiers"],
+    ["settings", "settings"], ["shippingPanel", "shipping"], ["ordersPanel", "orders"],
   ])
     $(id).hidden = view !== v;
   $("sitePanel").hidden = true;
@@ -188,7 +188,8 @@ function display(view) {
   }
   if(view === "shipping") { void loadShippingSettings(); window.dispatchEvent(new Event("motif-logistics-open")); }
   if(view === "orders") void window.MotifOMS?.open();
-  if(view === "dossiers") { const f=$("dossierWorkspace"); if(!f.src)f.src=f.dataset.src; }
+  $("dossiersPanel").hidden = view !== "dossiers";
+  if (view === "dossiers") $("productListSection").hidden = false;
   if(view === "appearance") MotifSiteAdmin.open(products);
   $("pageTitle").textContent = {
     dashboard: "داشبورد",
@@ -206,11 +207,13 @@ function display(view) {
   });
   window.scrollTo(0, 0);
 }
+$("createFromDossiers").onclick = () => openEditor();
 window.MotifAdminNavigate = view => navigate(view);
 function navigate(view) {
   if (!leave()) return;
   display(view);
   render();
+  if (view === "dossiers" || view === "products") refresh().catch(error => notice(error.message));
 }
 function openEditor(p = null, recover = null) {
   if (!leave()) return false;
@@ -283,7 +286,7 @@ function openEditor(p = null, recover = null) {
     }
     if (name === "وضعیت انتشار") {
       d.append(
-        el("p", "تغییر وضعیت فقط با دکمهٔ ذخیره یا تأیید انتشار اعمال می‌شود."),
+        el("p", "برای نمایش پیش‌نویس در فروشگاه، پس از تأیید نهایی دکمهٔ انتشار را بزنید."),
       );
     }
     $("productFields").append(d);
@@ -293,6 +296,12 @@ function openEditor(p = null, recover = null) {
     addVariant(v);
   const field = (k) =>
     $("productFields").querySelector('[data-key="' + k + '"]');
+  // A draft can only become active through the explicit publish action.
+  if (!p?.isActive) {
+    field("isActive").value = "false";
+    field("isActive").disabled = true;
+  }
+  $("approvalState").textContent = p ? statusLabel(p) : "پیش‌نویس ذخیره‌نشده";
   const code = field("productCode");
   code.maxLength = 64;
   code.pattern = "[A-Za-z0-9][A-Za-z0-9-]{0,63}";
@@ -496,7 +505,7 @@ function review() {
       "p",
       issues.length
         ? issues.length + " مورد برای تکمیل اطلاعات باقی مانده است."
-        : "اطلاعات ضروری کامل است؛ آماده بررسی و انتشار.",
+        : "اطلاعات ضروری کامل است؛ نسخهٔ ذخیره‌شده را برای تأیید نهایی بررسی کنید.",
     ),
   );
   for (const issue of issues)
@@ -598,8 +607,8 @@ async function api(path, options = {}) {
 const stock = (p) => (p.variants || []).reduce((s, v) => s + v.stock, 0),
   statusLabel = (p) =>
     p.isActive
-      ? "منتشرشده"
-      : MotifReadiness.issues(p).length
+      ? (p.approved === false ? "منتشرشده · بدون تأیید نسخهٔ فعلی" : "منتشرشده")
+      : p.approved ? "تأییدشده و آماده انتشار" : MotifReadiness.issues(p).length
         ? "پیش‌نویس · ناقص"
         : "آماده بررسی";
 function card(p) {
@@ -681,7 +690,7 @@ function render() {
       (p) => MotifReadiness.issues(p).length,
     ).length,
     ready = products.filter(
-      (p) => !p.isActive && !MotifReadiness.issues(p).length,
+      (p) => !p.isActive && !p.approved && !MotifReadiness.issues(p).length,
     ).length;
   for (const [title, value, filter] of [
     ["کل محصولات", products.length, "all"],
@@ -723,7 +732,8 @@ function render() {
         draft: !p.isActive,
         inactive: !p.isActive,
         incomplete: !!MotifReadiness.issues(p).length,
-        ready: MotifReadiness.status(p) === "ready",
+        ready: !p.approved && MotifReadiness.status(p) === "ready",
+        approved: !p.isActive && p.approved,
         available: p.isActive && stock(p) > 0,
         sold: stock(p) === 0,
       }[filter],
@@ -798,8 +808,11 @@ function appendChoiceEditor(box, title, save) {
   row.append(label, add);
   box.append(row);
 }
+let productRevision = 0;
 async function refresh() {
+  const request = ++productRevision;
   const loaded = await api("/api/products/admin/list");
+  if (request !== productRevision) return;
   products = loaded;
   render();
 }
@@ -827,6 +840,13 @@ function formValid(draft = false) {
   }
   return true;
 }
+function publishableVersion() {
+  if (!$("approveDossier")) return true;
+  if (!editing || dirty) notice("ابتدا تغییرات محصول را ذخیره کنید.");
+  else if (!editing.approved) notice("ابتدا نسخهٔ ذخیره‌شده را تأیید نهایی کنید.");
+  else return true;
+  return false;
+}
 function publication() {
   if (busy || MotifImages.guard()) return;
   const issues = MotifReadiness.issues(snapshot());
@@ -838,7 +858,7 @@ function publication() {
     notice("پیش از انتشار، موارد مشخص‌شده را تکمیل کنید.");
     return;
   }
-  if (!formValid()) return;
+  if (!formValid() || !publishableVersion()) return;
   $("publishName").textContent = [
     snapshot().productCode,
     snapshot().title,
@@ -848,27 +868,20 @@ function publication() {
 async function save(publish = false) {
   if (busy || MotifImages.guard()) return;
   syncInventory();
-  const active =
-    publish ||
-    (editing &&
-      $("productFields").querySelector("[data-key=isActive]").value === "true");
+  if (publish && !publishableVersion()) return;
+  const active = publish || Boolean(editing?.isActive && productInput("isActive").value === "true");
   if (!formValid(!active)) return;
-  const data = snapshot();
+  const data = publish && editing && $("approveDossier")
+    ? { ...editing, variants: editing.variants.map(v => ({...v, expectedStock:v.stock})) }
+    : snapshot();
   data.title = data.title || "";
-  if (!editing) data.isActive = false;
-  if (publish) {
-    data.isActive = true;
-    data.publicationIntent = true;
-  }
+  data.isActive = active;
+  if (publish) data.publicationIntent = true;
   if (!data.variants.length) {
     notice(
       "برای ذخیره در سرور یک ردیف موجودی لازم است. اطلاعات نیمه‌کاره در همین زبانه حفظ می‌شود.",
     );
     cache();
-    return;
-  }
-  if (data.isActive && !editing?.isActive && !publish) {
-    publication();
     return;
   }
   // Stable productCode reconciles an uncertain POST before another create is attempted.
@@ -903,6 +916,7 @@ async function save(publish = false) {
       "/api/products" + (editing ? "/" + editing.id : ""),
       { method: editing ? "PATCH" : "POST", body: JSON.stringify(data) },
     );
+    ++productRevision;
     products = [saved, ...products.filter((p) => p.id !== saved.id)];
     dirty = false;
     clearTimeout(draftTimer);
@@ -931,14 +945,19 @@ const c22Targets = ["identityHistory", "identityDesign", "identityUseCases"];
 window.MotifApproveProduct = async () => {
   if (busy || MotifImages.guard()) return;
   const issues = MotifReadiness.issues(snapshot());
-  if (issues.length) { step=5;showStep();review();notice('موارد بازبینی را برای تأیید نهایی تکمیل کنید.');return; }
-  const product = dirty || !editing ? await save() : editing;
-  if (!product || editing!==product) return;
+  if (issues.length) { step=5;showStep();review();$("review").hidden=false;notice('موارد بازبینی را برای تأیید نهایی تکمیل کنید.');return; }
+  if (dirty || !editing) { notice("ابتدا تغییرات محصول را ذخیره کنید، سپس تأیید نهایی را بزنید."); return; }
+  const product = editing;
   if (!confirm('نسخهٔ فعلی اطلاعات و تصاویر محصول تأیید نهایی شود؟')) return;
   try {
     busy=true;
     $("editor").inert=true;
-    await api("/api/products/"+product.id+"/approve",{method:"POST",body:JSON.stringify({updatedAt:product.updatedAt})});
+    const decision = await api("/api/products/"+product.id+"/approve",{method:"POST",body:JSON.stringify({updatedAt:product.updatedAt})});
+    ++productRevision;
+    product.approved = decision.approved;
+    products = products.map(item => item.id === product.id ? product : item);
+    $("approvalState").textContent = statusLabel(product);
+    render();
     notice('پروندهٔ همین نسخه تأیید شد. برای انتشار، دکمهٔ انتشار را جداگانه انتخاب کنید.');
   } catch(err) { notice(err.message); }
   finally { busy=false;$("editor").inert=false; }
@@ -948,7 +967,7 @@ const comparableBrand = (value) => (value || "").normalize("NFKC").trim().replac
 function syncC22() {
   $("c22Actions").hidden = !c22Transfer && !c22Enabled;
   $("openC22").disabled = !c22Enabled;
-  $("openC22").textContent = editing ? "تحلیل و تحقیق محصول" : "ذخیره پیش‌نویس و شروع تحلیل";
+  $("openC22").textContent = "تحلیل و تحقیق محصول";
   $("clearC22").hidden = !c22Transfer;
   for (const key of c22Targets) {
     const input = productInput(key);
@@ -958,19 +977,25 @@ function syncC22() {
 
 $("openC22").onclick = async () => {
   if (!c22Enabled || busy) return;
-  const product = dirty || !editing ? await save() : editing;
-  if (!product || editing !== product || busy) return;
+  if (dirty || !editing) { notice("ابتدا پیش‌نویس محصول را ذخیره کنید و سپس تحقیق را باز کنید."); return; }
+  const product = editing;
   $("openC22").disabled = true;
   try {
     const dossier = await api("/api/admin/smart-panel/store/products/" + product.id + "/dossier", { method: "POST" });
     if (editing !== product || $("workspace").hidden || $("editor").hidden) return;
-    $("c22Frame").src = "/tabler-preview/dossier-content?product=1#dossier=" + dossier.id;
+    $("c22Frame").src = "/tabler-preview/dossier-content?product=" + encodeURIComponent(product.id) + "&dossier=" + encodeURIComponent(dossier.id);
     $("c22Dialog").showModal();
   } catch (err) {
     notice(err.message);
   } finally { syncC22(); }
 };
-$("closeC22").onclick = () => $("c22Dialog").close();
+async function closeResearch() {
+  const frame = $("c22Frame").contentWindow;
+  if (!frame?.MotifCloseResearch || await frame.MotifCloseResearch()) $("c22Dialog").close();
+  else notice("ذخیرهٔ تحقیق هنوز تکمیل نشده است.");
+}
+$("closeC22").onclick = closeResearch;
+$("c22Dialog").addEventListener("cancel", event => { event.preventDefault(); void closeResearch(); });
 $("c22Dialog").addEventListener("close", () => $("c22Frame").removeAttribute("src"));
 $("clearC22").onclick = () => {
   for (const key of c22Transfer.keys) productInput(key).value = "";
@@ -980,19 +1005,10 @@ $("clearC22").onclick = () => {
 };
 
 window.addEventListener("message", async (event) => {
-  if(event.origin===location.origin && event.data?.type==='motif-open-product-editor' && event.data.productId &&
-      ((event.source===$("dossierWorkspace").contentWindow && !$("dossiersPanel").hidden) ||
-       (event.source===$("c22Frame").contentWindow && $("c22Dialog").open))) {
-    const product=products.find(p=>p.id===event.data.productId);
-    if(!product || (dirty && !confirm('تغییرات ذخیره‌نشده کنار گذاشته شوند؟'))) return;
+  if (event.origin === location.origin && event.source === $("c22Frame").contentWindow &&
+      $("c22Dialog").open && event.data?.type === "motif-research-session-ended") {
     $("c22Dialog").close();
-    openEditor(product);
-    $("approveDossier")?.focus();
-    return;
-  }
-  if (event.origin === location.origin && event.source === $("dossierWorkspace").contentWindow &&
-      !$("dossiersPanel").hidden && event.data?.type === "motif-open-product-editor") {
-    openEditor();
+    try { await MotifAdminSession.restore(); } catch { notice(MotifAdminSession.expired); }
     return;
   }
   if (event.origin !== location.origin || event.source !== $("c22Frame").contentWindow ||
@@ -1096,7 +1112,8 @@ async function showWorkspace(session) {
     suspended = false;
     return;
   }
-  display("dashboard");
+  const initialView = location.hash.slice(1);
+  display(["orders","shipping","dossiers","appearance"].includes(initialView) ? initialView : "dashboard");
   let recovery;
   try {
     recovery = JSON.parse(sessionStorage.getItem(recoveryKey));
@@ -1158,6 +1175,7 @@ $("logout").onclick = async () => {
     try { sessionStorage.removeItem(recoveryKey); } catch {}
     recoveryKey = "";
     suspended = false;
+    ++productRevision;
     products = [];
     fabricChoices = MotifCatalog.fabrics;
     editing = null;

@@ -190,7 +190,10 @@ async function main() {
   product=await ok('/api/products/'+saved.id,'PATCH',{...edit(saved),basePrice:2500000,qualityGrade:'A',
     variants:saved.variants.map(v=>({...v,expectedStock:v.stock,color:'black',chestWidthCm:60,lengthCm:70,sleeveFromNeckCm:80}))});
   assert.deepEqual(issues(product),[]);
-  const current=await ok(path());dossier=current;await update('/approve');
+  const current=await ok(path());
+  assert.equal((await request(path()+'/approve','POST',{version:current.version})).status,409);
+  await ok('/api/products/'+product.id+'/approve','POST',{updatedAt:product.updatedAt});
+  dossier=await ok(path());
   assert.equal(dossier.phase,'approved');assert.equal((await db.product.findUnique({where:{id:product.id}})).isActive,false);
   const usage=await ok(base+'/ai/usage');assert.equal(usage.counts.analyze,1);assert.equal(usage.counts.research,1);
   assert.equal(usage.unknownCosts,0);assert.equal(paidCalls,2);
