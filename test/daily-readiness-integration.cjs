@@ -6,7 +6,8 @@ const express = require('express');
 const sharp = require('sharp');
 const target = new URL(process.env.DATABASE_URL);
 assert.equal(target.hostname, '127.0.0.1');
-assert.equal(target.pathname, '/motif_test');
+assert(['/motif_test','/motif_tabler_approval_test'].includes(target.pathname));
+const expectedDatabase=target.pathname.slice(1);
 assert.equal(process.env.MOTIF_SMART_PANEL, 'store');
 assert.match(process.env.ADMIN_TOKEN, /^smart-test-/);
 const db = require('../src/lib/prisma');
@@ -60,10 +61,10 @@ async function update(suffix, method='POST', body={}) {dossier=await ok(path()+s
 const edit=p=>({...p,variants:p.variants.map(v=>({...v,expectedStock:v.stock}))});
 
 async function main() {
-  assert.equal((await db.$queryRaw`SELECT current_database() AS name`)[0].name,'motif_test');
+  assert.equal((await db.$queryRaw`SELECT current_database() AS name`)[0].name,expectedDatabase);
   const app=express();app.use(express.json());
+  app.use('/tabler-preview',require('../src/lib/tabler-preview').router());
   if(process.env.MOTIF_TABLER_BROWSER==='1'){
-    app.use('/tabler-preview',require('../src/lib/tabler-preview').router());
     app.get('/admin.html',(req,res)=>res.redirect('/tabler-preview/'));
     app.get('/smart-panel/',(req,res)=>res.redirect('/tabler-preview/dossiers'+req.url.slice(req.path.length)));
   }
