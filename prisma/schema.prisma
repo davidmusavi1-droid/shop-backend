@@ -216,6 +216,8 @@ enum OrderSource {
 }
 
 model Order {
+  accountPhone String?
+  invoice OrderInvoice?
   id         String      @id @default(uuid())
   customerId String
   customer   Customer    @relation(fields: [customerId], references: [id])
@@ -235,6 +237,7 @@ model Order {
   events OrderEvent[]
   shipmentTrackingCode String?
   zibalRetryGate ZibalRetryGate?
+  @@index([accountPhone, createdAt])
 }
 
 model OrderItem {
@@ -291,6 +294,11 @@ model ZibalAttemptEvent {
   response Json
   createdAt DateTime @default(now())
   @@index([attemptId, createdAt])
+}
+
+model StoreFont {
+  id    String @id
+  bytes Bytes
 }
 
 model SiteContent {
@@ -471,4 +479,39 @@ model OrderEvent {
   createdAt    DateTime @default(now())
 
   @@index([orderId, id])
+}
+
+model CustomerChallenge {
+  id String @id
+  phone String
+  clientHash String
+  tokenHash String
+  attempts Int @default(0)
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([phone, createdAt])
+  @@index([clientHash, createdAt])
+}
+model CustomerSession {
+  tokenHash String @id
+  phone String
+  expiresAt DateTime
+  @@index([expiresAt])
+}
+model OrderInvoice {
+  orderId String @id
+  order Order @relation(fields:[orderId], references:[id], onDelete:Restrict)
+  snapshot Json
+  createdAt DateTime @default(now())
+}
+model CustomerNotification {
+  id String @id
+  orderId String
+  phone String
+  kind String
+  state String @default("PENDING")
+  createdAt DateTime @default(now())
+  sentAt DateTime?
+  @@index([state, createdAt])
 }

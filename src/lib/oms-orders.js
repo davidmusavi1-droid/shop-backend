@@ -23,6 +23,7 @@ const summary = {
   payment: { select: paymentFields },
 };
 const detail = { ...summary, checkout: { select: delivery }, shipmentTrackingCode: true,
+  invoice: {select: {orderId: true}},
   dispatchMethod: true, carrier: true, shippingSnapshot: { select: { fee: true, details: true } },
   items: { select: { quantity: true, unitPrice: true,
     product: { select: { id: true, title: true, productCode: true, images: true } },
@@ -94,8 +95,9 @@ function orderView(row, full = false) {
     payment.attempts = p.zibalAttempts.map(({ events, ...a }) => ({ ...a, latestInquiryOrAlert: latestInquiryOrAlert(events) || null }));
   }
   const timestamp = status => row.events.find(e => e.kind === 'STATUS' && e.current === status)?.createdAt || null;
-  return { ...base, recipient: row.checkout || row.customer, items: row.items, history: row.events,
+  return { ...base, invoiceAvailable: Boolean(row.invoice), recipient: row.checkout || row.customer, items: row.items, history: row.events,
     shipping: { checkoutFee: row.shippingSnapshot?.fee ?? row.checkout?.shippingFee ?? null,
+      chargeMode: row.shippingSnapshot?.details?.shippingChargeMode ?? null, terms: row.shippingSnapshot?.details?.terms ?? '',
       checkoutMethod: row.shippingSnapshot?.details?.method ?? null, dispatchMethod: row.dispatchMethod,
       carrier: row.carrier, trackingCode: row.shipmentTrackingCode, readyAt: row.readyAt,
       shippedAt: timestamp('SHIPPED'), deliveredAt: timestamp('DELIVERED') } };
@@ -144,11 +146,12 @@ function command(input) {
   if (Object.keys(input).some(k => !keys.includes(k))) throw fail(400, 'فیلد نامعتبر است');
   if (target !== 'SHIPPED') return { target };
   const { method, carrier, trackingCode } = input;
+  const code = method === 'COORDINATED_COURIER' && !trackingCode?.trim() ? 'تحویل به پیک با هماهنگی' : trackingCode;
   if (!['POST_PISHTAZ', 'COORDINATED_COURIER'].includes(method) ||
       typeof carrier !== 'string' || !/^[\p{L}\p{N} .‌-]{1,80}$/u.test(carrier) || !carrier.trim() ||
-      typeof trackingCode !== 'string' || !/^[\p{L}\d -]{4,80}$/u.test(trackingCode) ||
-      trackingCode.trim().length < 4) throw fail(400, 'اطلاعات مرسوله نامعتبر است');
-  return { target, shipment: { dispatchMethod: method, carrier: carrier.trim(), shipmentTrackingCode: trackingCode.trim() } };
+      typeof code !== 'string' || !/^[\p{L}\d ‌-]{4,80}$/u.test(code) ||
+      code.trim().length < 4) throw fail(400, 'اطلاعات مرسوله نامعتبر است');
+  return { target, shipment: { dispatchMethod: method, carrier: carrier.trim(), shipmentTrackingCode: code.trim() } };
 }
 
 async function advance(db, id, input, legacyDispatch = false) {

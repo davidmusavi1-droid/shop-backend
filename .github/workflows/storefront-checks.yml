@@ -1,12 +1,38 @@
 name: Storefront checks
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/tabler-rtl-product-pilot]
   push:
     branches: [feat/motif-storefront, feat/motif-design-content-panel]
 permissions:
   contents: read
 jobs:
+  checkout-migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18.4
+        env:
+          POSTGRES_USER: motif_schema_test
+          POSTGRES_PASSWORD: schema_fixture_only
+          POSTGRES_DB: motif_schema_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U motif_schema_test -d motif_schema_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://motif_schema_test:schema_fixture_only@127.0.0.1:5432/motif_schema_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-package-lock
+      - run: npm run build
+      - run: npm run db:migrate:deploy
+      - run: npm run db:migrate:deploy
+      - run: node test/checkout-migration.cjs
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -15,6 +41,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --test test/liara-pre-start.cjs
       - run: npm install --no-save --no-package-lock playwright@1.56.1
       - name: Use official HTTPS Ubuntu package mirrors
         run: |

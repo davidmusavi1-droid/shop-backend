@@ -49,8 +49,7 @@
       li.classList.toggle('active',Boolean(li.querySelector('[aria-current=step]')));
     });
     const approve=document.getElementById('approveDossier');
-    const open=document.getElementById('openC22');
-    if(approve)approve.disabled=!open||open.closest('[hidden]')!==null;
+    if(approve)approve.disabled=false;
   }
   function render(){
     for(const id of ['stats','quickActions','recent','list'])enhance(document.getElementById(id));
@@ -63,10 +62,11 @@
     b.onclick=()=>window.MotifAppearance.toggle();
   });
   const approve=document.getElementById('approveDossier');
-  if(approve)approve.onclick=()=>document.getElementById('openC22')?.click();
+  if(approve)approve.onclick=()=>window.MotifApproveProduct?.();
   const drawer=document.getElementById('drawerNav');
   function fillDrawer(){
-    if(!drawer||drawer.children.length)return;
+    if(!drawer)return;
+    drawer.replaceChildren();
     document.querySelectorAll('#desktopNav .nav-button, #nav [data-page]').forEach(original=>{
       const clone=original.cloneNode(true);
       clone.onclick=()=>{original.click();document.querySelector('#previewDrawer [data-bs-dismiss]')?.click()};
@@ -74,6 +74,10 @@
     });
   }
   document.addEventListener('DOMContentLoaded',()=>{
+    document.querySelectorAll('.preview-switch>a').forEach(a=>a.hidden=true);
+    const top=document.querySelector('.topbar');
+    if(top){const back=document.createElement('button');back.type='button';back.className='btn';back.textContent='بازگشت به داشبورد';back.onclick=()=>window.MotifAdminNavigate('dashboard');top.append(back);}
+    window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['orders','shipping','dossiers','appearance'].includes(v))window.MotifAdminNavigate(v);});
     document.querySelector('.mobile-menu')?.addEventListener('click',fillDrawer);
     fillDrawer();render();editor();
     const dossier=document.querySelector('.layout #main');

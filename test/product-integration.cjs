@@ -5,14 +5,14 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { PrismaClient } = require('@prisma/client');
 const { chromium } = require('playwright');
 const url = new URL(process.env.DATABASE_URL);
-assert(['127.0.0.1', 'localhost'].includes(url.hostname) && url.pathname === '/motif_test', 'Use disposable local motif_test database');
+assert(['127.0.0.1', 'localhost'].includes(url.hostname) && ['/motif_test','/motif_tabler_approval_test'].includes(url.pathname), 'Use a dedicated loopback test database');
 const prisma = new PrismaClient();
 const base = 'http://127.0.0.1:' + (process.env.PORT || '4187');
 const token = process.env.ADMIN_TOKEN;
 assert(token);
 const { loginAdmin } = require('../scripts/admin-http-client.cjs');
 let adminHeaders;
-const server = spawn(process.execPath, ['src/server.js'], { env: {...process.env, ADMIN_ORIGIN: base}, stdio: 'inherit' });
+const server = spawn(process.execPath, ['src/server.js'], { env: {...process.env, NODE_ENV: 'development', ADMIN_ORIGIN: base}, stdio: 'inherit' });
 let browser;
 async function api(path, method = 'GET', body, auth = true) {
   const response = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(auth ? adminHeaders : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -59,8 +59,8 @@ async function main() {
   assert((await (await fetch(base+'/contact')).text()).includes('اینستاگرام MOTIF'));
   assert.equal((await api('/api/site/admin/publish','POST',{version:site.version-1})).status,409);
   site=(await api('/api/site/admin/restore','POST',{version:site.version,revisionId:site.history[0].id})).data;
-  const {theme:restoredTheme,palettes:restoredPalettes,...restoredLegacy}=site.draft;
-  assert.deepEqual(restoredLegacy,original);
+  const {theme:restoredTheme,palettes:restoredPalettes}=site.draft;
+  assert.deepEqual(site.draft,require('../public/site-content').validate(original));
   assert.equal(restoredTheme.accent,'#99452f');assert.equal(restoredTheme.paper,'#f7f3eb');assert.deepEqual(restoredPalettes,[]);
   assert.deepEqual((await api('/api/site','GET',null,false)).data.theme,draft.theme);
   const unreadable={...structuredClone(draft),theme:{...draft.theme,ink:draft.theme.paper}};
@@ -79,8 +79,8 @@ async function main() {
   const html = await direct.text();
   assert(html.includes('<h1>Integration product</h1>'));
   assert(html.includes('href="https://motifdress.com/products/' + p.id + '"'));
-  const home = await (await fetch(base + '/')).text();
-  assert(home.includes('href="/products/' + p.id + '"'));
+  const collection = await (await fetch(base + '/collection')).text();
+  assert(collection.includes('href="/products/' + p.id + '"'));
   assert((await (await fetch(base + '/sitemap.xml')).text()).includes('/products/' + p.id));
 
   // A real order changes stock after the administrator has loaded the form.
@@ -110,8 +110,9 @@ async function main() {
   // A failing settings refresh must not erase the already published SSR banner.
   await page.route('**/api/site',r=>r.fulfill({status:503,json:{error:'Temporary settings failure'}}));
   await page.route('https://images.example/banner.jpg',r=>r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1EAAAAASUVORK5CYII=','base64')}));
+  const settingsFailure=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/site');
   await page.goto(base+'/');
-  await page.waitForFunction(()=>document.querySelector('#featuredStatus')?.textContent==='فعلاً محصول موجودی برای نمایش نیست.');
+  assert.equal((await settingsFailure).status(),503);
   await page.locator('#hero img').waitFor({state:'visible'});
   assert.equal(await page.locator('#hero img').getAttribute('src'),'https://images.example/banner.jpg');
   await page.waitForFunction(()=>document.querySelector('#hero img')?.naturalWidth>0);
@@ -146,7 +147,7 @@ async function main() {
   assert.equal(touches, 0, 'Returning to the tab alone must not register activity');
   const activity = page.waitForResponse(response => response.url().endsWith('/api/admin/session/activity'));
   await page.locator('#mobileNav').getByRole('button',{name:'محصولات',exact:true}).click();assert.equal((await activity).status(), 200);await page.locator('#filter').selectOption('sold');
-  await page.getByRole('button', { name: 'ویرایش', exact: true }).click();
+  await page.locator('#list .product-card').filter({hasText:'MOTIF-900'}).getByRole('button', { name: 'ویرایش', exact: true }).click();
   await page.locator('#productFields [data-key=title]').fill('Edited in browser');
   await page.locator('#measureSection summary').click();await page.locator('#addVariant').click();
   const second = page.locator('#variants fieldset').nth(1);
@@ -187,7 +188,7 @@ async function main() {
   await page.waitForFunction(()=>document.querySelector('#save').disabled===false);
   const savedSingle=await prisma.product.findUnique({where:{id:single.id},include:{variants:true}});
   assert.equal(savedSingle.productCode,'MOTIF-904');assert.equal(savedSingle.variants[0].lengthCm,69);
-  await page.locator('#mobileNav').getByRole('button',{name:'تنظیمات',exact:true}).click();await page.locator('#logout').click(); await page.locator('#workspace').waitFor({state:'hidden'});
+  await page.locator('#mobileNav [data-view=settings]').click();await page.locator('#logout').click(); await page.locator('#workspace').waitFor({state:'hidden'});
   const replay = await fetch(base + '/api/admin/session', { headers: { Cookie: cookie.name + '=' + cookie.value } });
   assert.equal(replay.status, 401);
   assert.equal((await page.context().cookies()).some(c => c.name === cookie.name), false);

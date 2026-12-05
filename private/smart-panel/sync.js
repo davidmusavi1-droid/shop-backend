@@ -1,6 +1,7 @@
 'use strict';
 
-const embedded = window.parent !== window && new URLSearchParams(location.search).get('product') === '1';
+const embedded = document.body.hasAttribute('data-product-research');
+const researchContext = new URLSearchParams(location.search);
 const panelApi = '/api/admin/smart-panel';
 const admin = window.MotifAdminSession;
 const baseline = new Map();
@@ -91,7 +92,7 @@ function updateSaveLabel() {
 }
 function changed(p, effective = true) {
   if (!p) return;
-  if (effective) p.phase = 'draft';
+  if (effective && !p.store) p.phase = 'draft';
   const savedLocally = persistRecovery(p);
   notices.set(p.id, savedLocally ? 'تغییرات در انتظار ذخیرهٔ سرور' : 'تغییرات ذخیره نشده‌اند. بازیابی محلی در دسترس نیست.');
   updateEditorStatus(p);
@@ -184,11 +185,12 @@ async function loadPanel(session) {
   const epoch = ++loginEpoch;
   recoveryPrefix = 'motif-smart-b:' + session.recoveryKey + ':';
   const items = [];
-  const id = location.hash.match(/^#dossier=([a-f0-9-]{36})$/)?.[1];
+  const id = embedded ? researchContext.get('dossier') : location.hash.match(/^#dossier=([a-f0-9-]{36})$/)?.[1];
   let after;
-  if (embedded && id) {
+  if (embedded) {
+    if (parent === window || !/^[a-f0-9-]{36}$/.test(id || '')) throw Error('تحقیق را از فرم محصول باز کنید.');
     const dossier = await requestPanel('/dossiers/' + id);
-    if (!dossier.store || !dossier.productId) return;
+    if (!dossier.store || dossier.product?.id !== researchContext.get('product')) throw Error('پرونده با محصول انتخاب‌شده مطابقت ندارد.');
     items.push(dossier);
     document.body.classList.add('store-embedded');
   } else do {
@@ -209,9 +211,13 @@ async function loadPanel(session) {
   state.registry = registry;
   items.forEach(p => baseline.set(p.id, structuredClone(p)));
   loggedIn = true;
-  if (recoveryEntries().length) toast('تغییرات بازیابی‌نشده دارید. از تنظیمات به آن‌ها دسترسی دارید.');
+  if (!embedded && recoveryEntries().length) toast('تغییرات بازیابی‌نشده دارید. از تنظیمات به آن‌ها دسترسی دارید.');
   if (items.some(p => p.id === id)) openPage('editor', { id });
-  else openPage('dashboard');
+  else if (!embedded) openPage('dashboard');
+  if (embedded) {
+    const recovery = recoveryEntries().find(entry => entry.id === id);
+    if (recovery) recoverEntry(recovery);
+  }
 }
 function lockPanel(message = '') {
   ++loginEpoch;
@@ -224,6 +230,10 @@ function lockPanel(message = '') {
   state.registry = { reserved: [], legacy: [] };
   state.events = [];
   if ($('#dialog').open) $('#dialog').close();
+  if (embedded) {
+    main.textContent = message || 'در حال دریافت تحقیق محصول…';
+    return;
+  }
   $('#nav').replaceChildren();
   $('#mobile').replaceChildren();
   $('#crumb').textContent = 'ورود مدیر';
@@ -334,14 +344,24 @@ function recoverEntry(entry) {
 }
 
 async function initPanel() {
-  admin.onEnd(message => lockPanel(message));
+  function sessionEnded(message) {
+    lockPanel(message);
+    if (embedded && parent !== window) parent.postMessage({type:'motif-research-session-ended'},location.origin);
+  }
+  admin.onEnd(sessionEnded);
   lockPanel();
-  try { await loadPanel(await admin.restore()); }
-  catch { /* The existing sign-in form remains available. */ }
+  let session;
+  try { session = await admin.restore(); }
+  catch {
+    if (embedded) sessionEnded('نشست مدیریت را در پنل اصلی بررسی کنید.');
+    return;
+  }
+  try { await loadPanel(session); }
+  catch (error) { if (embedded) lockPanel(error.message || 'تحقیق محصول در دسترس نیست.'); }
 }
 
 document.addEventListener('submit', async event => {
-  if (event.target.id !== 'smart-login') return;
+  if (embedded || event.target.id !== 'smart-login') return;
   event.preventDefault();
   const input = $('#smart-password');
   const button = $('button[type=submit]', event.target);
@@ -357,6 +377,12 @@ window.addEventListener('online', () => {
   const p = current();
   if (p && state.auto && !conflicts.has(p.id)) saveDraft(p);
 });
+// Finish pending research edits before the parent removes the iframe.
+window.MotifCloseResearch = async () => {
+  if (!embedded || !loggedIn) return true;
+  if (busy) return false;
+  return !current() || await flush(current());
+};
 window.addEventListener('beforeunload', event => {
   if (loggedIn && state.products.some(p => baseline.has(p.id) && hasChanges(changeSet(p)))) {
     event.preventDefault();

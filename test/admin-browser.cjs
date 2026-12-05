@@ -29,6 +29,7 @@ const previewDirectory=path.join(require("node:os").tmpdir(),"motif-admin-previe
       payload,
       posts = 0,
       uploadAttempts = 0,
+      approvals = 0,
       failSave = false,
       dropResponse = false,
       uploadFailure = true;
@@ -108,6 +109,14 @@ const previewDirectory=path.join(require("node:os").tmpdir(),"motif-admin-previe
                 json: { url: "https://img.test/upload-" + uploadAttempts },
               },
         );
+      }
+      if (u.pathname.endsWith('/approve') && u.pathname.startsWith('/api/products/')) {
+        const product=products.find(p=>p.id===u.pathname.split('/')[3]);
+        assert(product);
+        assert.equal(req.postDataJSON().updatedAt,product.updatedAt);
+        assert.equal(product.isActive,false);
+        approvals++;
+        return route.fulfill({json:{approved:true}});
       }
       if (u.pathname.startsWith("/api/products")) {
         if (failSave) return route.abort();
@@ -309,9 +318,13 @@ const previewDirectory=path.join(require("node:os").tmpdir(),"motif-admin-previe
       await stage(5);
       assert.equal(await page.locator("#review .issue").count(), 0);
       await page.locator("#publish").click();
-      assert(await page.locator("#publishDialog").isVisible());
+      if (process.env.MOTIF_TABLER_BROWSER === '1') {
+        assert.equal(await page.locator("#publishDialog").isVisible(),false);
+      } else {
+        assert(await page.locator("#publishDialog").isVisible());
+        await page.locator("#cancelPublish").click();
+      }
       assert.equal(posts, i);
-      await page.locator("#cancelPublish").click();
       if (process.env.DEBUG_ADMIN) console.log("save");
       await page.locator("#save").click();
       await page
@@ -323,6 +336,14 @@ const previewDirectory=path.join(require("node:os").tmpdir(),"motif-admin-previe
       assert.equal(payload.productType, type);
       assert.equal(payload.variants[0].priceDelta, -50000);
       assert.equal(posts, i + 1);
+      if(process.env.MOTIF_TABLER_BROWSER==='1') {
+        await page.locator('#approveDossier').click();
+        await page.waitForFunction(()=>!document.querySelector('#editor').inert);
+        assert.equal(approvals,i+1);
+        assert.equal(payload.isActive,false,'approval is independent from publication');
+        assert.equal(await page.locator('#c22Dialog').isVisible(),false,'AI is optional');
+        assert.equal(new URL(page.url()).pathname,'/admin.html');
+      }
       await page.locator("#publish").click();
       if (process.env.DEBUG_ADMIN) console.log("publish confirm");
       await page.locator("#confirmPublish").click();

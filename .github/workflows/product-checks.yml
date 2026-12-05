@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feat/admin-product-editor]
+    branches: [main, feat/admin-product-editor, feat/motif-checkout-workspace]
 permissions:
   contents: read
 jobs:
@@ -50,6 +50,12 @@ jobs:
         run: MOTIF_SMART_PANEL=store ADMIN_TOKEN=smart-test-daily-ci-only MOTIF_DAILY_BROWSER=1 node test/daily-readiness-integration.cjs
       - name: Tabler RTL product editor regressions
         run: MOTIF_TABLER_BROWSER=1 node test/admin-browser.cjs
+      - name: Tabler approval and publication on isolated PostgreSQL
+        run: node test/tabler-approval-integration.cjs
+      - name: Guest checkout, evidence, reservation concurrency and Tabler fulfilment
+        run: node test/checkout-cycle-browser.cjs
+      - name: Two-photo product workflow in the Tabler browser
+        run: node test/tabler-product-workflow.cjs
       - name: Tabler durable dossier workflow on isolated PostgreSQL
         run: MOTIF_TABLER_BROWSER=1 MOTIF_SMART_PANEL=store ADMIN_TOKEN=smart-test-tabler-ci-only MOTIF_DAILY_BROWSER=1 node test/daily-readiness-integration.cjs
       - run: node scripts/verify-admin-release.cjs --skip-storage

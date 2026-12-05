@@ -8,9 +8,9 @@ const { O_NOFOLLOW, O_NONBLOCK, O_RDONLY } = require('node:fs').constants;
 const { isDeepStrictEqual } = require('node:util');
 const sharp = require('sharp');
 const V = require('../lib/smart-panel/validation');
-const { approvedSections, reviewedFabric } = require('../lib/smart-panel/store');
+const { approvedSections, reviewedFabric, syncResearchIdentity } = require('../lib/smart-panel/store');
 const { mapType, mapFabric } = require('../lib/smart-panel/suggestion-options');
-const { checkCode } = require('../lib/motif-code');
+const { withApprovals } = require('../lib/product-approval');
 const budget = require('../lib/smart-panel/ai-budget');
 const { lifecycle, releaseStaleUnsent } = require('../lib/smart-panel/ai-lifecycle');
 const { providerFor } = require('../lib/smart-panel/providers');
@@ -79,9 +79,24 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
   const canAnalyze = row => c2?.operations.includes('analyze') === true && (store
     ? storeImages(row).length > 0
     : Date.now() < c2.expiresAt && imageDigests.every(hash => activeImage(row, hash)));
-  const serialize = row => ({ ...serializeDossier(row), store, researchMode, canAnalyze: canAnalyze(row),
+  const serializeResearch = row => ({ ...serializeDossier(row), store, researchMode, canAnalyze: canAnalyze(row),
     analysis: row.payload.analysis?.map(item => ({ ...item, ...(store && ['type', 'fabric'].includes(item.key)
       ? { mappedValue: item.key === 'type' ? mapType(item.value) : mapFabric(item.value) } : {}) })) || null });
+  async function serializeRows(rows) {
+    if (!store || !rows.length) return rows.map(serializeResearch);
+    const products = await db.product.findMany({
+      where:{id:{in:rows.map(row => row.productId).filter(Boolean)}}, include:{variants:true},
+    });
+    const byId = new Map((await withApprovals(db,products)).map(product => [product.id,product]));
+    return rows.map(row => {
+      const product = byId.get(row.productId);
+      return { ...serializeResearch(row), product, code:product?.productCode || '',
+        phase:product?.approved ? 'approved' : 'draft',
+        approvedVersion:product?.approved ? row.approvedVersion : null,
+        publication:product?.isActive ? 'published' : 'none' };
+    });
+  }
+  const serialize = async row => (await serializeRows([row]))[0];
   const digest = bytes => createHash('sha256').update(bytes).digest('hex');
   const analysisScope = row => row.id + ':' +
     digest(JSON.stringify([...new Set(storeImages(row).map(image => image.digest))].sort()));
@@ -106,7 +121,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
     const { data, after } = changes;
     const changed = await tx.smartDossier.updateMany({
       where: { id: row.id, version, archivedAt: null },
-      data: { ...(store && row.phase === 'approved' ? resetReview : {}), ...data, version: { increment: 1 } },
+      data: { ...data, version: { increment: 1 } },
     });
     if (changed.count !== 1) throw V.conflict();
     if (after) await after(tx);
@@ -114,7 +129,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
     return tx.smartDossier.findUniqueOrThrow({ where: { id: row.id }, include });
   });
 
-  const resetReview = { phase: 'draft', approvedVersion: null };
+  const resetReview = store ? {} : { phase: 'draft', approvedVersion: null };
 
   router.get('/store/status', (req, res, next) => store ? res.json({ enabled: true }) : next(notFound()));
   const usageToday = async tx => budget.summarize(await tx.smartAiRun.findMany({
@@ -139,9 +154,9 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
       const dossier = await tx.smartDossier.findUniqueOrThrow({ where: { productId }, include });
       if (dossier.archivedAt) throw notFound();
       if (count) await event(tx, req, dossier, 'created');
-      return dossier;
-    });
-    res.json(serialize(row));
+      return syncResearchIdentity(tx, product, null, dossier);
+    }, { isolationLevel: 'Serializable' });
+    res.json(await serialize(row));
   }));
 
   router.get('/dossiers/:id/store-transfer', wrap(async (req, res) => {
@@ -182,10 +197,10 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
     const after = req.query.after;
     if (after !== undefined && (typeof after !== 'string' || !V.uuid.test(after))) throw V.invalid('نشانگر فهرست نامعتبر است.');
     const rows = await db.smartDossier.findMany({
-      where: { archivedAt: null, ...(after ? { id: { gt: after } } : {}) },
+      where: { archivedAt: null, ...(store ? { productId:{not:null} } : {}), ...(after ? { id: { gt: after } } : {}) },
       orderBy: { id: 'asc' }, take: 51, include,
     });
-    res.json({ items: rows.slice(0, 50).map(serialize), next: rows.length > 50 ? rows[49].id : null });
+    res.json({ items: await serializeRows(rows.slice(0, 50)), next: rows.length > 50 ? rows[49].id : null });
   }));
   router.post('/dossiers', wrap(async (req, res) => {
     if (store) throw notFound();
@@ -200,12 +215,16 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
       if (inserted.count) await event(tx, req, dossier, 'created');
       return dossier;
     });
-    res.status(201).json(serialize(row));
+    res.status(201).json(await serialize(row));
   }));
-  router.get('/dossiers/:id', wrap(async (req, res) => res.json(serialize(await current(db, req.params.id)))));
+  router.get('/dossiers/:id', wrap(async (req, res) => res.json(await serialize(await current(db, req.params.id)))));
 
   router.patch('/dossiers/:id', wrap(async (req, res) => {
     const { version, fields, code } = req.body ?? {};
+    if (store && (code !== undefined || Object.keys(fields || {}).some(key =>
+      !['styleNumber','depth','scope','content','researchDraft'].includes(key)))) {
+      throw V.invalid('اطلاعات عملیاتی را در فرم محصول Tabler ذخیره کنید.');
+    }
     const row = await mutate(req, version, 'saved', currentRow => {
       const { researchDraft, ...editable } = fields ?? {};
       const previousPayload = researchDraft === undefined ? currentRow.payload : changeDraft(currentRow.payload, researchDraft);
@@ -223,7 +242,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
       const changed = !isDeepStrictEqual(effective, previous) || proposedCode !== currentRow.proposedCode;
       return { data: { payload, proposedCode, ...(changed ? resetReview : {}) } };
     });
-    res.json(serialize(row));
+    res.json(await serialize(row));
   }));
 
   router.get('/codes', wrap(async (req, res) => {
@@ -241,33 +260,16 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
   }));
 
   router.post('/dossiers/:id/review', wrap(async (req, res) => {
+    if (store) throw V.fail(409, 'USE_PRODUCT_APPROVAL', 'بازبینی را از فرم محصول در Tabler انجام دهید.');
     const row = await mutate(req, req.body?.version, 'review_requested', currentRow =>
       currentRow.phase === 'draft' ? { data: { phase: 'review' } } : null);
-    res.json(serialize(row));
+    res.json(await serialize(row));
   }));
 
   router.post('/dossiers/:id/approve', wrap(async (req, res) => {
+    if (store) throw V.fail(409, 'USE_PRODUCT_APPROVAL', 'تأیید نهایی را از فرم محصول در Tabler انجام دهید.');
     const row = await mutate(req, req.body?.version, 'approved', currentRow => {
       if (currentRow.phase === 'approved') return null;
-      if (store) {
-        if (!currentRow.productId || !currentRow.payload.name?.trim()) {
-          throw V.invalid('برای تأیید، نام پرونده و اتصال به محصول لازم است.');
-        }
-        const version = currentRow.version + 1;
-        return {
-          data: { phase: 'approved', approvedVersion: version },
-          after: async tx => {
-            const product = await tx.product.findUnique({
-              where: { id: currentRow.productId }, select: { productCode: true },
-            });
-            if (!product) throw notFound();
-            await checkCode(tx, product.productCode, { productId: currentRow.productId, dossierId: currentRow.id, final: true });
-            await tx.smartApproval.create({
-              data: { dossierId: currentRow.id, version, snapshot: { code: product.productCode, fields: currentRow.payload } },
-            });
-          },
-        };
-      }
       const code = currentRow.proposedCode;
       const issues = V.approvalIssues(currentRow.payload, code);
       if (issues.length) throw Object.assign(V.fail(422, 'INCOMPLETE', 'موارد ضروری بازبینی کامل نشده‌اند.'), { issues });
@@ -286,7 +288,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
         },
       };
     });
-    res.json(serialize(row));
+    res.json(await serialize(row));
   }));
 
   const retire = reason => wrap(async (req, res) => {
@@ -337,11 +339,11 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
       if (bytes.length > limit) throw V.invalid('حجم عکس بیش از ۳ مگابایت است.');
       const hash = digest(bytes);
       if (row.payload.gallery.some(item => row.images.some(image => image.id === item.id && image.digest === hash))) {
-        return res.json(serialize(row));
+        return res.json(await serialize(row));
       }
       const updated = await addImage(req, version, { id: randomUUID(), name: 'product-' + (index + 1) + '.' + (format === 'jpeg' ? 'jpg' : format),
         size: bytes.length, digest: hash }, bytes, url);
-      res.status(201).json(serialize(updated));
+      res.status(201).json(await serialize(updated));
     } finally { uploadsInFlight--; }
   }));
 
@@ -364,11 +366,11 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
       if (!uploaded?.url || !storage.canRead(uploaded.url)) throw V.fail(503, 'STORAGE_UNAVAILABLE', 'ذخیرهٔ تصویر تکمیل نشد.');
       links[item.id] = uploaded.url;
     }
-    if (isDeepStrictEqual(links, row.payload.imageLinks || {})) return res.json({ dossier: serialize(row) });
+    if (isDeepStrictEqual(links, row.payload.imageLinks || {})) return res.json({ dossier: await serialize(row) });
     const updated = await mutate(req, row.version, 'gallery_export_prepared', currentRow => ({
       data: { payload: { ...currentRow.payload, imageLinks: links } },
     }));
-    res.json({ dossier: serialize(updated) });
+    res.json({ dossier: await serialize(updated) });
   }));
 
   router.post('/dossiers/:id/images',
@@ -397,7 +399,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
         const prior = row.images.find(image => image.id === id);
         if (prior) {
           if (prior.digest !== hash || !row.payload.gallery.some(item => item.id === id)) throw V.conflict();
-          return res.status(200).json(serialize(row));
+          return res.status(200).json(await serialize(row));
         }
         if (row.version !== V.expectedVersion(version)) throw V.conflict();
         let image;
@@ -411,10 +413,10 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
         const record = { id, name, size: req.body.length, digest: hash };
         if (store) {
           if (row.payload.gallery.some(item => row.images.some(image => image.id === item.id && image.digest === hash))) {
-            return res.json(serialize(row));
+            return res.json(await serialize(row));
           }
           const updated = await addImage(req, version, record, req.body);
-          return res.status(201).json(serialize(updated));
+          return res.status(201).json(await serialize(updated));
         }
 
         await mkdir(storageDir, { recursive: true, mode: 0o700 });
@@ -428,7 +430,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
         }
         try {
           const updated = await addImage(req, version, record);
-          res.status(201).json(serialize(updated));
+          res.status(201).json(await serialize(updated));
         } catch (error) {
           // Keep a possible committed file on unknown database/network failures.
           // Orphans are private and can be inspected during test cleanup.
@@ -466,7 +468,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
       // Removing a gallery reference hides it; original bytes remain for recovery/history.
       return { data: { payload, ...resetReview } };
     });
-    res.json(serialize(row));
+    res.json(await serialize(row));
   }));
 
   router.post('/dossiers/:id/ai/:operation(analyze|research)', wrap(async (req, res) => {
@@ -495,7 +497,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
       const updated = await mutate(req, req.body.version, 'ai_mock_completed', currentRow => ({
         data: { payload: { ...currentRow.payload, [operation === 'analyze' ? 'analysis' : 'research']: result } },
       }));
-      res.json(serialize(updated));
+      res.json(await serialize(updated));
     } finally { mockInFlight--; }
   }));
 
@@ -570,7 +572,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
         where: { operation: 'analyze', scope: analysisScope(row), status: 'completed' }, select: { id: true },
       })) throw V.fail(422, 'AI_ANALYSIS_REQUIRED', 'ابتدا تحلیل عکس‌های فعلی را کامل کنید.');
       if (sameSubject(row.payload.research, row.payload) && row.payload.research.mode === researchMode) {
-        return res.json({ dossier: serialize(row) });
+        return res.json({ dossier: await serialize(row) });
       }
       if (!liveResearch) {
         if (req.body.simulateFailure) {
@@ -581,7 +583,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
           data: { payload: { ...currentRow.payload,
             research: brandResearchState(currentRow.payload, mockFinding(currentRow.payload.brand), researchMode, id) } },
         }));
-        return res.json({ dossier: serialize(updated) });
+        return res.json({ dossier: await serialize(updated) });
       }
     }
     checkPilotWindow();
@@ -640,7 +642,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
         };
       });
       res.json({ run: await db.smartAiRun.findUniqueOrThrow({ where: { id }, select: c2RunSelect }),
-        dossier: serialize(await current(db, row.id)) });
+        dossier: await serialize(await current(db, row.id)) });
     } catch (error) {
       // Never free a possibly sent request, including timeout/network/persistence failures.
       await tracked.failed(error, { providerInvoked, outcome });
@@ -656,7 +658,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
       if (payload.styleConfirmed === true) return null;
       return { data: { payload: { ...payload, styleConfirmed: true }, ...resetReview } };
     });
-    res.json(serialize(row));
+    res.json(await serialize(row));
   }));
 
   router.post('/dossiers/:id/brand-research/:action', wrap(async (req, res) => {
@@ -668,7 +670,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
         payload, ...(action === 'apply-draft' ? resetReview : {}),
       } };
     });
-    res.json(serialize(row));
+    res.json(await serialize(row));
   }));
 
   router.post('/dossiers/:id/ai/accept', wrap(async (req, res) => {
@@ -691,7 +693,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
       payload.sources[key] = kind;
       return { data: { payload, ...resetReview } };
     });
-    res.json(serialize(row));
+    res.json(await serialize(row));
   }));
 
   router.post('/dossiers/:id/content/:index', wrap(async (req, res) => {
@@ -705,7 +707,7 @@ function createRouter(db, { storageDir, c2, store = false, storage }) {
       content[index].approved = req.body.approve;
       return { data: { payload: { ...currentRow.payload, content }, ...resetReview } };
     });
-    res.json(serialize(row));
+    res.json(await serialize(row));
   }));
 
   router.get('/events', wrap(async (req, res) => {

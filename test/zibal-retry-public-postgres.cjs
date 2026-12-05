@@ -151,7 +151,7 @@ async function run() {
         assert.ok(await page.locator('#guestCheckout button.primary').isDisabled());
         await approval.check();
         await page.waitForFunction(()=>!document.querySelector('#guestCheckout button.primary').disabled);
-        assert.ok((await page.locator('#checkoutShipping').innerText()).includes('۱۰٬۰۰۰'));
+        assert.ok((await page.locator('#checkoutPayable').innerText()).includes('۱۰٬۰۰۰'));
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await page.screenshot({ path: 'artifacts/public-checkout-' + label + '-form.png', fullPage: true });
         await page.locator('#guestCheckout button.primary').click();

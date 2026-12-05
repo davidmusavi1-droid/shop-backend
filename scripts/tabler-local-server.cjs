@@ -12,7 +12,8 @@ function guard(env=process.env){
   if(env.NODE_ENV!=='test'||u.hostname!=='127.0.0.1'||u.port!=='59473'||
     u.username!=='motif_smart_test'||u.pathname!=='/motif_smart_test'||
     env.ADMIN_ORIGIN!=='https://127.0.0.1:4188'||
-    Object.entries(env).some(([k,v])=>v&&/^(LIARA_|S3_|AWS_|MOTIF_C2_|DIRECT_URL$|SHADOW_DATABASE_URL$)/.test(k)))
+    Object.entries(env).some(([k,v])=>v&&/^(LIARA_|S3_|AWS_|KAVENEGAR_|ZIBAL_|MOTIF_C2_|DIRECT_URL$|SHADOW_DATABASE_URL$)/.test(k)) ||
+    env.MOTIF_COMMERCE_V2==='true'&&(env.MOTIF_ZIBAL_PROVIDER!=='mock'||env.MOTIF_ACCOUNT_PROVIDER!=='local-file'))
     throw Error('Local preview environment rejected');
 }
 function storage(dir,origin){
@@ -41,12 +42,24 @@ async function start(){
   const app=express();app.disable('x-powered-by');app.use(express.json({limit:'256kb'}));
   app.use((req,res,next)=>{res.set('Cache-Control','no-store');next();});
   app.use('/api/admin/session',require('../src/routes/admin-session')(admin.sessions));
+  if(require('../src/lib/commerce-v2').enabled()){
+    app.use('/api/account',require('../src/routes/customer-account')(db));
+    app.use('/api/checkout',require('../src/routes/checkout'));
+    app.use('/api/payment',require('../src/routes/payment'));
+    app.use('/api/admin/oms/orders',admin,require('../src/routes/oms-orders'));
+    app.use('/api/site',require('../src/routes/site-content'));
+    app.get('/invoices/:id', require('../src/routes/invoice')(db));
+    app.use(require('../src/routes/storefront'));
+    let running=false;setInterval(async()=>{if(running)return;running=true;try{await require('../src/lib/checkout').releaseExpired(db);}catch{console.error('Local reservation cleanup requires review');}finally{running=false;}},15000).unref();
+  }
   const images=path.join(home,'images');
   const provider=storage(images,process.env.ADMIN_ORIGIN);
   app.use('/local-images',admin,express.static(images,{dotfiles:'deny',index:false}));
   app.use('/api/uploads',require('../src/routes/uploads').createRouter({provider}));
   app.use('/api/products',require('../src/routes/products'));
   app.use('/api/admin/smart-panel',admin,panel.createRouter(db,{store:true,storage:provider}));
+  app.get(['/smart-panel','/smart-panel/','/smart-panel/index.html'],(req,res)=>res.redirect('/tabler-preview/#dossiers'));
+  app.get('/admin.html',(req,res)=>res.redirect('/tabler-preview/'));
   app.use('/smart-panel',panel.assets(true));
   app.use('/tabler-preview',require('../src/lib/tabler-preview').router());
   app.use(express.static(path.join(root,'public')));

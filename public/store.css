@@ -1,4 +1,7 @@
 @import url('/fonts.css');
+.category-cover>.category-cover-photo{position:absolute;inset:0;opacity:0;transition:opacity 350ms ease}
+.category-cover>.category-cover-photo[data-active=true]{opacity:1}
+@media(prefers-reduced-motion:reduce){.category-cover>.category-cover-photo{transition:none}}
 :root{--store-font:"Vazirmatn Variable",Tahoma,sans-serif}
 :root[data-font=estedad]{--store-font:"Estedad Variable",Tahoma,sans-serif}
 :root[data-font=tahoma]{--store-font:Tahoma,sans-serif}
@@ -26,6 +29,15 @@ input::placeholder,.measure-panel .guide,.measure-panel .hint,.notice{color:var(
 .customer-guides{display:flex;flex-wrap:wrap;gap:16px;margin-block:20px}.customer-guide{max-width:760px;margin:auto;padding:24px}.customer-guide p{line-height:2}
 #postpaidAgreement{display:flex;align-items:flex-start;gap:10px}#postpaidAgreement[hidden]{display:none}
 #postpaidAgreement input{width:20px;height:20px;padding:0;flex:0 0 20px}
+.checkout-summary{margin-block:1rem;padding:1rem;border:1px solid currentColor;border-radius:.75rem}
+.checkout-summary h3{display:flex;align-items:center;gap:.45rem;margin:0}
+.checkout-summary p:empty{display:none}
+.checkout-summary dl{margin:0}
+.checkout-summary dl div{display:flex;justify-content:space-between;gap:.75rem;padding-block:.35rem}
+.checkout-summary dd{margin:0;text-align:end}
+.checkout-summary dl div:last-child{border-top:1px solid currentColor;font-weight:700}
+.checkout-conditions{display:grid;gap:.6rem;margin-block:1rem}
+#checkoutPaymentHint{margin-top:.4rem}
 .free-shipping{margin-block:1rem;padding:.8rem 1rem;border:1px solid currentColor;border-radius:.75rem}.free-shipping p{margin:0 0 .45rem}.free-shipping progress{display:block;width:100%;height:.65rem;accent-color:currentColor}
 
 /* Decorative Lucide icons use logical spacing; Persian text keeps its wrapping. */
@@ -46,3 +58,9 @@ input::placeholder,.measure-panel .guide,.measure-panel .hint,.notice{color:var(
 .shipping-guide-section ul{padding-inline-start:1.5rem;line-height:2}
 .shipping-guide-section li{margin-block:.4rem;overflow-wrap:anywhere}
 .shipping-details{display:grid;gap:.7rem;min-width:0}.shipping-details .shipping-line p{margin:0}.shipping-guide-link{display:inline-block;justify-self:start}.shipping-details [hidden]{display:none}
+
+#freeShippingProgress{display:none!important}.account-order{background:var(--soft);padding:1.25rem;border-radius:16px;margin:1rem 0;overflow-wrap:anywhere}#customerLogin{border:0;border-radius:16px;max-width:420px;width:calc(100% - 3rem);background:var(--paper);color:var(--ink);font:inherit;padding:1.25rem}#customerLogin::backdrop{background:#0008}#customerLogin form{display:grid;gap:1rem;margin:1rem 0}#customerLogin input{width:100%;box-sizing:border-box}#paymentChoice{padding:1.25rem;background:var(--soft);border-radius:16px}#paymentChoice label{display:block;padding:.75rem}#paymentChoice input[type=radio]{width:auto;margin-inline-end:.5rem}.category-covers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.category-cover{position:relative;display:block;aspect-ratio:4/5;border-radius:18px;overflow:hidden;background:var(--soft);color:var(--ink)}.category-cover img{width:100%;height:100%;object-fit:cover}.category-cover h3{position:absolute;inset:auto 0 0;margin:0;padding:2rem 1rem 1rem;background:linear-gradient(transparent,#000b);color:white}.category-cover:not(:has(img)) h3{background:transparent;color:var(--ink)}@media(max-width:600px){.category-covers{grid-template-columns:1fr}.category-cover{aspect-ratio:5/4}}
+
+.account-actions{display:flex;gap:.75rem;align-items:center;margin:1rem 0}.account-actions button,.account-order button,#customerLogin button,#quoteShipping,#trackingChallenge button,#trackingVerify button{min-height:44px;padding:.7rem 1rem;border:1px solid var(--soft);border-radius:12px;font:inherit;background:var(--soft);color:var(--ink);cursor:pointer}#customerLogin button.primary{background:var(--accent);color:var(--on-accent)}.account-order h3{margin:0 0 1rem;font-size:1rem}.account-order bdi{display:block;font-size:.9rem;font-weight:500;overflow-wrap:anywhere;margin-top:.4rem}#customerLogin input[type=tel],#customerLogin input[autocomplete=one-time-code]{direction:ltr;text-align:left}#guestCheckout input[name=phone],#guestCheckout input[name=postalCode]{direction:ltr;text-align:left}#guestCheckout #postpaidAgreement{display:flex;align-items:flex-start;gap:.6rem;line-height:1.9}#postpaidAgreement input{width:20px;min-width:20px;height:20px;margin-top:.35rem}#quoteShipping{justify-self:start}
+
+#paymentChoice label{display:flex;align-items:center;gap:.6rem;min-height:44px}#paymentChoice input[type=radio]{display:inline-block;width:20px;height:20px;min-height:20px;margin:0}#paymentChoice>[data-invoice]{display:inline-block;padding:.75rem}#paymentChoice [data-card-choice]{margin-block:.25rem}
