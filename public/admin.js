@@ -175,6 +175,7 @@ function leave() {
   return true;
 }
 function display(view) {
+  notice("");
   for (const [id, v] of [
     ["dashboard", "dashboard"],
     ["productListSection", "products"],

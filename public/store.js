@@ -142,7 +142,7 @@ function renderDetail(p,preferredId){
  const guide=el('details');guide.append(el('summary','چطور اندازه‌ها را مقایسه کنم؟'),el('p',help(currentFilter().kind==='pants')));info.append(guide);
  buy.type='button';buy.onclick=()=>{const line=cart.find(x=>x.variantId===selected.id),quantity=(line?.quantity||0)+1;status.hidden=false;if(quantity>selected.stock){status.textContent='بیش از موجودی این آیتم نمی‌توانی به سبد اضافه کنی.';return;}if(line)line.quantity=quantity;else cart.push({productId:p.id,variantId:selected.id,quantity});saveCart();status.textContent='به سبد خرید اضافه شد.';};const buyArea=el('div',null,'buy');buyArea.append(buy,status,el('p','افزودن به سبد، کالا را رزرو نمی‌کند.','hint'));info.append(buyArea);root.append(gallery,info);
 }
-async function renderCart(){const ticket=++requestId;$('cartItems').textContent='در حال بررسی قیمت و موجودی…';$('guestCheckout').hidden=true;let total=0;let confirmed=0;const rows=[];
+async function renderCart(){if(shippingQuote && shippingQuote.body!==shippingPayload())invalidateShipping();const ticket=++requestId;$('cartItems').textContent='در حال بررسی قیمت و موجودی…';$('guestCheckout').hidden=true;let total=0;let confirmed=0;const rows=[];
  if(recoveredPilotOrder){
    const order=recoveredPilotOrder;
    $('cartItems').replaceChildren(...order.items.map(item=>{
@@ -384,13 +384,13 @@ $('guestCheckout').addEventListener('submit', async event => {
     })).filter(item => item.quantity > 0);
     saveCart();
     form.reset();
-    const cardOrder = { number: order.orderNumber, key: checkoutRequest.key, total: order.totalPrice, expiry: order.expiresAt };
+    const cardOrder = { number: order.orderNumber, key: checkoutRequest.key, total: order.totalPrice, expiry: order.expiresAt, commerceV2 };
     try { sessionStorage.setItem('motif-card-order', JSON.stringify(cardOrder)); } catch {}
     await presentPaymentOptions(cardOrder);
     MotifCheckoutState.complete(sessionStorage);
     checkoutRequest = undefined;
     $('checkoutMessage').textContent = 'شماره سفارش ' + order.orderNumber + ' · مبلغ ' + money(order.totalPrice);
-    if (location.pathname === '/cart') await renderCart();
+    await loadCatalog();
   } catch (error) {
     if (destinationCheckout) invalidateShipping();
     $('checkoutMessage').textContent = error.message;
@@ -399,35 +399,84 @@ $('guestCheckout').addEventListener('submit', async event => {
   }
 });
 
-async function presentPaymentOptions(order) {
-  await Promise.all([showCardReceipt(order),showOnlinePayment(order)]);
-  const choice=$('paymentChoice'),cardForm=$('cardReceipt');
-  choice.querySelector('[data-card-choice]')?.remove();
-  if(activeCardOrder){const label=el('label');label.dataset.cardChoice='true';const radio=el('input');radio.type='radio';radio.name='paymentMethod';radio.value='card';label.append(radio,document.createTextNode('کارت‌به‌کارت'));choice.insertBefore(label,$('onlinePayment'));choice.hidden=false;cardForm.hidden=true;
-    radio.onchange=()=>{cardForm.hidden=!radio.checked;$('onlinePayment').disabled=true;$('onlinePayment').hidden=radio.checked;$('onlinePaymentStatus').textContent='اطلاعات کارت مقصد را بررسی کنید؛ پس از واریز، تصویر رسید یا کد رهگیری بانکی را ثبت کنید.';};
-    $('zibalChoice').addEventListener('change',()=>{cardForm.hidden=true;$('onlinePayment').hidden=false;$('onlinePaymentStatus').textContent='برای ادامه، دکمه پرداخت و انتقال به درگاه را بزنید.';});
-  }
-  const invoiceLink=el('a','مشاهده فاکتور سفارش');invoiceLink.href='/invoices/'+encodeURIComponent(order.number);choice.querySelector('[data-invoice]')?.remove();invoiceLink.dataset.invoice='true';choice.append(invoiceLink);
-  const target=!$('paymentChoice').hidden?$('paymentChoice'):!$('cardReceipt').hidden?$('cardReceipt'):$('onlinePaymentStatus');
-  target?.scrollIntoView({block:'nearest'});
+async function orderPaymentState(order) {
+  const response = await checkoutWrite('/api/checkout/card-transfer/orders/' + encodeURIComponent(order.number) + '/options', {
+    method:'POST', headers:{'Idempotency-Key':order.key}
+  });
+  // Earlier pilot installations expose only the account lookup.
+  if (!response.ok && (response.status !== 404 || order.commerceV2 || commerceV2)) throw Error('order unavailable');
+  const state = response.ok ? await response.json() : {legacy:true};
+  if (!state.legacy) return {...order,...state};
+  const account = await fetch('/api/checkout/card-transfer/account',{cache:'no-store'});
+  return {...order,account:account.ok ? await account.json() : null};
 }
 
 let activeCardOrder;
-async function showCardReceipt(order) {
-  if (!order || Date.parse(order.expiry) <= Date.now()) return;
+async function presentPaymentOptions(saved) {
+  if (!saved || paymentRequestOrder === saved.number) return;
+  const version = ++onlinePaymentVersion;
+  const choice=$('paymentChoice'), button=$('onlinePayment'), online=$('zibalChoice'), card=$('cardChoice');
+  const form=$('cardReceipt'), invoice=$('orderInvoiceLink');
+  activeCardOrder=null;
+  choice.hidden=true;form.hidden=true;button.disabled=true;button.onclick=null;
+  online.checked=false;card.checked=false;
+  invoice.href='/invoices/'+encodeURIComponent(saved.number);invoice.hidden=false;
+  const note=text=>{ $('onlinePaymentStatus').textContent=text; };
+  note('در حال بررسی روش‌های پرداخت سفارش…');
+  const onlineMode = fetch('/api/payment/availability?orderId='+encodeURIComponent(saved.number),{
+    cache:'no-store',headers:{'Idempotency-Key':saved.key}
+  }).then(async response=>{
+    if(response.ok)return response.json();
+    console.warn('Online payment availability',response.status);
+    return {};
+  }).catch(()=>({}));
   try {
-    const response = await fetch('/api/checkout/card-transfer/account', { cache: 'no-store' });
-    if (!response.ok) return;
-    const account = await response.json();
-    if (!account) return;
-    activeCardOrder = order;
-    $('cardDestination').textContent = account.cardNumber + ' · ' + account.accountHolder + ' · مبلغ ' + money(order.total);
-    $('cardReceipt').hidden = false;
-  } catch {}
+    const [order,mode]=await Promise.all([orderPaymentState(saved),onlineMode]);
+    if(version!==onlinePaymentVersion)return;
+    $('paymentOrderSummary').textContent='شماره سفارش '+order.number+' · مبلغ نهایی '+money(order.total);
+    if(order.paid){note('پرداخت این سفارش تأیید شده است.');return;}
+    if(order.awaitingReview){note('مدرک این سفارش در انتظار بررسی مدیر است.');return;}
+    if(order.status==='CANCELED'){note('این سفارش بسته شده است.');return;}
+    if(!order.hasPayment && !(Date.parse(order.expiry)>Date.now())){note('مهلت پرداخت پایان یافته است. وضعیت همین سفارش را پیگیری کنید.');return;}
+    const canCard=Boolean(order.account && !order.hasPayment);
+    const canOnline=Boolean(mode.live || mode.sandbox || mode.mock);
+    online.disabled=!canOnline;online.closest('label').hidden=!canOnline;
+    card.disabled=!canCard;card.closest('label').hidden=!canCard;
+    button.hidden=!canOnline;
+    if(!canCard && !canOnline){note('فعلاً روش پرداخت فعالی برای این سفارش در دسترس نیست. شماره سفارش را نگه دارید و با فروشگاه تماس بگیرید.');return;}
+    choice.hidden=false;
+    note(mode.sandbox || mode.mock ? 'این پرداخت آزمایشی است.' : 'روش پرداخت همین سفارش را انتخاب کنید.');
+    if(canCard){
+      activeCardOrder=order;
+      $('cardDestination').textContent=order.account.cardNumber+' · '+order.account.accountHolder+' · مبلغ '+money(order.total);
+      form.querySelector('button').disabled=false;
+    }
+    card.onchange=()=>{form.hidden=!card.checked;button.hidden=card.checked;button.disabled=true;};
+    online.onchange=()=>{form.hidden=true;button.hidden=false;button.disabled=!online.checked;};
+    button.onclick=async()=>{
+      if(button.disabled || !online.checked)return;
+      paymentRequestOrder=order.number;button.disabled=true;online.disabled=true;card.disabled=true;
+      note('در حال دریافت پاسخ درگاه…');
+      try {
+        const response=await checkoutWrite('/api/payment/request/'+encodeURIComponent(order.number),{method:'POST',headers:{'Idempotency-Key':order.key}});
+        const result=await response.json();
+        if(response.ok && result.status==='OPEN' && (
+          (mode.live || mode.sandbox) && /^https:\/\/gateway\.zibal\.ir\/start\/[1-9]\d{0,15}$/.test(result.url) ||
+          mode.mock && /^\/api\/payment\/verify\?trackId=\d+$/.test(result.url)
+        )) {location.assign(result.url);return;}
+        if(result.status==='PAID'){note('پرداخت این سفارش قبلاً تأیید شده است.');return;}
+        console.warn('Payment request',response.status,result.code || result.status || 'UNKNOWN');
+      } catch {console.warn('Payment request response unavailable');}
+      note('نتیجه پرداخت هنوز مشخص نیست. همین سفارش را پیگیری کنید و دوباره پرداخت نکنید.');
+    };
+  } catch {
+    if(version===onlinePaymentVersion)note('بررسی وضعیت سفارش ممکن نشد. در همین مرورگر صفحه را دوباره باز کنید.');
+  }
 }
 $('cardReceipt').addEventListener('submit', async event => {
   event.preventDefault();
-  if (!activeCardOrder) return;
+  const submittedOrder = activeCardOrder;
+  if (!submittedOrder) return;
   const form = event.currentTarget;
   const button = form.querySelector('button');
   button.disabled = true;
@@ -435,14 +484,15 @@ $('cardReceipt').addEventListener('submit', async event => {
     if (!form.elements.receipt.files.length && !form.elements.bankTrackingCode.value.trim()) throw Error('تصویر رسید یا کد رهگیری بانکی لازم است.');
     const payload = new FormData(form);
     if (!form.elements.receipt.files.length) payload.delete('receipt');
-    const url = '/api/checkout/card-transfer/orders/' + encodeURIComponent(activeCardOrder.number) + '/receipt';
-    const response = await checkoutWrite(url, { method: 'POST', headers: { 'Idempotency-Key': activeCardOrder.key }, body: payload });
+    const url = '/api/checkout/card-transfer/orders/' + encodeURIComponent(submittedOrder.number) + '/receipt';
+    const response = await checkoutWrite(url, { method: 'POST', headers: { 'Idempotency-Key': submittedOrder.key }, body: payload });
     const result = await response.json();
     if (!response.ok) throw Error(result.error);
     form.reset();
-    try { sessionStorage.removeItem('motif-card-order'); } catch {}
+    $('paymentChoice').hidden=true;
+    $('onlinePaymentStatus').textContent='پرداخت در انتظار تأیید مدیر است.';
     $('cardReceiptStatus').textContent = 'مدرک ثبت شد؛ موجودی تا بررسی واریز واقعی و تصمیم مدیر نگه داشته می‌شود.';
-    const invoice=el('a','مشاهده فاکتور · در انتظار تأیید مدیر');invoice.href='/invoices/'+encodeURIComponent(activeCardOrder.number);$('cardReceiptStatus').append(document.createElement('br'),invoice);
+    const invoice=el('a','مشاهده فاکتور · در انتظار تأیید مدیر');invoice.href='/invoices/'+encodeURIComponent(submittedOrder.number);$('cardReceiptStatus').append(document.createElement('br'),invoice);
     $('cardReceiptStatus').append(el('p','مدیر تا یک ساعت پس از ثبت مدرک، واریز را بررسی می‌کند.'));
     activeCardOrder = undefined;
   } catch (error) {
@@ -516,64 +566,6 @@ async function restorePilotOrder() {
   } catch { /* Ordinary visitors never receive admin-only recovery data. */ }
 }
 
-async function showOnlinePayment(order) {
-  if (order && paymentRequestOrder === order.number) return;
-  const version = ++onlinePaymentVersion;
-  const choice = $('paymentChoice'), button = $('onlinePayment'), radio = $('zibalChoice');
-  choice.hidden = true; button.disabled = true; button.onclick = null;
-  if (!order) return;
-  const note = text => { $('onlinePaymentStatus').textContent = text+' شماره سفارش: '+order.number; };
-  if (order.paid || order.status === 'PAID') { note('پرداخت این سفارش تأیید شده است.'); return; }
-  if (!Number.isFinite(Date.parse(order.expiry)) || Date.parse(order.expiry) <= Date.now() && !order.hasPayment) {
-    note('مهلت پرداخت پایان یافته است؛ نتیجه تراکنش قبلی باید بررسی شود. سفارش یا پرداخت جدید ثبت نکنید.'); return;
-  }
-  try {
-    const response = await fetch('/api/payment/availability?orderId=' + encodeURIComponent(order.number), {
-      cache: 'no-store', headers: { 'Idempotency-Key': order.key },
-    });
-    if (version !== onlinePaymentVersion || paymentRequestOrder === order.number) return;
-    if (!response.ok) {
-      note(response.status === 401 ? 'برای ادامه پرداخت، دوباره وارد پنل مدیریت شوید و به این صفحه برگردید.' :
-        'پرداخت آنلاین برای این سفارش در دسترس نیست. کد پیگیری: HTTP_'+response.status);return;
-    }
-    const mode = await response.json();
-    if (!mode.mock && !mode.live && !mode.sandbox) {
-      note('پرداخت آنلاین برای این سفارش مجاز نشده است؛ محدودیت درگاه باید برای همین شماره سفارش بررسی شود.'); return;
-    }
-    $('paymentOrderSummary').textContent='شماره سفارش '+order.number+' · مبلغ نهایی '+money(order.total);
-    $('onlinePaymentStatus').textContent=mode.sandbox ? 'این درگاه آزمایشی است.' : order.hasPayment ?
-      'ادامه همان سفارش؛ وضعیت تراکنش قبلی پیش از انتقال، در سرور بررسی می‌شود.' : 'روش پرداخت را انتخاب کنید، سپس وارد درگاه شوید.';
-    radio.checked=false;choice.hidden=false;
-    radio.onchange=()=>{button.disabled=!radio.checked;};
-    button.onclick = async () => {
-      if (button.disabled || !radio.checked) return;
-      paymentRequestOrder = order.number;
-      button.disabled = true;
-      radio.disabled = true;
-      note('در حال دریافت پاسخ درگاه؛ این صفحه را دوباره ارسال نکنید.');
-      try {
-        const response = await checkoutWrite('/api/payment/request/' + encodeURIComponent(order.number), {
-          method: 'POST', headers: { 'Idempotency-Key': order.key },
-        });
-        const result = await response.json();
-        if (!response.ok) throw Error((result.error || 'پرداخت آغاز نشد.')+' کد پیگیری: '+(result.code || 'HTTP_'+response.status));
-        if ((mode.live || mode.sandbox) && result.status === 'OPEN' &&
-            /^https:\/\/gateway\.zibal\.ir\/start\/[1-9]\d{0,15}$/.test(result.url)) {
-          location.assign(result.url);
-          return;
-        }
-        if (mode.mock && result.status === 'OPEN' && /^\/api\/payment\/verify\?trackId=\d+$/.test(result.url)) {
-          location.assign(result.url);
-          return;
-        }
-        note(result.status === 'PAID' ? 'پرداخت این سفارش قبلاً تأیید شده است.' :
-          'نتیجه درخواست پرداخت نیاز به بررسی دارد؛ سفارش یا پرداخت جدید ثبت نکنید. کد پیگیری: '+(result.code || 'PAYMENT_REVIEW'));
-      } catch (error) { note(error.message+' نتیجه همان درخواست باید بررسی شود؛ پرداخت جدید ثبت نکنید.'); }
-      // Unknown responses must not turn a second click into a fresh attempt.
-    };
-    radio.disabled=false;
-  } catch { note('ارتباط برای بررسی روش پرداخت برقرار نشد؛ شماره سفارش را نگه دارید و همین صفحه را دوباره بررسی کنید.'); }
-}
 try { const order=JSON.parse(sessionStorage.getItem('motif-card-order'));if(order&&location.pathname==='/cart')void window.MotifCustomer.current().then(()=>presentPaymentOptions(order)); } catch {}
 
 async function refreshTrackingAvailability() {

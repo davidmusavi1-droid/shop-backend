@@ -51,7 +51,7 @@ window.MotifOMS=(()=>{
    const b=E('button',next==='PROCESSING'?'آغاز آماده‌سازی':next==='READY'?'بسته‌بندی انجام شد؛ آماده ارسال':next==='SHIPPED'?'ثبت تحویل واقعی به پست / پیک':'ثبت تحویل موفق');form.append(b);root.append(form);
    form.onsubmit=async e=>{e.preventDefault();if(next==='DELIVERED'&&!confirm('تحویل به مشتری را با مدرک معتبر بررسی کرده‌اید؟'))return;b.disabled=true;try{await api(base+'/'+encodeURIComponent(id)+'/stage',{stage:next,...(method?{method:method.value,carrier:carrier.value,trackingCode:tracking.value}: {})},'PATCH');await detail(id);}catch(e){root.append(E('p',e.message));b.disabled=false;}};
   }
-  root.append(E('h4','تاریخچه سفارش'));for(const event of o.history)root.append(E('p',new Date(event.createdAt).toLocaleString('fa-IR')+' · '+({CREATED:'ثبت سفارش',STATUS:'تغییر وضعیت',TRACKING:'رهگیری'}[event.kind]||event.kind)+' · '+(stages[event.current]||event.current)));
+  root.append(E('h4','تاریخچه سفارش'));for(const event of o.history)root.append(E('p',new Date(event.createdAt).toLocaleString('fa-IR')+' · '+({CREATED:'ثبت سفارش',STATUS:'تغییر وضعیت',TRACKING:'رهگیری',SIMULATION:'آزمون پرداخت'}[event.kind]||event.kind)+' · '+(stages[event.current]||event.current)+' · '+({ADMIN:'مدیر',APPLICATION:'سیستم',RESERVATION_EXPIRY:'پایان مهلت رزرو',STAGING_CONSOLE:'کنسول آزمایشی'}[event.actor]||event.actor)));
   window.MotifTabler?.enhance(root);
  }
  return {open,detail};

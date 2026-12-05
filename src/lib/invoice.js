@@ -5,10 +5,11 @@ function invoiceState(order) {
   if (order.payment?.isSuccessful) return 'پرداخت تأییدشده';
   if (order.payment?.cardTransfer?.rejected) return 'مدرک پرداخت رد شده';
   if (order.payment?.cardTransfer) return 'در انتظار تأیید مدیر';
+  if(order.status==='CANCELED' && order.events?.length)return 'مهلت رزرو پایان یافته است';
   return order.status === 'CANCELED' ? 'سفارش لغوشده' : 'در انتظار پرداخت';
 }
 async function view(db, id, phone) {
-  const order = await db.order.findFirst({ where: { id, ...(phone === undefined ? {} : { accountPhone: phone }) }, include: { invoice: true, payment: { include: { cardTransfer: { select: { rejected: true } } } } } });
+  const order = await db.order.findFirst({ where: { id, ...(phone === undefined ? {} : { accountPhone: phone }) }, include: { invoice: true, events:{where:{actor:'RESERVATION_EXPIRY',current:'CANCELED'},take:1,select:{id:true}}, payment: { include: { cardTransfer: { select: { rejected: true } } } } } });
   if (!order?.invoice) return null;
   return { orderNumber: order.id, createdAt: order.createdAt, state: invoiceState(order), stage: order.status, carrier: order.carrier, trackingCode: order.shipmentTrackingCode, ...order.invoice.snapshot };
 }

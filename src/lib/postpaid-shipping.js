@@ -15,6 +15,13 @@ async function quote(db,customer,items,method='POST_PISHTAZ'){
  if(v2&&method==='COORDINATED_COURIER'&&!(await require('./parcel-shipping').settings(db)).courierEnabled)throw fail(409,'ارسال فوری فعلاً غیرفعال است؛ پست پیشتاز را انتخاب کنید');
  const calculated=policy.calculate(current,v2?method:'POST_PISHTAZ',customer,goodsTotal);
  const cost=v2?calculated:{...calculated,policyRevision:'postal-all-free-v1',terms};
+ if(v2){
+   // Both the quote and reserve routes use checkoutInput's normalized, sorted lines.
+   const delivery=[customer.fullName,customer.phone,destination.province,destination.city,customer.postalCode,customer.address];
+   const lines=items.map(({variantId,quantity,unitPrice})=>[variantId,quantity,unitPrice]);
+   const acceptance=require('node:crypto').createHash('sha256').update(JSON.stringify([cost.policyRevision,method,delivery,lines])).digest('hex');
+   cost.policyRevision='commerce-quote:'+acceptance;
+ }
  return {...cost,tariffId:merchantTariffId,details:{...cost,
  method:v2?method:'POST_PISHTAZ',carrier:v2?method:'POST_PISHTAZ',customerAccepted:true,originProvince:'البرز',originCity:'کرج',destination,policyId:merchantTariffId,source:'MOTIF origin postage'
  }};

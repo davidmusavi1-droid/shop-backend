@@ -182,6 +182,7 @@ async function releaseExpired(prisma, now = new Date()) {
   });
   for (const { orderId } of expired) {
     await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT set_config('motif.oms_actor', 'RESERVATION_EXPIRY', true)`;
       const changed = await tx.order.updateMany({
         where: { id: orderId, status: 'PENDING', payment: null, checkout: { expiresAt: { lte: now } } },
         data: { status: 'CANCELED' },

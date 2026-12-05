@@ -5,10 +5,15 @@ test('new postal tariffs, exact thresholds and courier destinations are calculat
  const old=process.env.MOTIF_COMMERCE_V2;process.env.MOTIF_COMMERCE_V2='true';
  try{
   const p=await policy.read({shippingOperations:{findUnique:async()=>null}}),karaj={province:'البرز',city:'کرج'},tehran={province:'تهران',city:'تهران'};
-  for(const [goods,fee]of [[1000000,95000],[4999999,95000],[5000000,0],[7000000,0]]){const q=policy.calculate(p,'POST_PISHTAZ',karaj,goods);assert.equal(q.shippingFee,fee);assert.equal(q.totalPrice,goods+fee);}
+  for(const [goods,fee]of [[1000000,95000],[4999999,95000],[5000000,0],[7000000,0]]){const q=policy.calculate(p,'POST_PISHTAZ',karaj,goods);assert.equal(q.shippingFee,fee);assert.equal(q.totalPrice,goods+fee);assert.equal(q.shippingDueAtDelivery,0);}
   assert.equal(policy.calculate(p,'COORDINATED_COURIER',karaj,5000000).freeShipping,true);
   assert.equal(policy.calculate(p,'COORDINATED_COURIER',tehran,6999999).shippingChargeMode,'RECIPIENT_AT_DELIVERY');
-  assert.equal(policy.calculate(p,'COORDINATED_COURIER',tehran,7000000).freeShipping,true);
+  for(const amount of [4999999,5000000,5000001,7000000,10000000]){
+   assert.equal(policy.calculate(p,'COORDINATED_COURIER',tehran,amount).shippingChargeMode,'RECIPIENT_AT_DELIVERY');
+   assert.equal(policy.calculate(p,'COORDINATED_COURIER',karaj,amount).freeShipping,amount>=5000000);
+   assert.equal(policy.calculate(p,'POST_PISHTAZ',tehran,amount).shippingFee,amount>=5000000?0:95000);
+  }
+  for(const city of ['سگزآباد','قزوین'])assert.throws(()=>policy.calculate(p,'COORDINATED_COURIER',{province:'قزوین',city},5000000));
   assert.throws(()=>policy.calculate(p,'COORDINATED_COURIER',{province:'فارس',city:'شیراز'},8000000));
  }finally{if(old===undefined)delete process.env.MOTIF_COMMERCE_V2;else process.env.MOTIF_COMMERCE_V2=old;}
 });

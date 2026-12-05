@@ -188,6 +188,12 @@ async function main() {
   assert.equal(await research.locator('#nav,#smart-login,#section-review,[data-act=approve]').count(),0);
   assert.deepEqual(frames,['/tabler-preview/dossier-content']);
   await page.locator('#closeC22').click();
+  await productField('basePrice').fill('2400001');
+  await clickFor('#save','PATCH',productPath);
+  await page.locator('#message').filter({hasText:'محصول ذخیره شد.'}).waitFor();
+  await page.locator('#desktopNav [data-view=orders]').click();
+  assert.equal(await page.locator('#message').textContent(),'');
+  assert.equal(await page.locator('#saveSuccess').isVisible(),false);
   assert.deepEqual(errors,[]);
   console.log('10 Optional research opened only on explicit click, zero uncaught browser errors');
 }

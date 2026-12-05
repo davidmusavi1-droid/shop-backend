@@ -22,7 +22,9 @@ async function load(){
  const policy=await api(base+'/policy');
  const policyForm=E('form');policyForm.append(E('h3','سیاست و زمان تقریبی ارسال'));
  policyForm.append(E('p','در نسخه جدید، پست زیر پنج میلیون ۹۵ هزار تومان و از پنج میلیون رایگان است. آستانه‌های ارسال فوری بر اساس جمع مبلغ کالا پس از تخفیف و به تومان‌اند. در ارسال رایگان کرایه بر عهده MOTIF است؛ تیپاکس غیرفعال است.'));
- const thresholdFields=[['karajFreeThreshold','آستانه پیک کرج'],['tehranFreeThreshold','آستانه پیک تهران']];
+ const fixedPolicy=policy.tehranFreeThreshold===null;
+ if(fixedPolicy)policyForm.append(E('p','ارسال فوری تهران در همهٔ مبالغ پس‌کرایه است. ارسال فوری کرج از پنج میلیون تومان رایگان است.'));
+ const thresholdFields=fixedPolicy?[]:[['karajFreeThreshold','آستانه پیک کرج'],['tehranFreeThreshold','آستانه پیک تهران']];
  for(const [name,label] of thresholdFields)field(policyForm,name,label+'، تومان',policy[name],'number').max='2147483647';
  for(const [n,t] of [['postalEta','زمان تقریبی پست سایر استان‌ها'],['postalLocalEta','زمان تقریبی پست استان البرز'],['karajEta','زمان تقریبی پیک کرج'],['tehranEta','زمان تقریبی پیک تهران']])field(policyForm,n,t,policy[n]);
  action(policyForm,'ذخیره آستانه‌ها و زمان ارسال',async()=>{

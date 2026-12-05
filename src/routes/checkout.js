@@ -42,7 +42,12 @@ router.use('/card-transfer', require('./card-transfer'));
 
 router.get('/shipping', handle(async (req, res) => {
   if(postpaid.required()){
-    return res.json({mode:'merchant-postal',commerceV2:require('../lib/commerce-v2').enabled(),shippingFee:0,ready:true,provinces:shipping.provinces,cities:require('../lib/commerce-v2').enabled()?require('../../public/iran-cities.json'):{},terms:postpaid.terms,public:publicCheckout(),trackingAvailable:liveTrackingReady(),policy:shippingPolicy.publicView(await shippingPolicy.read(prisma))});
+    const commerceV2 = require('../lib/commerce-v2').enabled();
+    const policy = shippingPolicy.publicView(await shippingPolicy.read(prisma));
+    return res.json({mode:'merchant-postal',commerceV2,shippingFee:policy.postalFee,ready:true,
+      provinces:shipping.provinces,cities:commerceV2?require('../../public/iran-cities.json'):{},
+      terms:commerceV2?'هزینه پست برای خرید کمتر از پنج میلیون تومان ۹۵٬۰۰۰ تومان است و از پنج میلیون تومان رایگان است.':postpaid.terms,
+      public:publicCheckout(),trackingAvailable:liveTrackingReady(),policy});
   }
   if (shipping.required()) {
     let tariff;

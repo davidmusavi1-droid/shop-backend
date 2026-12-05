@@ -91,7 +91,7 @@ const PORT = process.env.PORT || 4000;
   await contentSchema.prepare(prisma);
   require('./lib/admin-session').settings(process.env);
   await prisma.adminSession.findFirst({ select: { tokenHash: true } });
-  if (process.env.MOTIF_CHECKOUT_PREVIEW === 'true') {
+  if (process.env.MOTIF_CHECKOUT_PREVIEW === 'true' || require('./lib/commerce-v2').enabled()) {
     const { releaseExpired } = require('./lib/checkout');
     let releasing = false;
     const release = async () => {
