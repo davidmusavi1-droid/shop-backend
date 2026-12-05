@@ -160,7 +160,7 @@ const review=(r,approved)=>json('/api/checkout/card-transfer/orders/'+r.order.or
    assert.equal(await agreement.isChecked(),false);
    const confirm=form.getByRole('button',{name:'پرداخت',exact:true});
    assert.equal(await confirm.isEnabled(),false);
-   assert.equal(await page.getByRole('link',{name:'مطالعه کامل شرایط ارسال'}).getAttribute('href'),'/shipping-guide');
+   assert.equal(await page.getByRole('link',{name:'راهنمای شرایط ارسال'}).getAttribute('href'),'/shipping-guide');
    assert.doesNotMatch(await form.innerText(),/زمان قطعی تضمین نمی‌شود/);
    await agreement.check();
    assert(await confirm.isEnabled());
