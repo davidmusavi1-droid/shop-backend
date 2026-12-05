@@ -4,6 +4,7 @@ const form=document.getElementById('guestCheckout'),E=(tag,text)=>{const e=docum
 const box=E('div');box.id='courierCoordination';document.getElementById('shippingDetails').append(box);box.hidden=true;
 const select=E('select');select.setAttribute('aria-label','روش ارسال');
 for(const [v,t]of [['POST_PISHTAZ','پست پیشتاز'],['COORDINATED_COURIER','ارسال فوری']]){const o=E('option',t);o.value=v;select.append(o);}
+select.options[1].disabled=true;
 const label=E('label','روش ارسال');label.className='shipping-method';
 for(const name of ['truck','bike']){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS('http://www.w3.org/2000/svg','use');

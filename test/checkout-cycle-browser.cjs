@@ -72,10 +72,18 @@ async function main(){
     const field=form.locator('[name='+name+']');if(name==='province')await field.selectOption(value);else await field.fill(value);
   }
   const method=form.getByLabel('روش ارسال',{exact:true});
-  assert(await form.locator('option[value=COORDINATED_COURIER]').isDisabled());
+  async function checkCourier(allowed){
+    const option=method.locator('option[value=COORDINATED_COURIER]');
+    await page.waitForFunction(expected=>{
+      const courier=document.querySelector('#guestCheckout select[aria-label="روش ارسال"] option[value="COORDINATED_COURIER"]');
+      return Boolean(courier) && courier.disabled===!expected;
+    },allowed,{timeout:10000});
+    assert.equal(await option.evaluate(el=>el.disabled),!allowed);
+  }
+  await checkCourier(false);
   for(const [province,city,allowed] of [['البرز','کرج',true],['تهران','تهران',true],['تهران','آبعلی',false],['قزوین','سگزآباد',false]]){
     await form.locator('[name=province]').selectOption(province);await form.locator('[name=city]').fill(city);
-    assert.equal(await method.locator('option[value=COORDINATED_COURIER]').isEnabled(),allowed);
+    await checkCourier(allowed);
     if(allowed){
       await method.selectOption('COORDINATED_COURIER');await page.locator('#quoteShipping').click();
       await page.locator('#postpaidAgreement input').check();await method.selectOption('POST_PISHTAZ');
