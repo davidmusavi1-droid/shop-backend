@@ -147,7 +147,7 @@ async function main() {
   assert.equal(touches, 0, 'Returning to the tab alone must not register activity');
   const activity = page.waitForResponse(response => response.url().endsWith('/api/admin/session/activity'));
   await page.locator('#mobileNav').getByRole('button',{name:'محصولات',exact:true}).click();assert.equal((await activity).status(), 200);await page.locator('#filter').selectOption('sold');
-  await page.getByRole('button', { name: 'ویرایش', exact: true }).click();
+  await page.locator('#list tr').filter({hasText:'MOTIF-900'}).getByRole('button', { name: 'ویرایش', exact: true }).click();
   await page.locator('#productFields [data-key=title]').fill('Edited in browser');
   await page.locator('#measureSection summary').click();await page.locator('#addVariant').click();
   const second = page.locator('#variants fieldset').nth(1);
