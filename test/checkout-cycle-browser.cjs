@@ -64,7 +64,8 @@ async function main(){
   await Promise.all([panel.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith('/card-transfer/settings')),settings.locator('button').click()]);
   const csrf=(await(await admin.request.get(origin+'/api/admin/session')).json()).csrf;
   const adminHeaders={Origin:origin,'X-Admin-CSRF':csrf};
-  const p=await fixture(),page=await guest.newPage();page.setDefaultTimeout(10000);
+  const p=await fixture(),page=await guest.newPage();
+  page.on('request',req=>assert(!new URL(req.url()).pathname.startsWith('/api/admin/'),'Guest checkout must not request admin APIs'));page.setDefaultTimeout(10000);
   await page.goto(origin+'/products/'+p.id);await page.getByRole('button',{name:'افزودن به سبد',exact:true}).click();
   await page.locator('a[href="/cart"]').first().click();
   const form=page.locator('#guestCheckout');await form.waitFor();
@@ -123,7 +124,9 @@ async function main(){
   await checkout.releaseExpired(db);assert.equal(await stock(p),0);
   const api='/api/admin/oms/orders/'+id;
   assert.equal((await admin.request.patch(origin+api+'/stage',{headers:adminHeaders,data:{stage:'PROCESSING'}})).status(),409);
+  await db.payment.update({where:{orderId:id},data:{createdAt:new Date(Date.now()-25*3600000)}});
   await panel.locator('#desktopNav [data-view=orders]').click();
+  await panel.locator('.oms-order').filter({hasText:id}).getByText('بیش از ۲۴ ساعت؛ رسیدگی فوری',{exact:true}).waitFor();
   await panel.locator('.oms-order').filter({hasText:id}).getByRole('button').click();
   const ops=panel.locator('#omsWorkspace');await ops.getByRole('button',{name:'تأیید واریز واقعی'}).click();
   for(const name of ['آغاز آماده‌سازی','بسته‌بندی انجام شد؛ آماده ارسال','ثبت تحویل واقعی به پست / پیک','ثبت تحویل موفق']){
@@ -208,6 +211,23 @@ async function main(){
     assert.equal((await qa.inspect(db,order.orderNumber)).paid,true);
   }
   assert.equal(await stock(multi),0);
+  // Three unresolved orders remain bounded even after the hourly quota expires.
+  process.env.MOTIF_CHECKOUT_LIMITS='true';
+  recipient.phone='09'+String(Date.now()).slice(-9);
+  const limitProduct=await fixture(4),limitBody=await inputFor(limitProduct);
+  const keys=[];
+  for(let i=0;i<3;i++){
+    const key=randomUUID();keys.push(key);
+    const response=await reserve(guest,limitBody,key);
+    assert.equal(response.status(),201);
+    const created=await response.json();
+    await db.order.update({where:{id:created.orderNumber},data:{createdAt:new Date(Date.now()-7200000)}});
+  }
+  assert.equal((await reserve(guest,limitBody)).status(),429);
+  assert.equal((await reserve(guest,limitBody,keys[0])).status(),201);
+  assert.equal(await stock(limitProduct),1);
+  process.env.MOTIF_CHECKOUT_LIMITS='false';
+  recipient.phone='09'+String(Date.now()+1).slice(-9);
   // A synthetic offline callback uses the normal customer UI, amount verification and settlement.
   const onlineItem=await fixture(), onlineKey=randomUUID(), onlineBody=await inputFor(onlineItem);
   const online=await(await reserve(other,onlineBody,onlineKey)).json();

@@ -240,7 +240,7 @@ async function init(){try{const r=await fetch('/api/site',{cache:'no-store'});if
 init();
 
 let customerShippingPolicy = null, cartNetGoodsTotal = 0;
-let destinationCheckout = false, shippingQuote = null, destinationCities = {}, postpaidCheckout = false, commerceV2 = false;
+let destinationCheckout = false, shippingQuote = null, destinationCities = {}, postpaidCheckout = false, commerceV2 = false, customerCheckoutEnabled = null;
 function shippingPayload() { return JSON.stringify({ ...(commerceV2?{shippingMethod:document.querySelector('[aria-label="روش ارسال"]')?.value||'POST_PISHTAZ'}:{}), items: cart.map(({variantId,quantity})=>({variantId,quantity})), customer: Object.fromEntries(new FormData($('guestCheckout'))) }); }
 function invalidateShipping() {
   updateShippingEstimate();
@@ -301,10 +301,18 @@ $('quoteShipping').onclick = async () => {
 async function checkoutWrite(url, options) {
   const headers = new Headers(options.headers);
   const customerCsrf=globalThis.MotifCustomer?.csrf();if(customerCsrf)headers.set("X-Customer-CSRF",customerCsrf);
-  const session = await fetch('/api/admin/session', { cache: 'no-store', credentials: 'same-origin' });
-  if (session.ok) {
-    const state = await session.json();
-    if (typeof state.csrf === 'string') headers.set('X-Admin-CSRF', state.csrf);
+  if (typeof customerCheckoutEnabled !== 'undefined' && customerCheckoutEnabled === null) {
+    const config = await fetch('/api/checkout/shipping', {cache:'no-store',credentials:'same-origin'});
+    if (!config.ok) throw Error('دریافت وضعیت خرید ممکن نشد؛ دوباره تلاش کنید.');
+    customerCheckoutEnabled = (await config.json()).public === true;
+  }
+  if (!['GET','HEAD'].includes(options.method || 'GET') &&
+      (typeof customerCheckoutEnabled === 'undefined' || !customerCheckoutEnabled)) {
+    const session = await fetch('/api/admin/session', { cache: 'no-store', credentials: 'same-origin' });
+    if (session.ok) {
+      const state = await session.json();
+      if (typeof state.csrf === 'string') headers.set('X-Admin-CSRF', state.csrf);
+    }
   }
   return fetch(url, { ...options, headers, credentials: 'same-origin' });
 }
@@ -323,6 +331,7 @@ async function showCheckout(ticket, total) {
     customerShippingPolicy=shippingConfig.policy||customerShippingPolicy;
     updateShippingEstimate();
     const {shippingFee,public:customerCheckout,trackingAvailable}=shippingConfig;
+    customerCheckoutEnabled = customerCheckout === true;
     if (ticket !== requestId || location.pathname !== '/cart') return;
     postpaidCheckout=['merchant-postal','postpaid'].includes(shippingConfig.mode);
     $('postpaidAgreement').hidden=true;$('postpaidAgreement').querySelector('input').required=false;

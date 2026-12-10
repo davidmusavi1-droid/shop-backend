@@ -17,7 +17,10 @@ window.MotifOMS=(()=>{
    const data=await api(base+'?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v)));
    root.replaceChildren(bar);const table=E('table',null,'table table-vcenter oms-table'),head=E('thead'),header=E('tr'),list=E('tbody');
    const columns=['شماره سفارش','مشتری','مبلغ نهایی','پرداخت','مرحله سفارش','رسیدگی'];for(const title of columns){const th=E('th',title);th.scope='col';header.append(th);}head.append(header);table.append(head,list);root.append(table);
-   function rows(orders){for(const o of orders){const row=E('tr',null,'oms-order');const values=[o.id,o.customer,money(o.totalPrice),payments[o.payment.state],stages[o.stage]];for(const [i,value]of values.entries()){const cell=E('td');cell.dataset.label=columns[i];const text=E(i===0?'bdi':'span',value);if(i===0)text.dir='ltr';if(i===3)text.className='badge '+(o.payment.state==='PAID'?'bg-green-lt':o.payment.state==='AWAITING_REVIEW'?'bg-yellow-lt':'bg-secondary-lt');cell.append(text);row.append(cell);}const actions=E('td');actions.dataset.label='رسیدگی';action(actions,'مشاهده و رسیدگی',()=>detail(o.id));row.append(actions);list.append(row);}}
+   function rows(orders){for(const o of orders){const row=E('tr',null,'oms-order');const values=[o.id,o.customer,money(o.totalPrice),payments[o.payment.state],stages[o.stage]];for(const [i,value]of values.entries()){const cell=E('td');cell.dataset.label=columns[i];const text=E(i===0?'bdi':'span',value);if(i===0)text.dir='ltr';if(i===3 && o.payment.state==='AWAITING_REVIEW'){
+ const hours=(Date.now()-Date.parse(o.payment.createdAt))/3600000;
+ if(hours>=1)cell.append(E('strong',hours>=24?'بیش از ۲۴ ساعت؛ رسیدگی فوری':'رسیدگی فوری؛ بیش از یک ساعت','text-danger'));
+ }if(i===3)text.className='badge '+(o.payment.state==='PAID'?'bg-green-lt':o.payment.state==='AWAITING_REVIEW'?'bg-yellow-lt':'bg-secondary-lt');cell.append(text);row.append(cell);}const actions=E('td');actions.dataset.label='رسیدگی';action(actions,'مشاهده و رسیدگی',()=>detail(o.id));row.append(actions);list.append(row);}}
    rows(data.orders);if(!data.orders.length){table.hidden=true;root.append(E('p','سفارشی با این فیلتر وجود ندارد.'));}
    let next=data.next;const more=action(root,'سفارش‌های بیشتر',async()=>{const d=await api(base+'?'+new URLSearchParams({...Object.fromEntries(Object.entries(filters).filter(([,v])=>v)),after:next}));rows(d.orders);next=d.next;more.hidden=!next;window.MotifTabler?.enhance(root);});more.hidden=!next;
    window.MotifTabler?.enhance(root);
@@ -37,7 +40,7 @@ window.MotifOMS=(()=>{
   const card=o.payment.card;
   if(card){root.append(E('p','کد بانکی: '+(card.bankTrackingCode||'ثبت نشده')));
    if(card.hasReceipt)action(root,'دریافت تصویر رسید',async()=>{const r=await MotifAdminSession.request('/api/checkout/card-transfer/orders/'+encodeURIComponent(id)+'/receipt');if(!r.ok)throw Error('دریافت رسید ممکن نیست');const url=URL.createObjectURL(await r.blob());const a=E('a');a.href=url;a.download='receipt.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);});
-   if(!card.reviewedAt){const deadline=new Date(+new Date(o.payment.createdAt)+3600000);root.append(E('p','مهلت بررسی: '+deadline.toLocaleString('fa-IR')+(deadline<Date.now()?' · مهلت گذشته؛ موجودی همچنان محفوظ است':''),deadline<Date.now()?'oms-overdue':''));
+   if(!card.reviewedAt){const deadline=new Date(+new Date(o.payment.createdAt)+3600000);root.append(E('p','مهلت بررسی: '+deadline.toLocaleString('fa-IR')+(deadline<Date.now()?(Date.now()-Date.parse(o.payment.createdAt)>=86400000?' · بیش از ۲۴ ساعت؛ رسیدگی فوری؛ موجودی محفوظ است':' · رسیدگی فوری؛ بیش از یک ساعت؛ موجودی محفوظ است'):''),deadline<Date.now()?'oms-overdue':''));
     for(const [approved,label]of [[true,'تأیید واریز واقعی'],[false,'رد مدرک و لغو سفارش']]){const b=action(root,label,async()=>{if(!confirm(approved?'واریز واقعی و مبلغ را در حساب بانک تطبیق داده‌اید؟':'با رد مدرک، سفارش لغو و موجودی آزاد می‌شود. از نبود واریز مطمئن هستید؟'))return;await api('/api/checkout/card-transfer/orders/'+encodeURIComponent(id)+'/review',{approved});await detail(id);});b.classList.add(approved?'btn-success':'btn-outline-danger');}
    }
   }

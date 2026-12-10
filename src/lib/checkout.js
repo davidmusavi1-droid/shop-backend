@@ -97,6 +97,10 @@ async function reserve(prisma, input) {
       await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(hashtextextended(${'checkout-phone:'+input.customer.phone},0))`;
       const replay = await tx.checkoutReservation.findUnique({where,include});
       if(replay)return receipt(replay,input.requestHash);
+      const pending = await tx.checkoutReservation.count({where:{
+        phone:input.customer.phone,order:{status:'PENDING'}
+      }});
+      if(pending>=3)throw fail(429,'سه سفارش در انتظار دارید؛ برای تعیین تکلیف با فروشگاه تماس بگیرید');
       const recent = await tx.checkoutReservation.count({where:{phone:input.customer.phone,order:{createdAt:{gte:new Date(Date.now()-3600000)}}}});
       if(recent>=3)throw fail(429,'سقف ثبت سفارش برای این شماره پر شده است؛ بعداً تلاش کنید');
       }
