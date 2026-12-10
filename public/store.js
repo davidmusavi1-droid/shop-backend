@@ -143,10 +143,11 @@ function renderDetail(p,preferredId){
  buy.type='button';buy.onclick=()=>{const line=cart.find(x=>x.variantId===selected.id),quantity=(line?.quantity||0)+1;status.hidden=false;if(quantity>selected.stock){status.textContent='بیش از موجودی این آیتم نمی‌توانی به سبد اضافه کنی.';return;}if(line)line.quantity=quantity;else cart.push({productId:p.id,variantId:selected.id,quantity});saveCart();status.textContent='به سبد خرید اضافه شد.';};const buyArea=el('div',null,'buy');buyArea.append(buy,status,el('p','افزودن به سبد، کالا را رزرو نمی‌کند.','hint'));info.append(buyArea);root.append(gallery,info);
 }
 async function renderCart(){if(shippingQuote && shippingQuote.body!==shippingPayload())invalidateShipping();const ticket=++requestId;$('cartItems').textContent='در حال بررسی قیمت و موجودی…';$('guestCheckout').hidden=true;let total=0;let confirmed=0;const rows=[];
- if(recoveredPilotOrder){
+ const belongsToRecovered = recoveredPilotOrder && cart.every(line=>recoveredPilotOrder.items.some(item=>item.variantId===line.variantId && line.quantity<=item.quantity));
+ if(recoveredPilotOrder && belongsToRecovered){
    const order=recoveredPilotOrder;
    $('cartItems').replaceChildren(...order.items.map(item=>{
-     const row=el('div',null,'cart-row');row.append(el('p',item.title+' · '+fa(item.quantity)+' عدد · '+money(item.unitPrice)));return row;
+     const row=el('div',null,'cart-row cart-row--text');row.append(el('p',item.title+' · '+fa(item.quantity)+' عدد · '+money(item.unitPrice)));return row;
    }));
    $('cartTotal').textContent='مبلغ سفارش رزروشده: '+money(order.total);
    $('checkoutMessage').textContent='شماره سفارش '+order.number+' · ادامه همان سفارش؛ سفارش جدیدی ایجاد نمی‌شود.';
@@ -163,12 +164,13 @@ async function renderCart(){if(shippingQuote && shippingQuote.body!==shippingPay
  }));
  if(ticket!==requestId||location.pathname!=='/cart')return;
  for(const line of cartLines){const p=productsById.get(line.productId);
- const v=p?.variants.find(v=>v.id===line.variantId);const row=el('div',null,'cart-row');if(p&&v&&p.isActive&&v.stock>=line.quantity){row.append(picture(safeImages([...(v.itemImages||[]),...(p.images||[])])[0],p.title));const copy=el('div'),a=el('a',p.title);a.href='/products/'+encodeURIComponent(p.id)+'?variant='+encodeURIComponent(v.id);copy.append(a,el('p',v.size+' · '+fa(line.quantity)+' عدد'),el('p','گرید '+(MotifCatalog.gradeLetter(v.itemGrade||p.qualityGrade)||'ثبت نشده')),el('p',money(p.basePrice+v.priceDelta)+(line.quantity>1?' برای هر عدد':''),'price'));row.append(copy);total+=(p.basePrice+v.priceDelta)*line.quantity;confirmed++;}else row.append(el('p',(p?.title||'محصول')+' — موجودی یا قیمت قابل تأیید نیست؛ این مورد را حذف یا دوباره بررسی کن.'));
+ const v=p?.variants.find(v=>v.id===line.variantId);const row=el('div',null,'cart-row');if(p&&v&&p.isActive&&v.stock>=line.quantity){row.append(picture(safeImages([...(v.itemImages||[]),...(p.images||[])])[0],p.title));const copy=el('div'),a=el('a',p.title);a.href='/products/'+encodeURIComponent(p.id)+'?variant='+encodeURIComponent(v.id);copy.append(a,el('p',v.size+' · '+fa(line.quantity)+' عدد'),el('p','گرید '+(MotifCatalog.gradeLetter(v.itemGrade||p.qualityGrade)||'ثبت نشده')),el('p',money(p.basePrice+v.priceDelta)+(line.quantity>1?' برای هر عدد':''),'price'));row.append(copy);total+=(p.basePrice+v.priceDelta)*line.quantity;confirmed++;}else {row.classList.add('cart-row--text');row.append(el('p',(p?.title||'محصول')+' — موجودی یا قیمت قابل تأیید نیست؛ این مورد را حذف یا دوباره بررسی کن.'));}
  const remove=el('button','حذف');remove.onclick=()=>{cart=cart.filter(x=>x.variantId!==line.variantId);saveCart();renderCart();};row.append(remove);rows.push(row);}
  if(ticket!==requestId||location.pathname!=='/cart')return;$('cartItems').replaceChildren(...(rows.length?rows:[el('p','سبد انتخاب‌ها خالی است.')]));$('cartTotal').textContent='جمع اقلام قابل تأیید: '+money(total);
  cartNetGoodsTotal=confirmed>0&&confirmed===cartLines.length?total:0;
  updateShippingEstimate();
  if(cartNetGoodsTotal>0) await showCheckout(ticket,total);
+ if(recoveredPilotOrder) await presentPaymentOptions(recoveredPilotOrder);
  if(!cartLines.length)try{const pending=JSON.parse(sessionStorage.getItem('motif-card-order'));if(pending?.number){$('cartItems').textContent='سفارش ثبت شده است؛ ادامه پرداخت موجودی را دوباره کم نمی‌کند.';$('cartTotal').textContent='مبلغ سفارش ثبت‌شده: '+money(pending.total);$('checkoutMessage').textContent='شماره سفارش '+pending.number;}}catch{}
 }
 function metadata(p) {
@@ -442,6 +444,7 @@ async function presentPaymentOptions(saved) {
   try {
     const [order,mode]=await Promise.all([orderPaymentState(saved),onlineMode]);
     if(version!==onlinePaymentVersion)return;
+    $('checkoutMessage').textContent='سفارش شماره '+order.number+' — مبلغ سفارش '+money(order.total);
     $('paymentOrderSummary').textContent='شماره سفارش '+order.number+' · مبلغ نهایی '+money(order.total);
     if(order.paid){note('پرداخت این سفارش تأیید شده است.');return;}
     if(order.awaitingReview){note('مدرک این سفارش در انتظار بررسی مدیر است.');return;}
@@ -566,16 +569,34 @@ submitTracking('trackingVerify', 'verify', fields => ({
 async function restorePilotOrder() {
   if (location.pathname !== '/cart' && !location.pathname.startsWith('/products/')) return;
   try {
+    const config = await fetch('/api/checkout/shipping',{cache:'no-store',credentials:'same-origin'});
+    if (!config.ok) return;
+    const settings = await config.json();
+    customerCheckoutEnabled = settings.public === true;
+    if (customerCheckoutEnabled && settings.commerceV2) {
+      if (location.pathname !== '/cart') return;
+      let saved;
+      try { saved=JSON.parse(sessionStorage.getItem('motif-card-order')); } catch {}
+      const preferred=saved?.number && /^[0-9a-f-]{36}$/i.test(saved.number)
+        ? '?order='+encodeURIComponent(saved.number) : '';
+      const response=await fetch('/api/checkout/orders/current'+preferred,{cache:'no-store',credentials:'same-origin'});
+      if (!response.ok) throw Error('recovery unavailable');
+      const order=await response.json();
+      if (order) {
+        recoveredPilotOrder=order;
+        try { sessionStorage.setItem('motif-card-order',JSON.stringify(order)); } catch {}
+      } else if (saved?.number) await presentPaymentOptions(saved);
+      return;
+    }
+    if (customerCheckoutEnabled) return;
     const response = await fetch('/api/payment/pilot-order', { cache: 'no-store', credentials: 'same-origin' });
     if (!response.ok) return;
     const order = await response.json();
     if (!order.number || !order.key || !Number.isInteger(order.total) || !Array.isArray(order.items)) return;
     if (order.status !== 'PENDING' && !order.paid) return;
     recoveredPilotOrder = order;
-  } catch { /* Ordinary visitors never receive admin-only recovery data. */ }
+  } catch { $('onlinePaymentStatus').textContent='بازیابی وضعیت سفارش فعلاً ممکن نشد؛ صفحه را تازه‌سازی کنید. سفارش جدید ثبت نکنید.'; }
 }
-
-try { const order=JSON.parse(sessionStorage.getItem('motif-card-order'));if(order&&location.pathname==='/cart')void window.MotifCustomer.current().then(()=>presentPaymentOptions(order)); } catch {}
 
 async function refreshTrackingAvailability() {
   let available = false;

@@ -60,6 +60,36 @@ router.get('/shipping', handle(async (req, res) => {
   res.json({ shippingFee: settings?.fee ?? null, public: publicCheckout(), trackingAvailable: liveTrackingReady() });
 }));
 
+// Recover only an order whose HttpOnly guest proof is already held by this browser.
+// A UUID or a copied request key alone never grants access.
+router.get('/orders/current', handle(async (req, res) => {
+  if (!require('../lib/commerce-v2').enabled()) return res.sendStatus(404);
+  if (req.get('Sec-Fetch-Site') === 'cross-site' ||
+      req.get('Origin') && req.get('Origin') !== process.env.MOTIF_ACCOUNT_ORIGIN) return res.sendStatus(403);
+  const ids = [...new Set((req.get('Cookie') || '').split(';').map(value =>
+    /^__Host-motif_guest_([0-9a-f-]{36})=[a-f0-9]{64}$/.exec(value.trim())?.[1]
+  ).filter(id => id && require('../lib/order-tracking').uuid.test(id)))].slice(-16);
+  const preferred = typeof req.query.order === 'string' ? req.query.order : null;
+  const candidates = ids;
+  if (!candidates.length) return res.json(null);
+  const orders = await prisma.order.findMany({
+    where: {id:{in:candidates},accountPhone:null,status:'PENDING',checkout:{isNot:null}},
+    orderBy:{createdAt:'desc'},take:16,
+    select:{id:true,status:true,totalPrice:true,checkout:{select:{requestKey:true,expiresAt:true}},
+      payment:{select:{id:true}},items:{select:{productId:true,variantId:true,quantity:true,unitPrice:true,
+        product:{select:{title:true}}}}},
+  });
+  if (preferred) orders.sort((a,b)=>a.id===preferred ? -1 : b.id===preferred ? 1 : 0);
+  for (const order of orders) {
+    if (!order.payment && order.checkout.expiresAt <= new Date()) continue;
+    if (!await owner.ownsGuestOrder(req,prisma,order.id)) continue;
+    return res.json({number:order.id,key:order.checkout.requestKey,total:order.totalPrice,
+      expiry:order.checkout.expiresAt,status:order.status,commerceV2:true,
+      items:order.items.map(({product,...item})=>({...item,title:product.title}))});
+  }
+  res.json(null);
+}));
+
 router.put('/shipping', requireAdmin, handle(async (req, res) => {
   if(postpaid.required())throw checkout.fail(409,'پست پیشتاز رایگان است؛ تعرفه جداگانه ندارد');
   if (shipping.required()) throw checkout.fail(409,'تعرفه ثابت برای ارسال عمومی معتبر نیست؛ تعرفه مقصد را تنظیم کنید');
