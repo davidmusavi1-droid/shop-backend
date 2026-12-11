@@ -76,7 +76,8 @@ function databaseFixture() {
           where.order?.totalPrice?.lte < order.totalPrice) return null;
       return { orderId, requestKey, order: { ...order, payment: payment ? { ...payment, zibalAttempt: { ...attempt } } : null } };
     } },
-    order: { async updateMany({ where, data }) {
+    order: { async findUnique({ where }) { return where.id === order.id ? { publicNumber: 'MTF12345678' } : null; },
+      async updateMany({ where, data }) {
       if (where.id !== order.id || where.status !== order.status) return { count: 0 };
       Object.assign(order, data);
       return { count: 1 };
