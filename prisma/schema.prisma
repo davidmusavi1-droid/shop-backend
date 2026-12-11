@@ -216,6 +216,7 @@ enum OrderSource {
 }
 
 model Order {
+  publicNumber String? @unique
   accountPhone String?
   invoice OrderInvoice?
   id         String      @id @default(uuid())

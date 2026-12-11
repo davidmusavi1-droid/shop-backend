@@ -17,7 +17,7 @@ const paymentFields = {
   zibalAttempts: { orderBy: { sequence: 'asc' }, select: attempt },
 };
 const summary = {
-  id: true, createdAt: true, status: true, totalPrice: true, readyAt: true,
+  id: true, publicNumber: true, createdAt: true, status: true, totalPrice: true, readyAt: true,
   checkout: { select: { fullName: true, phone: true } },
   customer: { select: { fullName: true, phone: true } },
   payment: { select: paymentFields },
@@ -83,7 +83,7 @@ function paymentView(row) {
 
 function orderView(row, full = false) {
   const payment = paymentView(row);
-  const base = { id: row.id, stage: stage(row), createdAt: row.createdAt, totalPrice: row.totalPrice,
+  const base = { id: row.id, publicNumber: row.publicNumber, stage: stage(row), createdAt: row.createdAt, totalPrice: row.totalPrice,
     customer: row.checkout?.fullName || row.customer.fullName, payment };
   if (!full) return base;
   const p = row.payment;
@@ -122,7 +122,7 @@ async function list(db, query) {
   if (paid === 'false') where.AND = [{ OR: [{ payment: null }, { payment: { isSuccessful: false } }] }];
   if (q?.trim()) {
     const match = { contains: q.trim(), mode: 'insensitive' };
-    where.OR = [{ id: match }, { checkout: { fullName: match } }, { checkout: { phone: match } },
+    where.OR = [{ id: match }, { publicNumber: match }, { checkout: { fullName: match } }, { checkout: { phone: match } },
       { checkout: null, customer: { fullName: match } }, { checkout: null, customer: { phone: match } },
       { items: { some: { product: { productCode: match } } } }];
   }

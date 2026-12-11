@@ -67,3 +67,8 @@ input::placeholder,.measure-panel .guide,.measure-panel .hint,.notice{color:var(
 
 /* Text-only unavailable/recovered rows have no thumbnail column. */
 .cart-row--text{grid-template-columns:minmax(0,1fr) auto}.cart-row--text>p{min-width:0;overflow-wrap:anywhere}.cart-row--text>button{grid-column:auto}
+
+/* Account and guest tracking use the existing MOTIF palette. */
+.tracking-outcome{margin-top:1.5rem;padding:1.25rem;border:1px solid var(--line,#ddd5c7);border-radius:16px;background:var(--soft,#eee8db)}
+.tracking-outcome p,.account-order p{overflow-wrap:anywhere}.tracking-outcome bdi,.account-order bdi{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+.account-guest-help{margin:1rem 0;line-height:1.9}.account-order h3 bdi{margin-inline-start:.5rem}

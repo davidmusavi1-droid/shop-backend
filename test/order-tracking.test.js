@@ -6,7 +6,7 @@ function fixture() {
   const rows = [];
   const sent = [];
   const phone = '09120000000';
-  const orderId = 'sample-order';
+  const orderId = 'a55588d7-c7c7-45e6-b517-6a667037a0db';
   let time = Date.now();
   let queue = Promise.resolve();
 
@@ -42,11 +42,11 @@ function fixture() {
   const prisma = {
     orderTrackingChallenge: table,
     checkoutReservation: {
-      async findFirst({ where }) { return where.orderId === orderId && where.phone === phone ? { orderId } : null; },
+      async findFirst({ where }) { return where.order?.id === orderId && where.phone === phone ? { orderId } : null; },
     },
     order: {
       async findUnique() {
-        return { id: orderId, status: 'SHIPPED', totalPrice: 500, shipmentTrackingCode: 'sample', payment: { isSuccessful: true } };
+        return { id: orderId, publicNumber: 'MTF12345678', createdAt: new Date('2026-12-11T10:00:00Z'), status: 'SHIPPED', totalPrice: 500, shipmentTrackingCode: 'sample', payment: { isSuccessful: true } };
       },
     },
     $transaction(callback) {
@@ -72,7 +72,7 @@ test('only matching order and mobile create a challenge; correct OTP succeeds on
   assert.notEqual(f.rows[0].tokenHash, token);
   const results = await Promise.all([f.tracking.verify(challengeId, token), f.tracking.verify(challengeId, token)]);
   assert.deepEqual(results.filter(Boolean), [{
-    orderNumber: f.orderId, status: 'SHIPPED', totalPrice: 500, shipmentTrackingCode: 'sample', paid: true,
+    orderNumber: f.orderId, publicNumber: 'MTF12345678', createdAt: new Date('2026-12-11T10:00:00Z'), paymentState: 'پرداخت تأییدشده', status: 'SHIPPED', totalPrice: 500, shipmentTrackingCode: 'sample', paid: true,
   }]);
 });
 

@@ -150,7 +150,7 @@ async function renderCart(){if(shippingQuote && shippingQuote.body!==shippingPay
      const row=el('div',null,'cart-row cart-row--text');row.append(el('p',item.title+' · '+fa(item.quantity)+' عدد · '+money(item.unitPrice)));return row;
    }));
    $('cartTotal').textContent='مبلغ سفارش رزروشده: '+money(order.total);
-   $('checkoutMessage').textContent='شماره سفارش '+order.number+' · ادامه همان سفارش؛ سفارش جدیدی ایجاد نمی‌شود.';
+   $('checkoutMessage').textContent='شماره سفارش '+(order.publicNumber||order.number)+' · ادامه همان سفارش؛ سفارش جدیدی ایجاد نمی‌شود.';
    document.querySelector('#cart .notice').textContent='موجودی این سفارش قبلاً رزرو شده است؛ ادامه پرداخت آن را دوباره کم نمی‌کند.';
    await presentPaymentOptions(order);return;
  }
@@ -171,7 +171,7 @@ async function renderCart(){if(shippingQuote && shippingQuote.body!==shippingPay
  updateShippingEstimate();
  if(cartNetGoodsTotal>0) await showCheckout(ticket,total);
  if(recoveredPilotOrder) await presentPaymentOptions(recoveredPilotOrder);
- if(!cartLines.length)try{const pending=JSON.parse(sessionStorage.getItem('motif-card-order'));if(pending?.number){$('cartItems').textContent='سفارش ثبت شده است؛ ادامه پرداخت موجودی را دوباره کم نمی‌کند.';$('cartTotal').textContent='مبلغ سفارش ثبت‌شده: '+money(pending.total);$('checkoutMessage').textContent='شماره سفارش '+pending.number;}}catch{}
+ if(!cartLines.length)try{const pending=JSON.parse(sessionStorage.getItem('motif-card-order'));if(pending?.number){$('cartItems').textContent='سفارش ثبت شده است؛ ادامه پرداخت موجودی را دوباره کم نمی‌کند.';$('cartTotal').textContent='مبلغ سفارش ثبت‌شده: '+money(pending.total);$('checkoutMessage').textContent='شماره سفارش '+(pending.publicNumber||pending.number);}}catch{}
 }
 function metadata(p) {
  const origin = 'https://motifdress.com';
@@ -219,7 +219,7 @@ async function route(){
  try{const r=await fetch('/api/products/'+encodeURIComponent(decodeURIComponent(match[1])),{cache:'no-store'});if(ticket!==requestId)return;if(r.status===404){$('productStatus').textContent='این محصول دیگر موجود یا قابل نمایش نیست.';return;}if(!r.ok)throw Error();const p=await r.json();if(ticket!==requestId)return;
  if(recoveredPilotOrder?.items.some(item=>item.productId===p.id)){
    const link=el('a','ادامه خرید و پرداخت سفارش رزروشده','button');link.href='/cart';
-   $('productStatus').replaceChildren(el('h1',p.title),el('p','این کالا در سفارش '+recoveredPilotOrder.number+' با مبلغ '+money(recoveredPilotOrder.total)+' رزرو شده است. برای جلوگیری از سفارش تکراری، همان خرید را ادامه دهید.'),link);metadata(p);return;
+   $('productStatus').replaceChildren(el('h1',p.title),el('p','این کالا در سفارش '+(recoveredPilotOrder.publicNumber||recoveredPilotOrder.number)+' با مبلغ '+money(recoveredPilotOrder.total)+' رزرو شده است. برای جلوگیری از سفارش تکراری، همان خرید را ادامه دهید.'),link);metadata(p);return;
  }
  if(!p.isActive||!available(p).length){$('productStatus').textContent='این محصول دیگر موجود یا قابل نمایش نیست.';return;}renderDetail(p,new URLSearchParams(location.search).get('variant')||new URLSearchParams(location.hash.slice(1)).get('variant'));$('detail').hidden=false;$('productStatus').hidden=true;metadata(p);}catch{if(ticket!==requestId)return;$('productStatus').textContent='دریافت مشخصات ناموفق بود. دوباره تلاش کنید.';$('detailRetry').hidden=false;}
 }
@@ -395,12 +395,12 @@ $('guestCheckout').addEventListener('submit', async event => {
     })).filter(item => item.quantity > 0);
     saveCart();
     form.reset();
-    const cardOrder = { number: order.orderNumber, key: checkoutRequest.key, total: order.totalPrice, expiry: order.expiresAt, commerceV2 };
+    const cardOrder = { number: order.orderNumber, publicNumber: order.publicNumber, key: checkoutRequest.key, total: order.totalPrice, expiry: order.expiresAt, commerceV2 };
     try { sessionStorage.setItem('motif-card-order', JSON.stringify(cardOrder)); } catch {}
     await presentPaymentOptions(cardOrder);
     MotifCheckoutState.complete(sessionStorage);
     checkoutRequest = undefined;
-    $('checkoutMessage').textContent = 'شماره سفارش ' + order.orderNumber + ' · مبلغ ' + money(order.totalPrice);
+    $('checkoutMessage').textContent = 'شماره سفارش ' + (order.publicNumber || order.orderNumber) + ' · مبلغ ' + money(order.totalPrice);
     await loadCatalog();
   } catch (error) {
     if (destinationCheckout) invalidateShipping();
@@ -444,8 +444,8 @@ async function presentPaymentOptions(saved) {
   try {
     const [order,mode]=await Promise.all([orderPaymentState(saved),onlineMode]);
     if(version!==onlinePaymentVersion)return;
-    $('checkoutMessage').textContent='سفارش شماره '+order.number+' — مبلغ سفارش '+money(order.total);
-    $('paymentOrderSummary').textContent='شماره سفارش '+order.number+' · مبلغ نهایی '+money(order.total);
+    $('checkoutMessage').textContent='سفارش شماره '+(order.publicNumber||order.number)+' — مبلغ سفارش '+money(order.total);
+    $('paymentOrderSummary').textContent='شماره سفارش '+(order.publicNumber||order.number)+' · مبلغ نهایی '+money(order.total);
     if(order.paid){note('پرداخت این سفارش تأیید شده است.');return;}
     if(order.awaitingReview){note('مدرک این سفارش در انتظار بررسی مدیر است.');return;}
     if(order.status==='CANCELED'){note('این سفارش بسته شده است.');return;}
@@ -514,7 +514,7 @@ $('cardReceipt').addEventListener('submit', async event => {
 
 let trackingChallengeId;
 const trackingLabels = {
-  PENDING: 'در انتظار پرداخت', PAID: 'در صف آماده‌سازی', PROCESSING: 'در حال آماده‌سازی', READY: 'آماده ارسال',
+  PENDING: 'ثبت‌شده', PAID: 'در صف آماده‌سازی', PROCESSING: 'در حال آماده‌سازی', READY: 'آماده ارسال',
   SHIPPED: 'ارسال‌شده', DELIVERED: 'تحویل‌شده', CANCELED: 'لغوشده',
 };
 const trackingDigits = value => value.trim().replace(/[۰-۹٠-٩]/g, digit =>
@@ -526,6 +526,9 @@ function submitTracking(id, path, payload, display) {
     const form = event.currentTarget;
     const button = form.querySelector('button');
     button.disabled = true;
+    $('trackingOutcome').hidden=true;
+    $('trackingOutcome').replaceChildren();
+    if(id==='trackingChallenge'){trackingChallengeId=undefined;$('trackingVerify').hidden=true;}
     try {
       const response = await fetch('/api/checkout/tracking/' + path, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -552,15 +555,20 @@ submitTracking('trackingChallenge', 'challenge', fields => ({
 submitTracking('trackingVerify', 'verify', fields => ({
   challengeId: trackingChallengeId, code: trackingDigits(fields.code.value),
 }), (order, form) => {
-  $('trackingResult').textContent = [
-    trackingLabels[order.status], order.paid ? 'پرداخت تأیید شده' : 'پرداخت تأیید نشده',
-    money(order.totalPrice), order.shipmentTrackingCode && 'کد مرسوله ' + order.shipmentTrackingCode,
-  ].filter(Boolean).join(' · ');
+  const outcome=$('trackingOutcome');
+  const heading=el('h2','وضعیت سفارش');heading.id='trackingOutcomeTitle';
+  const number=el('bdi',order.publicNumber||order.orderNumber);number.dir='ltr';
+  const reference=el('p','شماره سفارش: ');reference.append(number);
+  outcome.replaceChildren(heading,reference,
+    el('p','تاریخ سفارش: '+new Date(order.createdAt).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'})),
+    el('p','مرحله سفارش: '+(trackingLabels[order.status]||'در حال بررسی')),
+    el('p','پرداخت: '+order.paymentState),el('p','مبلغ نهایی: '+money(order.totalPrice)));
+  if(order.shipmentTrackingCode)outcome.append(el('p','کد رهگیری مرسوله: '+order.shipmentTrackingCode));
   if (order.invoiceAvailable) {
-    const link = el('a', 'مشاهده فاکتور');
-    link.href = '/invoices/' + encodeURIComponent(order.orderNumber);
-    $('trackingResult').append(document.createElement('br'), link);
+    const link=el('a','مشاهده فاکتور');link.href='/invoices/'+encodeURIComponent(order.orderNumber);outcome.append(link);
   }
+  $('trackingResult').textContent='احراز هویت انجام شد؛ نتیجه سفارش در بخش زیر نمایش داده می‌شود.';
+  outcome.hidden=false;outcome.focus();
   form.hidden = true;
   form.reset();
   trackingChallengeId = undefined;

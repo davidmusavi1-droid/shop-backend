@@ -75,7 +75,7 @@ router.get('/orders/current', handle(async (req, res) => {
   const orders = await prisma.order.findMany({
     where: {id:{in:candidates},accountPhone:null,status:'PENDING',checkout:{isNot:null}},
     orderBy:{createdAt:'desc'},take:16,
-    select:{id:true,status:true,totalPrice:true,checkout:{select:{requestKey:true,expiresAt:true}},
+    select:{id:true,publicNumber:true,status:true,totalPrice:true,checkout:{select:{requestKey:true,expiresAt:true}},
       payment:{select:{id:true}},items:{select:{productId:true,variantId:true,quantity:true,unitPrice:true,
         product:{select:{title:true}}}}},
   });
@@ -83,7 +83,7 @@ router.get('/orders/current', handle(async (req, res) => {
   for (const order of orders) {
     if (!order.payment && order.checkout.expiresAt <= new Date()) continue;
     if (!await owner.ownsGuestOrder(req,prisma,order.id)) continue;
-    return res.json({number:order.id,key:order.checkout.requestKey,total:order.totalPrice,
+    return res.json({number:order.id,publicNumber:order.publicNumber,key:order.checkout.requestKey,total:order.totalPrice,
       expiry:order.checkout.expiresAt,status:order.status,commerceV2:true,
       items:order.items.map(({product,...item})=>({...item,title:product.title}))});
   }

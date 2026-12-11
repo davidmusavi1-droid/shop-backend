@@ -37,7 +37,7 @@ test('city suggestions cover every configured province without blocking manual e
 test('notifications remain disabled by default and ambiguous sends cannot be retried automatically',async()=>{
  const {deliver}=require('../scripts/send-customer-notifications.cjs');let calls=0;
  assert.deepEqual(await deliver({}, {},()=>{calls++;}),{disabled:true});assert.equal(calls,0);
- const states=[];const db={customerNotification:{findMany:async()=>[{id:'1',kind:'PAID',orderId:'order',phone:'09111111111'}],updateMany:async q=>{states.push(q.data.state);return {count:1};}}};
+ const states=[];const db={order:{findUnique:async()=>({publicNumber:'MTF12345678',invoice:{},accountPhone:'09111111111',payment:{isSuccessful:true}})},customerNotification:{findMany:async()=>[{id:'1',kind:'PAID',orderId:'order',phone:'09111111111'}],updateMany:async q=>{states.push(q.data.state);return {count:1};}}};
  await deliver(db,{MOTIF_CUSTOMER_SMS_ENABLED:'true',KAVENEGAR_API_KEY:'a'.repeat(30),KAVENEGAR_INVOICE_TEMPLATE:'invoice',KAVENEGAR_EVIDENCE_TEMPLATE:'evidence'},async()=>{calls++;throw Error('timeout');});
  assert.equal(calls,1);assert.deepEqual(states,['SENDING','REVIEW']);
 });

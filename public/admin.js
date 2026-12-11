@@ -1382,7 +1382,7 @@ function renderCheckoutOrder(order) {
     element.append(button);
   };
   const update = (path, method, body) => api(path, { method, body: JSON.stringify(body) });
-  line(order.id + ' · ' + checkoutStatuses[order.status]);
+  line((order.publicNumber || order.id) + ' · ' + checkoutStatuses[order.status]);
   line(receiver.fullName + ' · ' + receiver.phone + ' · ' + [receiver.province, receiver.city, receiver.address, receiver.postalCode].join('، '));
   line('مبلغ سفارش ' + order.totalPrice.toLocaleString('fa-IR') + ' تومان');
   const shipping=order.shippingSnapshot?.details;

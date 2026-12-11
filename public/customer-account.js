@@ -26,7 +26,23 @@ window.MotifCustomer=(()=>{
   const root=$('customerOrders');if(!root)return;
   try{
    const data=await request('/orders'+(cursor?'?after='+encodeURIComponent(cursor):''));if(!cursor)root.replaceChildren();const offset=root.querySelectorAll('.account-order').length;
-   for(const o of data.orders){const card=E('article');card.className='account-order';const link=E('a','مشاهده فاکتور و جزئیات');link.className='button';link.href='/invoices/'+encodeURIComponent(o.id);const heading=E('h3','شماره سفارش'),number=E('bdi',o.id);number.dir='ltr';heading.append(number);card.append(heading,E('p','پرداخت: '+o.paymentState),E('p','مرحله سفارش: '+({PENDING:'در انتظار پرداخت',PAID:'در صف آماده‌سازی',PROCESSING:'در حال آماده‌سازی',SHIPPED:'تحویل به پست / پیک',DELIVERED:'تحویل موفق',CANCELED:'لغوشده'})[o.status]),E('p','مبلغ نهایی: '+Number(o.totalPrice).toLocaleString('fa-IR')+' تومان'),link);if(o.trackingCode)card.append(E('p','رهگیری مرسوله: '+o.trackingCode));root.append(card);}
+   for (const o of data.orders) {
+    const card = E('article'); card.className = 'account-order';
+    const heading = E('h3', 'شماره سفارش '), number = E('bdi', o.publicNumber || o.id);
+    number.dir = 'ltr'; heading.append(number);
+    const stages = {PENDING:'ثبت‌شده',PAID:'در صف آماده‌سازی',PROCESSING:'در حال آماده‌سازی',
+     READY:'آماده ارسال',SHIPPED:'تحویل به پست / پیک',DELIVERED:'تحویل موفق',CANCELED:'لغوشده'};
+    card.append(heading,
+     E('p','تاریخ سفارش: '+new Date(o.createdAt).toLocaleString('fa-IR', {timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'})),
+     E('p','پرداخت: '+o.paymentState), E('p','مرحله سفارش: '+(stages[o.status]||'در حال بررسی')),
+     E('p','مبلغ نهایی: '+Number(o.totalPrice).toLocaleString('fa-IR')+' تومان'));
+    if (o.invoiceAvailable) {
+     const link=E('a','مشاهده فاکتور و دریافت'); link.className='button';
+     link.href='/invoices/'+encodeURIComponent(o.id); card.append(link);
+    }
+    if(o.trackingCode)card.append(E('p','رهگیری مرسوله: '+o.trackingCode));
+    root.append(card);
+   }
    for(const [index,o]of data.orders.entries())if(o.status==='PENDING'&&o.paymentState==='در انتظار پرداخت'){
     const card=root.querySelectorAll('.account-order')[offset+index],b=E('button','ادامه پرداخت');b.type='button';b.onclick=async()=>{b.disabled=true;try{const d=await request('/orders/'+encodeURIComponent(o.id)+'/payment-context');sessionStorage.setItem('motif-card-order',JSON.stringify(d));location.assign('/cart');}catch(e){card.append(E('p',e.message));b.disabled=false;}};card.append(b);
    }

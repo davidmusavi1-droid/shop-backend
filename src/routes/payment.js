@@ -107,7 +107,8 @@ const verifyPayment = handle(async (req, res) => {
     orderNumber = (legacy || retry).payment.orderId;
   }
   const result = await res.locals.payment.verify(req.query.trackId);
-  res.type('html').send(paymentResult(result, { orderNumber, sandbox: Boolean(sandbox), mock: !live && !sandbox }));
+  const order = orderNumber && await prisma.order.findUnique({ where: { id: orderNumber }, select: { publicNumber: true } });
+  res.type('html').send(paymentResult(result, { orderNumber, publicNumber: order?.publicNumber, sandbox: Boolean(sandbox), mock: !live && !sandbox }));
 });
 router.get('/verify', verifyPayment);
 router.get('/sandbox/verify', verifyPayment);

@@ -78,6 +78,7 @@ function receipt(reservation, hash) {
   if (reservation.requestHash !== hash) throw fail(409, 'شناسه درخواست برای سفارش دیگری استفاده شده است');
   return {
     orderNumber: reservation.orderId,
+    publicNumber: reservation.order.publicNumber,
     status: reservation.order.status,
     shippingFee: reservation.shippingFee,
     totalPrice: reservation.order.totalPrice,

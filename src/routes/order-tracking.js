@@ -2,6 +2,7 @@ const express = require('express');
 const prisma = require('../lib/prisma');
 const { createMockProvider, createTracking, uuid } = require('../lib/order-tracking');
 
+const { referenceWhere } = require('../lib/order-reference');
 const router = express.Router();
 const { liveTrackingReady, createKavenegarProvider } = require('../lib/kavenegar');
 const mockReady = () => process.env.NODE_ENV === 'test' &&
@@ -40,7 +41,7 @@ router.use((req, res, next) => {
 
 router.post('/challenge', handle(async (req, res) => {
   const { orderNumber, phone } = req.body || {};
-  if (typeof orderNumber !== 'string' || !uuid.test(orderNumber) ||
+  if (typeof orderNumber !== 'string' || !referenceWhere(orderNumber) ||
       typeof phone !== 'string' || !/^09\d{9}$/.test(phone)) {
     return res.status(400).json({ error: 'شماره سفارش یا موبایل نامعتبر است' });
   }

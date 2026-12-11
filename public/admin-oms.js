@@ -1,7 +1,7 @@
 'use strict';
 window.MotifOMS=(()=>{
  const root=document.getElementById('omsWorkspace'),E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
- const stages={PENDING:'در انتظار پرداخت',PAID:'در صف آماده‌سازی',PROCESSING:'در حال آماده‌سازی',READY:'آماده ارسال',SHIPPED:'تحویل به پست / پیک',DELIVERED:'تحویل موفق',CANCELED:'لغوشده'};
+ const stages={PENDING:'ثبت‌شده',PAID:'در صف آماده‌سازی',PROCESSING:'در حال آماده‌سازی',READY:'آماده ارسال',SHIPPED:'تحویل به پست / پیک',DELIVERED:'تحویل موفق',CANCELED:'لغوشده'};
  const payments={NONE:'در انتظار پرداخت',PENDING:'در انتظار پرداخت',AWAITING_REVIEW:'در انتظار تأیید مدیر',PAID:'پرداخت تأییدشده',REVIEW:'نیازمند بررسی',REJECTED:'مدرک رد شده',CLOSED_UNPAID:'بسته‌شده بدون پرداخت'};
  const base='/api/admin/oms/orders';let filters={q:'',stage:'',paid:''},lastOrder=null;
  async function api(url,body,method='POST'){const r=await MotifAdminSession.request(url,{...(body?{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw Error(d.error||'خطای سفارش');return d;}
@@ -17,7 +17,7 @@ window.MotifOMS=(()=>{
    const data=await api(base+'?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v)));
    root.replaceChildren(bar);const table=E('table',null,'table table-vcenter oms-table'),head=E('thead'),header=E('tr'),list=E('tbody');
    const columns=['شماره سفارش','مشتری','مبلغ نهایی','پرداخت','مرحله سفارش','رسیدگی'];for(const title of columns){const th=E('th',title);th.scope='col';header.append(th);}head.append(header);table.append(head,list);root.append(table);
-   function rows(orders){for(const o of orders){const row=E('tr',null,'oms-order');const values=[o.id,o.customer,money(o.totalPrice),payments[o.payment.state],stages[o.stage]];for(const [i,value]of values.entries()){const cell=E('td');cell.dataset.label=columns[i];const text=E(i===0?'bdi':'span',value);if(i===0)text.dir='ltr';if(i===3 && o.payment.state==='AWAITING_REVIEW'){
+   function rows(orders){for(const o of orders){const row=E('tr',null,'oms-order');const values=[o.publicNumber||o.id,o.customer,money(o.totalPrice),payments[o.payment.state],stages[o.stage]];for(const [i,value]of values.entries()){const cell=E('td');cell.dataset.label=columns[i];const text=E(i===0?'bdi':'span',value);if(i===0)text.dir='ltr';if(i===3 && o.payment.state==='AWAITING_REVIEW'){
  const hours=(Date.now()-Date.parse(o.payment.createdAt))/3600000;
  if(hours>=1)cell.append(E('strong',hours>=24?'بیش از ۲۴ ساعت؛ رسیدگی فوری':'رسیدگی فوری؛ بیش از یک ساعت','text-danger'));
  }if(i===3)text.className='badge '+(o.payment.state==='PAID'?'bg-green-lt':o.payment.state==='AWAITING_REVIEW'?'bg-yellow-lt':'bg-secondary-lt');cell.append(text);row.append(cell);}const actions=E('td');actions.dataset.label='رسیدگی';action(actions,'مشاهده و رسیدگی',()=>detail(o.id));row.append(actions);list.append(row);}}
@@ -28,7 +28,7 @@ window.MotifOMS=(()=>{
  }
  async function detail(id){
   const o=await api(base+'/'+encodeURIComponent(id));lastOrder=id;root.replaceChildren();action(root,'بازگشت به فهرست سفارش‌ها',open);
-  root.append(E('h3','سفارش '+o.id),E('p','پرداخت: '+payments[o.payment.state]+' · مرحله: '+stages[o.stage]),E('p','مبلغ نهایی: '+money(o.totalPrice)));
+  root.append(E('h3','سفارش '+(o.publicNumber||o.id)),E('p','پرداخت: '+payments[o.payment.state]+' · مرحله: '+stages[o.stage]),E('p','مبلغ نهایی: '+money(o.totalPrice)));
   const r=o.recipient;root.append(E('h4','گیرنده'),E('p',r.fullName+' · '+r.phone),E('p',[r.province,r.city,r.address].filter(Boolean).join('، ')),E('p','کد پستی: '+(r.postalCode||'ثبت نشده')));
   const lines=E('div',null,'oms-lines');root.append(lines);
   for(const x of o.items){const p=E('article');const src=x.variant.itemImages[0]||x.product.images[0];if(src&&/^https:\/\//.test(src)){const img=E('img');img.src=src;img.alt=x.product.title;p.append(img);}p.append(E('p',[x.product.title,x.product.productCode||x.variant.sku,x.variant.size,x.variant.color,'تعداد '+x.quantity,money(x.unitPrice)].join(' · ')));lines.append(p);}
