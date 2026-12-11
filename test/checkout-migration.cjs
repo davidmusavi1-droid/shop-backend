@@ -44,6 +44,16 @@ async function main() {
   await db.orderShippingSnapshot.create({ data: {
     orderId: order.id, tariffId: shipping.tariffId, fee: 0, details: shipping.details,
   } });
+  assert.match(order.publicNumber, /^MTF[0-9]{8}$/);
+  const oldId = require('node:crypto').randomUUID();
+  // Old application SQL omits publicNumber and still creates a numbered order.
+  await db.$executeRaw`INSERT INTO "Order"(id,"customerId","totalPrice","updatedAt") VALUES(${oldId},${customer.id},5000,NOW())`;
+  const old = await db.order.findUnique({where:{id:oldId}});
+  assert.match(old.publicNumber, /^MTF[0-9]{8}$/);
+  assert.notEqual(old.publicNumber, order.publicNumber);
+  await assert.rejects(db.$executeRaw`UPDATE "Order" SET "publicNumber"=NULL WHERE id=${oldId}`);
+  assert.equal((await db.order.findUnique({where:{id:oldId}})).publicNumber, old.publicNumber);
+  console.log('PASS: public number assigned to old SQL writer, unique, immutable; old columns remain readable');
   console.log(`PASS: ${missingTables.length} tables, ${Prisma.dmmf.datamodel.models.length} Prisma models, reservation cleanup and free postal threshold`);
 }
 
