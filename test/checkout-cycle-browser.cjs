@@ -101,6 +101,8 @@ async function main(){
   assert(Math.abs(Date.parse(placed.expiresAt)-Date.now()-1800000)<15000);
   await page.locator('#cardChoice').waitFor();
   const saved=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('motif-card-order')));
+  assert.match(saved.publicNumber,/^MTF[0-9]{8}$/);
+  const displayNumber=saved.publicNumber;
   const id=saved.number, key={'Idempotency-Key':saved.key};
   await page.reload();await page.locator('#cardChoice').check();assert(!await page.locator('#zibalChoice').isVisible());
   assert.equal(await stock(p),0);
@@ -126,8 +128,8 @@ async function main(){
   assert.equal((await admin.request.patch(origin+api+'/stage',{headers:adminHeaders,data:{stage:'PROCESSING'}})).status(),409);
   await db.payment.update({where:{orderId:id},data:{createdAt:new Date(Date.now()-25*3600000)}});
   await panel.locator('#desktopNav [data-view=orders]').click();
-  await panel.locator('.oms-order').filter({hasText:id}).getByText('بیش از ۲۴ ساعت؛ رسیدگی فوری',{exact:true}).waitFor();
-  await panel.locator('.oms-order').filter({hasText:id}).getByRole('button').click();
+  await panel.locator('.oms-order').filter({hasText:displayNumber}).getByText('بیش از ۲۴ ساعت؛ رسیدگی فوری',{exact:true}).waitFor();
+  await panel.locator('.oms-order').filter({hasText:displayNumber}).getByRole('button').click();
   const ops=panel.locator('#omsWorkspace');await ops.getByRole('button',{name:'تأیید واریز واقعی'}).click();
   for(const name of ['آغاز آماده‌سازی','بسته‌بندی انجام شد؛ آماده ارسال','ثبت تحویل واقعی به پست / پیک','ثبت تحویل موفق']){
     const b=ops.getByRole('button',{name,exact:true});await b.waitFor();
