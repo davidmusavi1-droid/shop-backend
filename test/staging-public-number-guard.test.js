@@ -10,3 +10,11 @@ test('predeploy pins every SQL migration and schema byte to the reviewed package
  const fs=require('node:fs'),crypto=require('node:crypto');for(const [file,hash]of Object.entries(FILES))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),hash,file);
  assert.equal(Object.keys(FILES).filter(p=>p.endsWith('/migration.sql')).length,10);
 });
+
+test('backfill uses only raw SQL with an old Prisma Client lacking publicNumber metadata',async()=>{
+ const {legacyAdapter}=require('../scripts/staging-public-number-predeploy.cjs');
+ const {backfill}=require('../scripts/backfill-order-numbers.cjs');let batches=0,counts=0;
+ const oldClient={$executeRawUnsafe:async()=>batches++===0?1:0,$queryRaw:async()=>{counts++;return [{remaining:0}];}};
+ Object.defineProperty(oldClient,'order',{get(){throw Error('Old ORM must not see the new field');}});
+ assert.deepEqual(await backfill(legacyAdapter(oldClient)),{updated:1,remaining:0});assert.equal(counts,1);
+});

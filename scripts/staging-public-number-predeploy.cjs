@@ -38,6 +38,17 @@ function guard(env) {
       decodeURIComponent(target.pathname.slice(1)) !== env.MOTIF_TEST_DB_NAME || target.hash ||
       [...target.searchParams.keys()].some(k => k !== 'sslmode')) throw Error('Staging guard rejected database');
 }
+function legacyAdapter(client) {
+  // The running release has an older generated Prisma Client without publicNumber.
+  // Both the batch update and remaining count must use raw SQL until deployment.
+  return {
+    $executeRawUnsafe: statement => client.$executeRawUnsafe(statement),
+    order: { count: async () => {
+      const [row] = await client.$queryRaw`SELECT count(*)::int AS remaining FROM "Order" WHERE "publicNumber" IS NULL`;
+      return row.remaining;
+    } },
+  };
+}
 async function apply() {
   if (process.argv[2] !== '--apply-motif-test') throw Error('Explicit staging apply argument required');
   guard(process.env);
@@ -69,7 +80,7 @@ async function apply() {
       { cwd: directory, env: process.env, encoding: 'utf8', timeout: 120000 });
     // Prisma output is intentionally not logged; do not print connection details.
     if (result.status !== 0 || result.error) throw Error('Migration failed; inspect private migration status before retrying');
-    const numbers = await require(path.join(directory, 'scripts/backfill-order-numbers.cjs')).backfill(client);
+    const numbers = await require(path.join(directory, 'scripts/backfill-order-numbers.cjs')).backfill(legacyAdapter(client));
     const [check] = await client.$queryRaw`SELECT count(*) FILTER (WHERE "publicNumber" IS NULL)::int AS missing,
       count(*) FILTER (WHERE "publicNumber" !~ '^MTF[0-9]{8}$')::int AS invalid,
       (count("publicNumber") - count(DISTINCT "publicNumber"))::int AS duplicates FROM "Order"`;
@@ -77,7 +88,7 @@ async function apply() {
     console.log(JSON.stringify({ migration: 'OK', backfill: numbers, numbers: check, sms: 'ALL_OFF', paymentRequests: 'DISABLED' }));
   } finally { await client.$disconnect(); }
 }
-module.exports = { guard, FILES, SOURCE };
+module.exports = { guard, legacyAdapter, FILES, SOURCE };
 if (require.main === module) apply().catch(error => {
   console.error(error.message && !error.message.includes('://') && !error.code ? error.message : 'Predeploy stopped; inspect privately');
   process.exitCode = 1;
