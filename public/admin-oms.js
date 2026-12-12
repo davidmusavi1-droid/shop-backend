@@ -2,7 +2,7 @@
 window.MotifOMS=(()=>{
  const root=document.getElementById('omsWorkspace'),E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
  const stages={PENDING:'ثبت‌شده',PAID:'در صف آماده‌سازی',PROCESSING:'در حال آماده‌سازی',READY:'آماده ارسال',SHIPPED:'تحویل به پست / پیک',DELIVERED:'تحویل موفق',CANCELED:'لغوشده'};
- const payments={NONE:'در انتظار پرداخت',PENDING:'در انتظار پرداخت',AWAITING_REVIEW:'در انتظار تأیید مدیر',PAID:'پرداخت تأییدشده',REVIEW:'نیازمند بررسی',REJECTED:'مدرک رد شده',CLOSED_UNPAID:'بسته‌شده بدون پرداخت'};
+ const payments={REFUNDED:'وجه بازپرداخت‌شده',NONE:'در انتظار پرداخت',PENDING:'در انتظار پرداخت',AWAITING_REVIEW:'در انتظار تأیید مدیر',PAID:'پرداخت تأییدشده',REVIEW:'نیازمند بررسی',REJECTED:'مدرک رد شده',CLOSED_UNPAID:'بسته‌شده بدون پرداخت'};
  const base='/api/admin/oms/orders';let filters={q:'',stage:'',paid:''},lastOrder=null;
  async function api(url,body,method='POST'){const r=await MotifAdminSession.request(url,{...(body?{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw Error(d.error||'خطای سفارش');return d;}
  const money=n=>Number(n).toLocaleString('fa-IR')+' تومان';
@@ -54,7 +54,7 @@ window.MotifOMS=(()=>{
    const b=E('button',next==='PROCESSING'?'آغاز آماده‌سازی':next==='READY'?'بسته‌بندی انجام شد؛ آماده ارسال':next==='SHIPPED'?'ثبت تحویل واقعی به پست / پیک':'ثبت تحویل موفق');form.append(b);root.append(form);
    form.onsubmit=async e=>{e.preventDefault();if(next==='DELIVERED'&&!confirm('تحویل به مشتری را با مدرک معتبر بررسی کرده‌اید؟'))return;b.disabled=true;try{await api(base+'/'+encodeURIComponent(id)+'/stage',{stage:next,...(method?{method:method.value,carrier:carrier.value,trackingCode:tracking.value}: {})},'PATCH');await detail(id);}catch(e){root.append(E('p',e.message));b.disabled=false;}};
   }
-  root.append(E('h4','تاریخچه سفارش'));for(const event of o.history)root.append(E('p',new Date(event.createdAt).toLocaleString('fa-IR')+' · '+({CREATED:'ثبت سفارش',STATUS:'تغییر وضعیت',TRACKING:'رهگیری',SIMULATION:'آزمون پرداخت'}[event.kind]||event.kind)+' · '+(stages[event.current]||event.current)+' · '+({ADMIN:'مدیر',APPLICATION:'سیستم',RESERVATION_EXPIRY:'پایان مهلت رزرو',STAGING_CONSOLE:'کنسول آزمایشی'}[event.actor]||event.actor)));
+  root.append(E('h4','تاریخچه سفارش'));for(const event of o.history)root.append(E('p',new Date(event.createdAt).toLocaleString('fa-IR')+' · '+({REFUND_CONFIRMED:'تأیید بازپرداخت واقعی',CREATED:'ثبت سفارش',STATUS:'تغییر وضعیت',TRACKING:'رهگیری',SIMULATION:'آزمون پرداخت'}[event.kind]||event.kind)+' · '+(stages[event.current]||event.current)+' · '+({ADMIN:'مدیر',APPLICATION:'سیستم',RESERVATION_EXPIRY:'پایان مهلت رزرو',STAGING_CONSOLE:'کنسول آزمایشی'}[event.actor]||event.actor)));
   window.MotifTabler?.enhance(root);
  }
  return {open,detail};

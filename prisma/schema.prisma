@@ -219,6 +219,7 @@ model Order {
   publicNumber String? @unique
   accountPhone String?
   invoice OrderInvoice?
+  refundConfirmation RefundConfirmation?
   id         String      @id @default(uuid())
   customerId String
   customer   Customer    @relation(fields: [customerId], references: [id])
@@ -264,6 +265,7 @@ model Payment {
   cardTransfer CardTransfer?
   zibalAttempt ZibalAttempt?
   zibalAttempts ZibalPaymentAttempt[]
+  refundConfirmation RefundConfirmation?
   createdAt    DateTime @default(now())
 }
 
@@ -515,4 +517,15 @@ model CustomerNotification {
   createdAt DateTime @default(now())
   sentAt DateTime?
   @@index([state, createdAt])
+}
+
+model RefundConfirmation {
+  orderId String @id
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  paymentId String @unique
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  amount Int
+  bankReference String @unique
+  confirmedBy String
+  confirmedAt DateTime @default(now())
 }

@@ -7,7 +7,7 @@ let passed=0;
 const ok=name=>{passed++;console.log('PASS '+name);};
 (async()=>{
  const db=new PGlite();await db.waitReady;
- const migrations=fs.readdirSync('prisma/migrations').filter(x=>/^\d/.test(x)).sort();
+ const migrations=fs.readdirSync('prisma/migrations').filter(x=>/^\d/.test(x)&&x<='20261211120000_public_order_numbers').sort();
  const last=migrations.pop();assert.equal(last,'20261211120000_public_order_numbers');
  for(const name of migrations)await db.exec(fs.readFileSync('prisma/migrations/'+name+'/migration.sql','utf8'));
  await db.exec(`INSERT INTO "Customer"(id,"fullName",phone) VALUES('qa','Fixture','09000000000');

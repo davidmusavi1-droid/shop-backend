@@ -44,7 +44,7 @@ function router(db) {
     const {phone}=await auth.requireCustomer(req,db);
     const rows=await db.order.findMany({where:{accountPhone:phone},orderBy:[{createdAt:'desc'},{id:'desc'}],take:31,
       ...(req.query.after?{cursor:{id:String(req.query.after)},skip:1}:{}),
-      select:{id:true,publicNumber:true,invoice:{select:{orderId:true}},createdAt:true,status:true,readyAt:true,totalPrice:true,shipmentTrackingCode:true,payment:{select:{isSuccessful:true,cardTransfer:{select:{rejected:true}}}}}});
+      select:{id:true,publicNumber:true,refundConfirmation:{select:{confirmedAt:true}},invoice:{select:{orderId:true}},createdAt:true,status:true,readyAt:true,totalPrice:true,shipmentTrackingCode:true,payment:{select:{isSuccessful:true,cardTransfer:{select:{rejected:true}}}}}});
     res.json({orders:rows.slice(0,30).map(o=>({id:o.id,publicNumber:o.publicNumber,invoiceAvailable:Boolean(o.invoice),createdAt:o.createdAt,status:o.status==='PROCESSING'&&o.readyAt?'READY':o.status,totalPrice:o.totalPrice,trackingCode:o.shipmentTrackingCode,paymentState:invoice.invoiceState(o)})),next:rows.length>30?rows[29].id:null});
   }));
   app.get('/orders/:id/payment-context',handle(async(req,res)=>{

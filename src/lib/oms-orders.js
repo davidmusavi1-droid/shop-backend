@@ -17,7 +17,7 @@ const paymentFields = {
   zibalAttempts: { orderBy: { sequence: 'asc' }, select: attempt },
 };
 const summary = {
-  id: true, publicNumber: true, createdAt: true, status: true, totalPrice: true, readyAt: true,
+  id: true, publicNumber: true, refundConfirmation: {select:{amount:true,confirmedAt:true}}, createdAt: true, status: true, totalPrice: true, readyAt: true,
   checkout: { select: { fullName: true, phone: true } },
   customer: { select: { fullName: true, phone: true } },
   payment: { select: paymentFields },
@@ -74,6 +74,7 @@ function paymentView(row) {
   if (card && (card.reviewedAt ? p.isSuccessful === card.rejected : p.isSuccessful)) review = true;
   let state = 'PENDING';
   if (review) state = 'REVIEW';
+  else if (p.isSuccessful && row.refundConfirmation) state = 'REFUNDED';
   else if (p.isSuccessful) state = 'PAID';
   else if (card) state = card.rejected ? 'REJECTED' : 'AWAITING_REVIEW';
   else if (row.status === 'CANCELED') state = 'CLOSED_UNPAID';

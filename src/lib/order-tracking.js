@@ -64,13 +64,13 @@ function createTracking({ prisma, provider, secret, now = Date.now }) {
       if (!match || claimed.count !== 1) return null;
       const order = await prisma.order.findUnique({
         where: { id: challenge.orderId },
-        select: { id: true, publicNumber: true, createdAt: true, status: true, readyAt: true, totalPrice: true, shipmentTrackingCode: true,
+        select: { id: true, publicNumber: true, refundConfirmation: {select:{confirmedAt:true}}, createdAt: true, status: true, readyAt: true, totalPrice: true, shipmentTrackingCode: true,
           events: { where: { actor: 'RESERVATION_EXPIRY', current: 'CANCELED' }, take: 1, select: { id: true } },
           payment: { select: { isSuccessful: true, cardTransfer: { select: { rejected: true } } } } },
       });
       return order && {
         orderNumber: order.id, publicNumber: order.publicNumber, createdAt: order.createdAt, paymentState: invoiceState(order), status: order.status === 'PROCESSING' && order.readyAt ? 'READY' : order.status, totalPrice: order.totalPrice,
-        shipmentTrackingCode: order.shipmentTrackingCode, paid: order.payment?.isSuccessful === true,
+        shipmentTrackingCode: order.shipmentTrackingCode, paid: order.payment?.isSuccessful === true && !order.refundConfirmation,
       };
     },
   };

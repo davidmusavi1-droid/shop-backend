@@ -79,8 +79,7 @@ app.use((err, req, res, next) => {
     const status = err.status >= 400 && err.status < 500 ? err.status : 500;
     return res.status(status).json({ code: 'INVALID_REQUEST', error: 'درخواست پنل هوشمند معتبر نیست.' });
   }
-  console.error(err);
-  res.status(err.statusCode || 500).json({ error: err.message || 'خطای سرور' });
+  return require('./middleware/public-error')(err, req, res, next);
 });
 
 const PORT = process.env.PORT || 4000;

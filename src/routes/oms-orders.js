@@ -15,6 +15,9 @@ function respond(action) {
   };
 }
 
+router.post('/:id/refund-confirmation', require('../middleware/requireAdmin'), respond(req =>
+  require('../lib/refund-confirmation').confirmRefund(prisma, req.params.id, req.body, req.adminSession?.tokenHash)));
+
 router.get('/', respond(req => orders.list(prisma, req.query)));
 router.get('/:id/invoice', async(req,res)=>{
   res.set('Cache-Control','no-store');
