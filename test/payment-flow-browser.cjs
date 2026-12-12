@@ -80,7 +80,7 @@ const product = { id: 'p1', title: 'بادگیر واقعی', brand: 'MOTIF', is
         await page.locator('#guestCheckout > button.primary').click();
       }
       if (mode === 'expired' || mode === 'unavailable') {
-        await page.getByText(mode === 'expired' ? /مهلت پرداخت پایان یافته/ : /پرداخت آنلاین برای این سفارش مجاز نشده/).waitFor();
+        await page.getByText(mode === 'expired' ? /مهلت پرداخت پایان یافته/ : /روش پرداخت فعالی برای این سفارش/).waitFor();
         assert.equal(await page.locator('#paymentChoice').isVisible(), false);
         assert.equal(requests.length, 0);
       } else {
@@ -92,7 +92,7 @@ const product = { id: 'p1', title: 'بادگیر واقعی', brand: 'MOTIF', is
         await page.getByRole('radio', { name: 'پرداخت آنلاین زیبال', exact: true }).check();
         await page.getByRole('button', { name: 'پرداخت و انتقال به درگاه', exact: true }).click();
         if (mode === 'unknown') {
-          await page.getByText(/PAYMENT_REVIEW/).waitFor();
+          await page.getByText(/نتیجه پرداخت هنوز مشخص نیست/).waitFor();
           assert.equal(await page.locator('#onlinePayment').isDisabled(), true);
           assert.equal(await page.locator('#zibalChoice').isDisabled(), true);
         } else {

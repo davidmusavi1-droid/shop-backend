@@ -1,0 +1,7 @@
+'use strict';
+const container=document.getElementById('screens'),status=document.getElementById('status');let screens=[];
+function render(width){container.replaceChildren();const selected=screens.filter(s=>width==='all'||String(s.width)===width);status.textContent=selected.length.toLocaleString('fa-IR')+' تصویر برای مرور؛ روی «نمایش کامل» بزن تا جزئیات را بزرگ ببینی.';
+ for(const screen of selected){const box=document.createElement('article');box.className='screen';const title=document.createElement('h2');title.textContent=screen.title;const note=document.createElement('p');note.textContent=({1440:'دسکتاپ',768:'تبلت',390:'موبایل'})[screen.width];const image=document.createElement('img');image.src='/images/'+encodeURIComponent(screen.file);image.alt=screen.title+' در '+note.textContent;image.loading='lazy';const link=document.createElement('a');link.href=image.src;link.textContent='نمایش کامل تصویر ↗';link.target='_blank';link.rel='noopener';box.append(title,note,image,link);container.append(box);}
+}
+document.querySelectorAll('[data-width]').forEach(button=>button.onclick=()=>{document.querySelectorAll('[data-width]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));render(button.dataset.width);});
+fetch('/screens').then(r=>{if(!r.ok)throw Error();return r.json();}).then(data=>{screens=data;render('all');}).catch(()=>status.textContent='دریافت تصاویر ممکن نیست. صفحه را دوباره باز کنید.');

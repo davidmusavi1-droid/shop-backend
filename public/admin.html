@@ -44,7 +44,7 @@
       <main>
         <header class="topbar">
           <div>
-            <p class="eyebrow">MOTIF / مدیریت محصولات</p>
+            <p class="eyebrow">MOTIF / مدیریت فروشگاه</p>
             <h1 id="pageTitle">داشبورد</h1>
           </div>
           <button
@@ -73,6 +73,7 @@
           <div id="recent" class="products"></div>
         </section>
         <section id="productListSection" hidden>
+          <div id="dossiersPanel" class="section-heading" hidden><h2>پرونده و تأیید محصولات</h2><button type="button" id="createFromDossiers">افزودن محصول جدید</button></div>
           <div class="panel filters">
             <label class="search-label"
               >جست‌وجوی محصولات<input
@@ -101,6 +102,7 @@
                   <option value="draft">پیش‌نویس</option>
                   <option value="incomplete">ناقص</option>
                   <option value="ready">آماده بررسی</option>
+                  <option value="approved">تأییدشده و آماده انتشار</option>
                   <option value="available">موجود و فعال</option>
                   <option value="sold">ناموجود</option>
                   <option value="inactive">غیرفعال</option>
@@ -126,6 +128,7 @@
           <div class="section-heading">
             <div>
               <h2 id="editorTitle"></h2>
+              <p id="approvalState" class="muted" aria-live="polite"></p>
               <p id="dirtyState" class="muted"></p>
             </div>
             <button type="button" id="cancel">بستن فرم</button>
@@ -153,12 +156,12 @@
             </button>
           </div>
         </form>
-        <section id="settings" class="panel" hidden>
-          <h2>تنظیمات فروشگاه</h2>
+        <section id="shippingPanel" class="panel" hidden><h2>ارسال و هماهنگی</h2></section><section id="ordersPanel" class="panel" hidden><h2>مرکز سفارش‌ها</h2><div id="omsWorkspace"></div></section><section id="settings" class="panel" hidden>
+          <h2>تنظیمات مدیریت و پرداخت</h2>
           <p>
-            متن‌ها، رنگ‌ها، بنرها و محصولات منتخب صفحهٔ اصلی را مدیریت کنید.
+            حساب مقصد کارت‌به‌کارت و دسترسی مدیریت را تنظیم کنید. ظاهر سایت و ارسال بخش مستقل دارند.
           </p>
-          <section id="logisticsAdmin" class="panel"><h3>وزن، بسته‌بندی و ارسال فوری</h3></section>
+          <section id="logisticsAdmin" class="panel"><h3>هماهنگی ارسال فوری</h3></section>
 <form id="shippingSettings" hidden>
 <h3>تعرفه قطعی ارسال بر اساس مقصد</h3><p>نسخه جدید، مبلغ سفارش‌های قبلی را تغییر نمی‌دهد. تمام هزینه‌های حمل، بسته‌بندی، مالیات و خدمات جانبی را لحاظ کنید.</p>
 <label>شرکت و نوع خدمت<input name="carrier" maxlength="80" required></label>
@@ -177,7 +180,7 @@
             <p id="cardSettingsStatus" role="status"></p>
           </form>
           <section id="checkoutOrders" hidden>
-            <h2>سفارش‌های مهمان</h2>
+            <h2>سفارش‌ها</h2>
             <p id="checkoutOrderStatus" role="status"></p>
             <div id="checkoutOrderList"></div>
             <button id="moreCheckoutOrders" type="button" hidden>سفارش‌های بیشتر</button>
@@ -209,11 +212,11 @@
     <script src="/admin-readiness.js"></script>
     <script src="/admin-session.js?v=20261107-mobile-login"></script>
     <script src="/admin-images.js?v=20261119-daily"></script>
-    <script src="/site-content.js?v=20261030-theme"></script>
-    <script src="/admin-site.js?v=20261107-session"></script>
+    <script src="/site-content.js?v=20261203-cover-rotation"></script>
+    <script src="/admin-site.js?v=20261203-cover-rotation"></script>
     <script src="/admin-fields.js?v=20261107-session"></script>
-    <script src="/admin.js?v=20261128-postal-free"></script>
-  <script src="/admin-logistics.js?v=20261128-postal-free"></script>
+    <script src="/admin.js?v=20261211-public-number"></script>
+  <script src="/admin-oms.js?v=20261211-public-number"></script><script src="/admin-logistics.js?v=20261128-postal-free"></script>
   </body>
 </html>
 

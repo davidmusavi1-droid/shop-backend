@@ -17,12 +17,13 @@ const paymentFields = {
   zibalAttempts: { orderBy: { sequence: 'asc' }, select: attempt },
 };
 const summary = {
-  id: true, createdAt: true, status: true, totalPrice: true, readyAt: true,
+  id: true, publicNumber: true, refundConfirmation: {select:{amount:true,confirmedAt:true}}, createdAt: true, status: true, totalPrice: true, readyAt: true,
   checkout: { select: { fullName: true, phone: true } },
   customer: { select: { fullName: true, phone: true } },
   payment: { select: paymentFields },
 };
 const detail = { ...summary, checkout: { select: delivery }, shipmentTrackingCode: true,
+  invoice: {select: {orderId: true}},
   dispatchMethod: true, carrier: true, shippingSnapshot: { select: { fee: true, details: true } },
   items: { select: { quantity: true, unitPrice: true,
     product: { select: { id: true, title: true, productCode: true, images: true } },
@@ -73,6 +74,7 @@ function paymentView(row) {
   if (card && (card.reviewedAt ? p.isSuccessful === card.rejected : p.isSuccessful)) review = true;
   let state = 'PENDING';
   if (review) state = 'REVIEW';
+  else if (p.isSuccessful && row.refundConfirmation) state = 'REFUNDED';
   else if (p.isSuccessful) state = 'PAID';
   else if (card) state = card.rejected ? 'REJECTED' : 'AWAITING_REVIEW';
   else if (row.status === 'CANCELED') state = 'CLOSED_UNPAID';
@@ -82,7 +84,7 @@ function paymentView(row) {
 
 function orderView(row, full = false) {
   const payment = paymentView(row);
-  const base = { id: row.id, stage: stage(row), createdAt: row.createdAt, totalPrice: row.totalPrice,
+  const base = { id: row.id, publicNumber: row.publicNumber, stage: stage(row), createdAt: row.createdAt, totalPrice: row.totalPrice,
     customer: row.checkout?.fullName || row.customer.fullName, payment };
   if (!full) return base;
   const p = row.payment;
@@ -94,8 +96,9 @@ function orderView(row, full = false) {
     payment.attempts = p.zibalAttempts.map(({ events, ...a }) => ({ ...a, latestInquiryOrAlert: latestInquiryOrAlert(events) || null }));
   }
   const timestamp = status => row.events.find(e => e.kind === 'STATUS' && e.current === status)?.createdAt || null;
-  return { ...base, recipient: row.checkout || row.customer, items: row.items, history: row.events,
+  return { ...base, invoiceAvailable: Boolean(row.invoice), recipient: row.checkout || row.customer, items: row.items, history: row.events,
     shipping: { checkoutFee: row.shippingSnapshot?.fee ?? row.checkout?.shippingFee ?? null,
+      chargeMode: row.shippingSnapshot?.details?.shippingChargeMode ?? null, terms: row.shippingSnapshot?.details?.terms ?? '',
       checkoutMethod: row.shippingSnapshot?.details?.method ?? null, dispatchMethod: row.dispatchMethod,
       carrier: row.carrier, trackingCode: row.shipmentTrackingCode, readyAt: row.readyAt,
       shippedAt: timestamp('SHIPPED'), deliveredAt: timestamp('DELIVERED') } };
@@ -120,7 +123,7 @@ async function list(db, query) {
   if (paid === 'false') where.AND = [{ OR: [{ payment: null }, { payment: { isSuccessful: false } }] }];
   if (q?.trim()) {
     const match = { contains: q.trim(), mode: 'insensitive' };
-    where.OR = [{ id: match }, { checkout: { fullName: match } }, { checkout: { phone: match } },
+    where.OR = [{ id: match }, { publicNumber: match }, { checkout: { fullName: match } }, { checkout: { phone: match } },
       { checkout: null, customer: { fullName: match } }, { checkout: null, customer: { phone: match } },
       { items: { some: { product: { productCode: match } } } }];
   }
@@ -144,11 +147,12 @@ function command(input) {
   if (Object.keys(input).some(k => !keys.includes(k))) throw fail(400, 'فیلد نامعتبر است');
   if (target !== 'SHIPPED') return { target };
   const { method, carrier, trackingCode } = input;
+  const code = method === 'COORDINATED_COURIER' && !trackingCode?.trim() ? 'تحویل به پیک با هماهنگی' : trackingCode;
   if (!['POST_PISHTAZ', 'COORDINATED_COURIER'].includes(method) ||
       typeof carrier !== 'string' || !/^[\p{L}\p{N} .‌-]{1,80}$/u.test(carrier) || !carrier.trim() ||
-      typeof trackingCode !== 'string' || !/^[\p{L}\d -]{4,80}$/u.test(trackingCode) ||
-      trackingCode.trim().length < 4) throw fail(400, 'اطلاعات مرسوله نامعتبر است');
-  return { target, shipment: { dispatchMethod: method, carrier: carrier.trim(), shipmentTrackingCode: trackingCode.trim() } };
+      typeof code !== 'string' || !/^[\p{L}\d ‌-]{4,80}$/u.test(code) ||
+      code.trim().length < 4) throw fail(400, 'اطلاعات مرسوله نامعتبر است');
+  return { target, shipment: { dispatchMethod: method, carrier: carrier.trim(), shipmentTrackingCode: code.trim() } };
 }
 
 async function advance(db, id, input, legacyDispatch = false) {

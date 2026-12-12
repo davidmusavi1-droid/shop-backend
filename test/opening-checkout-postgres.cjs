@@ -144,9 +144,6 @@ const review=(r,approved)=>json('/api/checkout/card-transfer/orders/'+r.order.or
    // The already-reserved item has no stock; restore fixture only for visual cart checks.
    await db.variant.update({where:{id:large.variant.id},data:{stock:1}});
    await page.goto(origin+'/cart');await page.locator('#guestCheckout').waitFor({state:'visible'});
-   assert(await page.locator('#freeShippingProgress').isVisible());
-   assert.equal(await page.locator('#freeShippingMeter').getAttribute('max'),'1');
-   assert((await page.locator('#freeShippingText').innerText()).includes('ارسال رایگان برای همه سفارش‌ها'));
    const form=page.locator('#guestCheckout');
    await form.locator('[name="fullName"]').fill('Synthetic user');
    await form.locator('[name="phone"]').fill('09129999999');
@@ -159,10 +156,11 @@ const review=(r,approved)=>json('/api/checkout/card-transfer/orders/'+r.order.or
    await page.locator('#quoteShipping').click();
    assert.equal((await quote).status(),200);
    await agreement.waitFor();
+   assert.equal(await page.locator('#checkoutShippingFee').innerText(),'رایگان');
    assert.equal(await agreement.isChecked(),false);
-   const confirm=form.getByRole('button',{name:'تأیید شرایط ارسال و مبلغ کالا',exact:true});
+   const confirm=form.getByRole('button',{name:'پرداخت',exact:true});
    assert.equal(await confirm.isEnabled(),false);
-   assert.equal(await page.getByRole('link',{name:'مطالعه کامل شرایط ارسال'}).getAttribute('href'),'/shipping-guide');
+   assert.equal(await page.getByRole('link',{name:'راهنمای شرایط ارسال'}).getAttribute('href'),'/shipping-guide');
    assert.doesNotMatch(await form.innerText(),/زمان قطعی تضمین نمی‌شود/);
    await agreement.check();
    assert(await confirm.isEnabled());

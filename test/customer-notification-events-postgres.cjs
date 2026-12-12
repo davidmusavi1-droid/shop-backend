@@ -1,0 +1,64 @@
+'use strict';
+const assert=require('node:assert/strict'),{randomUUID,randomInt}=require('node:crypto');
+const url=new URL(process.env.DATABASE_URL);
+assert.equal(url.hostname,'127.0.0.1');
+assert(['motif_schema_test','motif_launch_qa'].includes(url.username));
+assert(['motif_schema_test','postgres'].includes(url.pathname.slice(1)));
+assert.equal(process.env.MOTIF_NOTIFICATION_EVENT_DB_TEST,'1');
+assert.notEqual(process.env.MOTIF_CUSTOMER_SMS_ENABLED,'true');
+const db=require('../src/lib/prisma'),{confirmRefund}=require('../src/lib/refund-confirmation');
+const {approvedTemplates,templateVariables}=require('../src/lib/customer-notification-events');
+const fixtureIds=[];
+async function make({paid=false,card=false}={}){
+ const phone='090'+String(randomInt(10000000,99999999)),customer=await db.customer.create({data:{phone,fullName:'Synthetic launch fixture'}});
+ const order=await db.order.create({data:{customerId:customer.id,totalPrice:5000,status:paid?'PAID':'PENDING',checkout:{create:{requestKey:randomUUID(),requestHash:'a'.repeat(64),fullName:'Synthetic fixture',phone,address:'Fixture',province:'Fixture',city:'Fixture',postalCode:'0000000000',shippingFee:0,expiresAt:new Date(Date.now()+1800000)}}}});
+ fixtureIds.push(order.id);
+ await db.orderInvoice.create({data:{orderId:order.id,snapshot:{recipient:{fullName:'Fixture',phone},items:[],shipping:{fee:0},goodsTotal:5000,totalPrice:5000}}});
+ const payment=(paid||card)?await db.payment.create({data:{orderId:order.id,amount:5000,isSuccessful:paid,...(card?{cardTransfer:{create:{bankTrackingCode:String(Date.now())+randomInt(1000,9999)}}}:{})}}):null;
+ return {...order,payment};
+}
+const notification=(id,kind)=>db.customerNotification.count({where:{orderId:id,kind}});
+(async()=>{
+ const migration=await db.$queryRaw`SELECT migration_name FROM "_prisma_migrations" WHERE migration_name='20261212120000_customer_notification_events' AND finished_at IS NOT NULL AND rolled_back_at IS NULL`;
+ assert.equal(migration.length,1);
+ const cancelled=await make();await db.order.update({where:{id:cancelled.id},data:{status:'CANCELED'}});await db.order.update({where:{id:cancelled.id},data:{status:'CANCELED'}});
+ assert.equal(await notification(cancelled.id,'CANCELLED'),1);
+ const rejected=await make({card:true});
+ await db.$transaction(async tx=>{await tx.order.update({where:{id:rejected.id},data:{status:'CANCELED'}});await tx.cardTransfer.update({where:{paymentId:rejected.payment.id},data:{reviewedAt:new Date(),rejected:true}});});
+ await db.cardTransfer.update({where:{paymentId:rejected.payment.id},data:{reviewedAt:new Date(),rejected:true}});
+ assert.equal(await notification(rejected.id,'RECEIPT_REJECTED'),1);assert.equal(await notification(rejected.id,'CANCELLED'),0);
+ const shipped=await make({paid:true});await db.order.update({where:{id:shipped.id},data:{status:'SHIPPED',dispatchMethod:'POST_PISHTAZ',carrier:'Synthetic post',shipmentTrackingCode:'123456789012'}});
+ await db.order.update({where:{id:shipped.id},data:{status:'SHIPPED'}});assert.equal(await notification(shipped.id,'SHIPPED'),1);
+ const invalidShipment=await make();await db.order.update({where:{id:invalidShipment.id},data:{status:'SHIPPED'}});assert.equal(await notification(invalidShipment.id,'SHIPPED'),0);
+ console.log('PASS valid cancellation, shipping and rejection events; no rejection/cancellation duplicate');
+
+ const refunded=await make({paid:true}),actor='a'.repeat(43),proof={amountTomans:5000,bankReference:String(Date.now())+randomInt(1000,9999),fundsReturned:true};
+ await assert.rejects(confirmRefund(db,refunded.id,{...proof,fundsReturned:false},actor));
+ await assert.rejects(confirmRefund(db,refunded.id,{...proof,amountTomans:1},actor));
+ await assert.rejects(db.refundConfirmation.create({data:{orderId:rejected.id,paymentId:rejected.payment.id,amount:5000,bankReference:'9876543210',confirmedBy:actor}}));
+ const replies=await Promise.all([confirmRefund(db,refunded.id,proof,actor),confirmRefund(db,refunded.id,proof,actor)]);
+ assert.equal(replies[0].publicNumber,refunded.publicNumber);
+ assert.equal(await db.refundConfirmation.count({where:{orderId:refunded.id}}),1);
+ assert.equal(await notification(refunded.id,'REFUND_CONFIRMED'),1);
+ assert.equal(await db.orderEvent.count({where:{orderId:refunded.id,kind:'REFUND_CONFIRMED'}}),1);
+ assert.equal((await db.payment.findUnique({where:{orderId:refunded.id}})).isSuccessful,true);
+ await assert.rejects(db.refundConfirmation.update({where:{orderId:refunded.id},data:{amount:1}}));
+ await assert.rejects(db.refundConfirmation.delete({where:{orderId:refunded.id}}));
+ await assert.rejects(require('../src/lib/oms-orders').advance(db,refunded.id,{stage:'PROCESSING'}));
+  await assert.rejects(db.$executeRaw`UPDATE "Order" SET status='PROCESSING' WHERE id=${refunded.id}`);
+ const state=await require('../src/lib/invoice').view(db,refunded.id,null);assert.equal(state.state,'وجه بازپرداخت‌شده');
+ assert(!JSON.stringify(state).includes(proof.bankReference));
+ console.log('PASS confirmed full refund only; concurrent replay once; immutable financial evidence; fulfillment blocked after refund');
+
+ const scoped={...db,order:db.order,customerNotification:{findMany:query=>db.customerNotification.findMany({...query,where:{...query.where,orderId:{in:fixtureIds}}}),updateMany:query=>db.customerNotification.updateMany(query),update:query=>db.customerNotification.update(query)}};
+ const env={MOTIF_CUSTOMER_SMS_ENABLED:'true',KAVENEGAR_API_KEY:'X'.repeat(40),...Object.fromEntries(Object.entries(templateVariables).map(([kind,key])=>[key,approvedTemplates[kind]]))};
+ const sent=[];const transport=async(url,opt)=>{const form=new URLSearchParams(opt.body);sent.push(Object.fromEntries(form));return {ok:true,json:async()=>({return:{status:200},entries:[{messageid:sent.length}]})};};
+ await require('../scripts/send-customer-notifications.cjs').deliver(scoped,env,transport);
+ const count=sent.length;await require('../scripts/send-customer-notifications.cjs').deliver(scoped,env,transport);assert.equal(sent.length,count);
+ const forOrder=number=>sent.filter(row=>row.token===number).map(row=>row.template);
+ assert.deepEqual(forOrder(rejected.publicNumber),['motifReceiptRejected']);
+ assert.deepEqual(forOrder(refunded.publicNumber),['motifRefundConfirmed']);
+ assert(forOrder(cancelled.publicNumber).includes('motifOrderCancelled'));assert(forOrder(shipped.publicNumber).includes('motifOrderShipped'));
+ assert(sent.every(row=>/^MTF[0-9]{8}$/.test(row.token)));
+ console.log('PASS six-template outbox end to end using synthetic transport only; stale events suppressed; no second delivery');
+})().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>db.$disconnect());

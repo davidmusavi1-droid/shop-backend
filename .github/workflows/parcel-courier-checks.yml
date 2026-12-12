@@ -1,7 +1,7 @@
 name: Parcel and coordinated courier checks
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/tabler-rtl-product-pilot]
     paths:
       - 'src/lib/shipping-policy.js'
       - 'src/lib/customer-guides.js'

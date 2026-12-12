@@ -24,7 +24,7 @@ test('injected markup and template replacement tokens remain literal content',()
 test('home and sitemap use stable product paths and exclude inactive or sold-out products',()=>{
  const list=[product,{...product,id:'inactive',isActive:false},{...product,id:'sold',variants:[{stock:0}]}];
  const html=view.renderHome(list),xml=view.sitemap(list);
- assert(html.includes('href="/products/p1"'));
+ assert(html.includes('class="category-cover"'));assert(html.includes('بادگیرها'));
  assert(xml.includes('https://motifdress.com/products/p1'));
  assert(!xml.includes('inactive'));assert(!xml.includes('/sold'));
  assert(!xml.includes('lastmod')); // Stock changes do not reliably update Product.updatedAt.

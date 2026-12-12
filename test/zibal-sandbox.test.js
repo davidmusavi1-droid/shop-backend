@@ -76,7 +76,8 @@ function databaseFixture() {
           where.order?.totalPrice?.lte < order.totalPrice) return null;
       return { orderId, requestKey, order: { ...order, payment: payment ? { ...payment, zibalAttempt: { ...attempt } } : null } };
     } },
-    order: { async updateMany({ where, data }) {
+    order: { async findUnique({ where }) { return where.id === order.id ? { publicNumber: 'MTF12345678' } : null; },
+      async updateMany({ where, data }) {
       if (where.id !== order.id || where.status !== order.status) return { count: 0 };
       Object.assign(order, data);
       return { count: 1 };
@@ -183,13 +184,15 @@ test('failed or unreachable sandbox verification cannot turn callback success in
 test('sandbox frontend follows only the official payment page URL', async () => {
   const source = fs.readFileSync(path.join(__dirname, '../public/store.js'), 'utf8');
   const writeSource = source.slice(source.indexOf('async function checkoutWrite('), source.indexOf('async function showCheckout('));
-  const functionSource = source.slice(source.indexOf('async function showOnlinePayment(order)'), source.lastIndexOf('try { const order=JSON.parse'));
+  const functionSource = source.slice(source.indexOf('async function orderPaymentState(order)'), source.indexOf("$('cardReceipt').addEventListener"));
   for (const url of ['https://gateway.zibal.ir/start/123', 'https://gateway.zibal.ir.attacker.test/start/123', 'javascript:alert(1)']) {
     const button = {}, status = {}, radio = {}, choice = {}, destinations = [];
-    const context = { Date, Headers, $, money: value => String(value), paymentRequestOrder: null, onlinePaymentVersion: 0,
+    radio.closest=()=>({});status.closest=()=>({});
+    const context = { Date, Headers, $, console, commerceV2:true, money: value => String(value), paymentRequestOrder: null, onlinePaymentVersion: 0,
       location: { assign: value => destinations.push(value) },
       fetch: async (path, options) => {
         if (path === '/api/admin/session') return { ok: true, json: async () => ({ csrf: 'fixture-csrf' }) };
+        if (path.endsWith('/options')) return {ok:true,json:async()=>({status:'PENDING',expiry:new Date(Date.now()+60000).toISOString()})};
         if (path.includes('/request/')) {
           assert.equal(options.headers.get('X-Admin-CSRF'), 'fixture-csrf');
           assert.equal(options.headers.get('Idempotency-Key'), requestKey);
@@ -198,7 +201,7 @@ test('sandbox frontend follows only the official payment page URL', async () => 
         return { ok: true, json: async () => path.includes('availability') ? { sandbox: true } : { status: 'OPEN', url } };
       } };
     function $(id) { return ({ onlinePayment: button, zibalChoice: radio, paymentChoice: choice })[id] || status; }
-    vm.runInNewContext(writeSource + functionSource + '\nthis.show = showOnlinePayment;', context);
+    vm.runInNewContext(writeSource + functionSource + '\nthis.show = presentPaymentOptions;', context);
     await context.show({ number: orderId, key: requestKey, expiry: new Date(Date.now() + 60000).toISOString() });
     assert.equal(choice.hidden, false);
     assert.equal(button.disabled, true);

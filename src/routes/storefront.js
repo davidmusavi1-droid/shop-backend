@@ -32,7 +32,7 @@ router.get('/collection',async(req,res)=>{
   res.set('Cache-Control','no-store');try{const [products,settings]=await Promise.all([prisma.product.findMany(query),content.published()]);res.type('html').send(view.renderCollection(products,new URL(req.originalUrl, view.ORIGIN).searchParams,settings));}
   catch{res.status(503).type('html').send(view.errorPage('دریافت مجموعه موقتاً ممکن نیست'));}
 });
-for(const name of ['cart','contact'])router.get('/'+name,async(req,res)=>{res.set('Cache-Control','no-store');try{res.type('html').send(view.renderUtility(name,await content.published()));}catch{res.status(503).type('html').send(view.errorPage('صفحه موقتاً در دسترس نیست'));}});
+for(const name of ['cart','contact','account','tracking'])router.get('/'+name,async(req,res)=>{res.set('Cache-Control','no-store');try{res.type('html').send(view.renderUtility(name,await content.published()));}catch{res.status(503).type('html').send(view.errorPage('صفحه موقتاً در دسترس نیست'));}});
 for(const name of ['shipping-guide','payment-guide','tracking-guide'])router.get('/'+name,async(req,res)=>{
  res.set('Cache-Control','no-store');
  try{const [settings,policy]=await Promise.all([content.published(),require('../lib/shipping-policy').read(prisma)]);

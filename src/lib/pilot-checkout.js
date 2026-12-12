@@ -11,7 +11,7 @@ async function pilotCheckout(prisma, live) {
   });
   if (!row || row.order.totalPrice <= 0 || row.order.totalPrice > live.maxTomans) return null;
   return {
-    number: row.orderId, key: row.requestKey, total: row.order.totalPrice,
+    number: row.orderId, publicNumber: row.order.publicNumber, key: row.requestKey, total: row.order.totalPrice,
     expiry: row.expiresAt, status: row.order.status,
     paid: row.order.payment?.isSuccessful === true,
     hasPayment: Boolean(row.order.payment),

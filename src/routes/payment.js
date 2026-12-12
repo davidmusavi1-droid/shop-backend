@@ -39,8 +39,20 @@ const mockPayment = createOnlinePayment(prisma, gateway);
 
 router.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
-  const mock = process.env.NODE_ENV === 'test' && process.env.MOTIF_CHECKOUT_PREVIEW === 'true' &&
-    process.env.MOTIF_ZIBAL_PROVIDER === 'mock';
+  if (req.method==='GET' && req.path==='/availability' && process.env.MOTIF_ZIBAL_REQUESTS_DISABLED==='true') {
+    return customerAccess(req,res,()=>res.json({live:false,sandbox:false,mock:false}));
+  }
+  let mock = false;
+  if (process.env.MOTIF_ZIBAL_PROVIDER === 'mock' && process.env.NODE_ENV === 'test' && process.env.MOTIF_CHECKOUT_PREVIEW === 'true') {
+    const loopback = ['127.0.0.1','localhost','[::1]'];
+    try {
+      const db = new URL(process.env.DATABASE_URL);
+      mock = ['postgresql:','postgres:'].includes(db.protocol) && [...db.searchParams.keys()].every(k=>['schema','sslmode'].includes(k))
+        && loopback.includes(db.hostname) && ['/motif_test','/motif_retry','/motif_smart_test','/motif_tabler_approval_test'].includes(db.pathname)
+        && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket?.remoteAddress)
+        && (!process.env.ADMIN_ORIGIN || loopback.includes(new URL(process.env.ADMIN_ORIGIN).hostname));
+    } catch { /* An incomplete local fixture has no payment provider. */ }
+  }
   const live = mock ? null : configureLiveZibal(process.env);
   const sandbox = mock || live ? null : configureSandboxZibal(process.env);
   if (!mock && !live && !sandbox) {
@@ -71,6 +83,9 @@ router.post('/request/:orderId', customerAccess, handle(async (req, res) => {
   }
   const key = req.get('Idempotency-Key');
   if (!key || !/^[0-9a-f-]{36}$/.test(key)) return res.sendStatus(404);
+  if(require('../lib/commerce-v2').enabled()){
+    await require('../lib/checkout-owner').requireOrderPaymentOwner(req,prisma,req.params.orderId);
+  }
   const pilot = res.locals.live || res.locals.sandbox;
   if (pilot && !(await pilotOrder(req.params.orderId, key, pilot))) return res.sendStatus(404);
   res.json(await res.locals.payment.start(req.params.orderId, key));
@@ -80,7 +95,7 @@ const verifyPayment = handle(async (req, res) => {
   const sandbox = res.locals.sandbox;
   if (Boolean(sandbox) !== (req.path === '/sandbox/verify')) return res.sendStatus(404);
   let orderNumber;
-  if (live || sandbox) {
+  if (live || sandbox || require('../lib/commerce-v2').enabled()) {
     const id = trackId(req.query.trackId);
     const legacy = id && await prisma.zibalAttempt.findFirst({
       where: { trackId: id, ...(live?.orderId ? { payment: { orderId: live.orderId } } : {}) }, select: { paymentId: true, payment: { select: { orderId: true } } },
@@ -92,7 +107,8 @@ const verifyPayment = handle(async (req, res) => {
     orderNumber = (legacy || retry).payment.orderId;
   }
   const result = await res.locals.payment.verify(req.query.trackId);
-  res.type('html').send(paymentResult(result, { orderNumber, sandbox: Boolean(sandbox), mock: !live && !sandbox }));
+  const order = orderNumber && await prisma.order.findUnique({ where: { id: orderNumber }, select: { publicNumber: true } });
+  res.type('html').send(paymentResult(result, { orderNumber, publicNumber: order?.publicNumber, sandbox: Boolean(sandbox), mock: !live && !sandbox }));
 });
 router.get('/verify', verifyPayment);
 router.get('/sandbox/verify', verifyPayment);

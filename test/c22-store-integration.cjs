@@ -87,6 +87,7 @@ before(async () => {
   } });
   const app = express();
   app.use(express.json());
+  app.use('/tabler-preview',require('../src/lib/tabler-preview').router());
   app.use(express.static('public'));
   app.use('/smart-panel', assets(true));
   app.use('/api/admin/session', require('../src/routes/admin-session')(requireAdmin.sessions));
@@ -266,16 +267,17 @@ test('linked dossier draft and final approval stay separate from product publica
   await context.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
   try {
     const page = await context.newPage();
-    await page.goto(origin + '/admin.html');
+    await page.goto(origin + '/tabler-preview/');
     await page.locator('#token').fill(process.env.ADMIN_TOKEN);
     await page.locator('#loginForm button').click();
-    await page.locator('#recent > *').filter({ hasText: draft.title }).getByRole('button', { name: 'ویرایش', exact: true }).click();
+    await page.locator('#recent tr').filter({ hasText:draft.title }).getByRole('button',{name:'ویرایش',exact:true}).click();
+    page.on('dialog',dialog=>dialog.accept());
+    await page.locator('#approveDossier').click();
+    await page.locator('#approvalState').getByText('تأییدشده و آماده انتشار',{exact:true}).waitFor();
     await page.locator('#openC22').click();
-    const frame = page.frameLocator('#c22Frame');
-    await frame.locator('#section-review summary').click();
-    await frame.getByRole('button', { name: 'تأیید نهایی پرونده', exact: true }).click();
-    await frame.getByRole('button', { name: 'تأیید نهایی', exact: true }).click();
-    await frame.locator('#editor-status').getByText('تأییدشده', { exact: true }).waitFor();
+    const frame=page.frameLocator('#c22Frame');
+    await frame.locator('#section-research').waitFor({state:'attached'});
+    assert.equal(await frame.locator('#section-review').count(),0);
     assert.equal(await frame.locator('html').evaluate(node => node.scrollWidth), await frame.locator('html').evaluate(node => node.clientWidth));
   } finally {
     await context.close();
@@ -293,10 +295,9 @@ test('linked dossier draft and final approval stay separate from product publica
   assert.equal((await request(path + '/ai/c2/research', 'POST', { version: approved.version })).status, 503);
 
   const revised = await ok(path, 'PATCH', { version: approved.version, fields: { styleNumber: '559000' } });
-  assert.equal(revised.phase, 'draft');
-  assert.equal(revised.approvedVersion, null);
-  const confirmed = await ok(path + '/approve', 'POST', { version: revised.version });
-  assert.equal(confirmed.phase, 'approved');
+  assert.equal(revised.phase, 'approved');
+  assert.equal(revised.approvedVersion, approved.approvedVersion);
+  assert.equal((await request(path + '/approve', 'POST', { version: revised.version })).status,409);
   assert.equal((await request('/api/products/' + draft.id, 'GET', undefined, false)).status, 404);
   const published = await ok('/api/products/' + draft.id, 'PATCH', {
     updatedAt: draft.updatedAt, isActive: true, publicationIntent: true,

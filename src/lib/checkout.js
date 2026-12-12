@@ -47,13 +47,13 @@ function checkoutInput(body, requestKey) {
       !Number.isInteger(shippingAcceptance.shippingFee) || !Number.isInteger(shippingAcceptance.totalPrice))) throw fail(400,'تأیید مبلغ ارسال نامعتبر است');
   const agreement = shippingAcceptance ? { shippingAcceptance: { tariffId: shippingAcceptance.tariffId, shippingFee: shippingAcceptance.shippingFee, totalPrice: shippingAcceptance.totalPrice } } : {};
   if(shippingAcceptance?.shippingChargeMode!==undefined){
-    if(![postpaid.mode,'MERCHANT_PAYS'].includes(shippingAcceptance.shippingChargeMode)||shippingAcceptance.termsAccepted!==true)throw fail(400,'پذیرش شرایط ارسال نامعتبر است');
+    if(![postpaid.mode,'MERCHANT_PAYS',...(require('./commerce-v2').enabled()?['PREPAID']:[])].includes(shippingAcceptance.shippingChargeMode)||shippingAcceptance.termsAccepted!==true)throw fail(400,'پذیرش شرایط ارسال نامعتبر است');
     Object.assign(agreement.shippingAcceptance,{shippingChargeMode:shippingAcceptance.shippingChargeMode,termsAccepted:true});
     if(typeof shippingAcceptance.policyRevision==='string')agreement.shippingAcceptance.policyRevision=shippingAcceptance.policyRevision;
   }
   if(body.shippingMethod && !['POST_PISHTAZ','POST_PISHTAZ_POSTPAID','COORDINATED_COURIER'].includes(body.shippingMethod)) throw fail(409,'روش ارسال غیرفعال است');
   const a=body.courierAcceptance;
-  if(body.shippingMethod==='COORDINATED_COURIER' && (!a || typeof a.requestId!=='string' || typeof a.token!=='string' || !Number.isInteger(a.revision) || !Number.isInteger(a.shippingFee) || !Number.isInteger(a.totalPrice))) throw fail(400,'پذیرش پیشنهاد ارسال فوری لازم است');
+  if(body.shippingMethod==='COORDINATED_COURIER' && !require('./commerce-v2').enabled() && (!a || typeof a.requestId!=='string' || typeof a.token!=='string' || !Number.isInteger(a.revision) || !Number.isInteger(a.shippingFee) || !Number.isInteger(a.totalPrice))) throw fail(400,'پذیرش پیشنهاد ارسال فوری لازم است');
   if(a && body.shippingMethod!=='COORDINATED_COURIER') throw fail(400,'روش ارسال با پیشنهاد یکسان نیست');
   if(body.shippingMethod) agreement.shippingMethod=body.shippingMethod;
   if(a) agreement.courierAcceptance={requestId:a.requestId,token:a.token,revision:a.revision,shippingFee:a.shippingFee,totalPrice:a.totalPrice};
@@ -78,6 +78,7 @@ function receipt(reservation, hash) {
   if (reservation.requestHash !== hash) throw fail(409, 'شناسه درخواست برای سفارش دیگری استفاده شده است');
   return {
     orderNumber: reservation.orderId,
+    publicNumber: reservation.order.publicNumber,
     status: reservation.order.status,
     shippingFee: reservation.shippingFee,
     totalPrice: reservation.order.totalPrice,
@@ -97,20 +98,26 @@ async function reserve(prisma, input) {
       await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(hashtextextended(${'checkout-phone:'+input.customer.phone},0))`;
       const replay = await tx.checkoutReservation.findUnique({where,include});
       if(replay)return receipt(replay,input.requestHash);
+      const pending = await tx.checkoutReservation.count({where:{
+        phone:input.customer.phone,order:{status:'PENDING'}
+      }});
+      if(pending>=3)throw fail(429,'سه سفارش در انتظار دارید؛ برای تعیین تکلیف با فروشگاه تماس بگیرید');
       const recent = await tx.checkoutReservation.count({where:{phone:input.customer.phone,order:{createdAt:{gte:new Date(Date.now()-3600000)}}}});
       if(recent>=3)throw fail(429,'سقف ثبت سفارش برای این شماره پر شده است؛ بعداً تلاش کنید');
       }
       const shipping = (destinationShipping.required() || postpaid.required()) ? { fee: 0 } : await tx.shippingSettings.findUnique({ where: { id: SHIPPING_ID } });
       if (!shipping) throw fail(503, 'تعرفه ارسال هنوز تنظیم نشده است');
 
+      const ownerPhone = input.accountPhone || input.customer.phone;
       const dbCustomer = await tx.customer.upsert({
-        where: { phone: input.customer.phone },
-        create: { phone: input.customer.phone, fullName: input.customer.fullName },
+        where: { phone: ownerPhone },
+        create: { phone: ownerPhone, fullName: input.customer.fullName },
         update: {},
       });
       const order = await tx.order.create({
         data: {
           customerId: dbCustomer.id,
+          ...(input.accountPhone ? { accountPhone: input.accountPhone } : {}),
           totalPrice: 0,
           checkout: { create: {
             ...input.customer,
@@ -134,11 +141,21 @@ async function reserve(prisma, input) {
       }
       let shippingQuote;
       if (destinationShipping.required() || postpaid.required() || input.courierAcceptance) {
-        shippingQuote = input.courierAcceptance ? await courier.acceptedQuote(tx,input,items) : postpaid.required() ? await postpaid.quote(tx,input.customer,items) : await destinationShipping.quote(tx, input.customer, items);
+        shippingQuote = input.courierAcceptance ? await courier.acceptedQuote(tx,input,items) : postpaid.required() ? await postpaid.quote(tx,input.customer,items,input.shippingMethod) : await destinationShipping.quote(tx, input.customer, items);
         if (!input.courierAcceptance) (postpaid.required()?postpaid:destinationShipping).accepted(input, shippingQuote);
         shipping.fee = shippingQuote.shippingFee;
       }
       const totalPrice = orderTotal(shipping.fee, items);
+      if (require('./commerce-v2').enabled()) {
+        const invoiceItems=[];
+        for(const item of items){
+          const v=await tx.variant.findUnique({where:{id:item.variantId},include:{product:true}});
+          invoiceItems.push({title:v.product.title,code:v.product.productCode||v.sku,size:v.size,color:v.color,quantity:item.quantity,unitPrice:item.unitPrice});
+        }
+        await tx.orderInvoice.create({data:{orderId:order.id,snapshot:{recipient:input.customer,items:invoiceItems,
+          goodsTotal:totalPrice-shipping.fee,totalPrice,shipping:{fee:shipping.fee,method:shippingQuote?.details?.method||'POST_PISHTAZ',
+            chargeMode:shippingQuote?.shippingChargeMode||'PREPAID',terms:shippingQuote?.terms||''}}}});
+      }
       if (shippingQuote) await tx.orderShippingSnapshot.create({ data: {
         orderId: order.id, tariffId: shippingQuote.tariffId, fee: shippingQuote.shippingFee, details: shippingQuote.details,
       } });
@@ -170,6 +187,7 @@ async function releaseExpired(prisma, now = new Date()) {
   });
   for (const { orderId } of expired) {
     await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT set_config('motif.oms_actor', 'RESERVATION_EXPIRY', true)`;
       const changed = await tx.order.updateMany({
         where: { id: orderId, status: 'PENDING', payment: null, checkout: { expiresAt: { lte: now } } },
         data: { status: 'CANCELED' },

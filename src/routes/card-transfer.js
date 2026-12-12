@@ -23,7 +23,7 @@ function handle(action) {
 
 router.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
-  if (process.env.MOTIF_CHECKOUT_PREVIEW !== 'true') return res.sendStatus(404);
+  if (!require('../lib/commerce-v2').enabled() && process.env.MOTIF_CHECKOUT_PREVIEW !== 'true') return res.sendStatus(404);
   next();
 });
 
@@ -47,6 +47,26 @@ router.put('/settings', admin, handle(async (req, res) => {
   res.json(data);
 }));
 
+router.post('/orders/:id/options', handle(async (req,res) => {
+  if (!require('../lib/commerce-v2').enabled()) return res.json({legacy:true});
+  const id = req.params.id, key = req.get('Idempotency-Key');
+  if (!require('../lib/order-tracking').uuid.test(id) || !key) throw fail(404,'سفارش پیدا نشد');
+  await require('../lib/checkout-owner').requireOrderPaymentOwner(req,prisma,id);
+  const reservation = await prisma.checkoutReservation.findFirst({
+    where:{orderId:id,requestKey:key}, select:{expiresAt:true,order:{select:{
+      totalPrice:true,status:true,payment:{select:{isSuccessful:true,cardTransfer:{select:{reviewedAt:true,rejected:true}}}}
+    }}}
+  });
+  if (!reservation) throw fail(404,'سفارش پیدا نشد');
+  const {order,expiresAt} = reservation;
+  const transfer = order.payment?.cardTransfer;
+  const canStart = order.status==='PENDING' && !order.payment && expiresAt > new Date();
+  const account = canStart && await prisma.cardTransferSettings.findUnique({where:{id:accountId}});
+  res.json({status:order.status,paid:order.payment?.isSuccessful===true,hasPayment:Boolean(order.payment),
+    awaitingReview:Boolean(transfer && !transfer.reviewedAt),expiry:expiresAt,total:order.totalPrice,
+    account:account?.enabled ? {cardNumber:account.cardNumber,accountHolder:account.accountHolder} : null});
+}));
+
 function readUpload(req, res, next) {
   upload.single('receipt')(req, res, error => {
     if (error) return res.status(400).json({ error: 'یک تصویر رسید حداکثر ۳ مگابایتی بفرستید' });
@@ -55,6 +75,9 @@ function readUpload(req, res, next) {
 }
 
 router.post('/orders/:id/receipt', handle(async (req, res, next) => {
+  if(require('../lib/commerce-v2').enabled()){
+    await require('../lib/checkout-owner').requireOrderPaymentOwner(req,prisma,req.params.id);
+  }
   const key = req.get('Idempotency-Key');
   if (!key || !/^[0-9a-f-]{36}$/.test(key)) throw fail(404, 'سفارش پیدا نشد');
   const match = await prisma.checkoutReservation.findFirst({ where: { orderId: req.params.id, requestKey: key }, select: { orderId: true } });

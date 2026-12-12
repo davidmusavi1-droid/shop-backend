@@ -53,4 +53,26 @@ function reviewedFabric(product, payload) {
   return ['سایر', 'ترکیبی', 'کورتکس (اصطلاح رایج بازار)'].includes(label) ? null : label || null;
 }
 
-module.exports = { reviewedFabric, approvedSections, brandKey, checkTransfer };
+async function syncResearchIdentity(tx, product, previous, existingDossier) {
+  const identity = {};
+  for (const [source, target] of [['title','name'], ['brand','brand'], ['productType','type']]) {
+    const value = (product[source] || '').slice(0,240);
+    const changed = previous ? previous[source] !== product[source] : value && value !== existingDossier.payload[target];
+    if (changed) identity[target] = value;
+  }
+  if (!Object.keys(identity).length) return existingDossier;
+  const dossier = existingDossier || await tx.smartDossier.findUnique({where:{productId:product.id}});
+  if (!dossier || dossier.archivedAt) return dossier;
+  const validation = require('./validation');
+  const payload = validation.draftFields(identity, dossier.payload);
+  // A verified text for a previous brand must not transfer under the new brand.
+  if (brandKey(payload.brand) !== brandKey(dossier.payload.brand)) {
+    payload.content = payload.content.map(section => ({...section, approved:false}));
+  }
+  const updated = await tx.smartDossier.updateMany({where:{id:dossier.id,version:dossier.version},
+    data:{payload,version:{increment:1}}});
+  if (updated.count !== 1) throw validation.conflict();
+  return {...dossier, payload, version:dossier.version+1};
+}
+
+module.exports = { syncResearchIdentity, reviewedFabric, approvedSections, brandKey, checkTransfer };

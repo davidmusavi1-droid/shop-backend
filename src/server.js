@@ -16,8 +16,21 @@ const ordersRouter = require('./routes/orders');
 const paymentRouter = require('./routes/payment');
 
 const app = express();
+const stagingAccess = require('./lib/staging-access').createStagingAccess(process.env);
+if (stagingAccess) app.use(stagingAccess);
+if (process.env.MOTIF_TABLER_PREVIEW === 'true') {
+  if (!smartTest) throw new Error('Tabler preview requires the isolated smart-panel test environment');
+  app.use('/tabler-preview', require('./lib/tabler-preview').router());
+  app.get('/admin.html',(req,res)=>res.redirect('/tabler-preview/'));
+}
+if(require('./lib/commerce-v2').enabled() && process.env.MOTIF_TABLER_PREVIEW!=='true'){
+  app.use('/tabler-preview',require('./lib/tabler-preview').router());
+  app.get('/admin.html',(req,res)=>res.redirect('/tabler-preview/'));
+}
 app.use(cors());
 app.use(express.json({limit:'256kb'}));
+app.use('/api/account', require('./routes/customer-account')(prisma));
+app.get('/invoices/:id', require('./routes/invoice')(prisma));
 
 app.get('/health', async (req, res) => {
   try { await contentSchema.ready(prisma);res.json({ok:true,contentReady:true}); }
@@ -41,6 +54,9 @@ if (smartTest || smartStore) {
     storage: smartStore ? require('./lib/image-storage').createStorage() : null,
     c2: c2 && { ...c2, provider: liaraProvider(c2) },
   }));
+  if (require('./lib/commerce-v2').enabled() || process.env.MOTIF_TABLER_PREVIEW === 'true') {
+    app.get(['/smart-panel','/smart-panel/','/smart-panel/index.html'],(req,res)=>res.redirect('/tabler-preview/#dossiers'));
+  }
   app.use('/smart-panel', panel.assets(smartStore));
 }
 app.use('/api/uploads', require('./routes/uploads'));
@@ -63,8 +79,7 @@ app.use((err, req, res, next) => {
     const status = err.status >= 400 && err.status < 500 ? err.status : 500;
     return res.status(status).json({ code: 'INVALID_REQUEST', error: 'درخواست پنل هوشمند معتبر نیست.' });
   }
-  console.error(err);
-  res.status(err.statusCode || 500).json({ error: err.message || 'خطای سرور' });
+  return require('./middleware/public-error')(err, req, res, next);
 });
 
 const PORT = process.env.PORT || 4000;
@@ -75,7 +90,7 @@ const PORT = process.env.PORT || 4000;
   await contentSchema.prepare(prisma);
   require('./lib/admin-session').settings(process.env);
   await prisma.adminSession.findFirst({ select: { tokenHash: true } });
-  if (process.env.MOTIF_CHECKOUT_PREVIEW === 'true') {
+  if (process.env.MOTIF_CHECKOUT_PREVIEW === 'true' || require('./lib/commerce-v2').enabled()) {
     const { releaseExpired } = require('./lib/checkout');
     let releasing = false;
     const release = async () => {
@@ -89,6 +104,10 @@ const PORT = process.env.PORT || 4000;
     void release();
   }
   console.log('Content schema readiness verified');
+  if(require('./lib/commerce-v2').enabled() && process.env.MOTIF_CUSTOMER_SMS_ENABLED==='true'){
+    let sending=false;
+    setInterval(async()=>{if(sending)return;sending=true;try{await require('../scripts/send-customer-notifications.cjs').deliver(prisma);}catch{console.error('Customer notifications require review');}finally{sending=false;}},30000).unref();
+  }
   const listening = () => console.log(`سرور روی پورت ${PORT} اجرا شد`);
   if (smartTest) app.listen(smartTest.port, '127.0.0.1', listening);
   else app.listen(PORT, listening);

@@ -121,10 +121,17 @@ function createRetryPayment(prisma, gateway, options = {}) {
       if (gate.blocked) return pending('PAYMENT_REVIEW');
       if (!payment) {
         if (order.checkout.expiresAt <= now()) return { status: 'EXPIRED' };
-        payment = await prisma.payment.create({ data: {
-          orderId, amount: order.totalPrice, zibalAttempt: { create: {} },
-        }, include: { zibalAttempt: true } });
-        newPayment = true;
+        // Coordinate the first payment with card evidence, cancellation and expiry.
+        payment = await prisma.$transaction(async tx => {
+          await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+          const current = await tx.order.findUniqueOrThrow({where:{id:orderId},include:{checkout:true,payment:{include:{zibalAttempt:true}}}});
+          if (current.payment) return current.payment;
+          if (current.status !== 'PENDING' || current.checkout.expiresAt <= now()) return null;
+          newPayment = true;
+          return tx.payment.create({data:{orderId,amount:current.totalPrice,zibalAttempt:{create:{}}},include:{zibalAttempt:true}});
+        });
+        if (!payment) return {status:'EXPIRED'};
+        if (!payment.zibalAttempt) return pending('OTHER_PAYMENT_METHOD');
       } else if (!payment.zibalAttempt) return pending('OTHER_PAYMENT_METHOD');
       if (payment.amount !== order.totalPrice) return pending('AMOUNT_MISMATCH');
       let rows = await attempts(payment.id);
