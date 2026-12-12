@@ -45,6 +45,7 @@ const notification=(id,kind)=>db.customerNotification.count({where:{orderId:id,k
  await assert.rejects(db.refundConfirmation.update({where:{orderId:refunded.id},data:{amount:1}}));
  await assert.rejects(db.refundConfirmation.delete({where:{orderId:refunded.id}}));
  await assert.rejects(require('../src/lib/oms-orders').advance(db,refunded.id,{stage:'PROCESSING'}));
+  await assert.rejects(db.$executeRaw`UPDATE "Order" SET status='PROCESSING' WHERE id=${refunded.id}`);
  const state=await require('../src/lib/invoice').view(db,refunded.id,null);assert.equal(state.state,'وجه بازپرداخت‌شده');
  assert(!JSON.stringify(state).includes(proof.bankReference));
  console.log('PASS confirmed full refund only; concurrent replay once; immutable financial evidence; fulfillment blocked after refund');

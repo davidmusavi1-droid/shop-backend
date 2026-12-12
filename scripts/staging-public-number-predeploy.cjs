@@ -19,7 +19,7 @@ const FILES = {
   "prisma/migrations/20261203093000_store_fonts/migration.sql": "c2cdbe4676bb2b077360fa11633b03ab2b6b7c0f08209a3c4a67da46543057dc",
   "prisma/migrations/20261204090000_checkout_shipping_compatibility/migration.sql": "f77da80c9150686a8fb42847cc72a06f8338ce9d43baf00485b0ba32f5c0b889",
   "prisma/migrations/20261211120000_public_order_numbers/migration.sql": "233b2e0780b1978617f59a5c28c304331ff3fe3a91a6e7dbcf3b44ee23c63f34",
-  "prisma/migrations/20261212120000_customer_notification_events/migration.sql": "9c558eda4aa7bd04e925f64446f8a9b5cb9509a712af37a0c6397e06603a00f5",
+  "prisma/migrations/20261212120000_customer_notification_events/migration.sql": "14ca6714815d9cb106247fd3a2833fddecf96456a5c895ee867f2ae8f96eda63",
   "scripts/backfill-order-numbers.cjs": "5272871cba52a009af8e534fe4f885d29dff7619c06374bea537f60fea5bfcb5"
 };
 function identityKeys(env, mode) {

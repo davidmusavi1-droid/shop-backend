@@ -82,5 +82,18 @@ END $$;
 CREATE TRIGGER motif_customer_refund_confirmed AFTER INSERT ON "RefundConfirmation"
   FOR EACH ROW EXECUTE FUNCTION motif_customer_refund_confirmed();
 
+-- Also protect a rollback to an older application that cannot read refund records.
+CREATE FUNCTION motif_block_refunded_fulfillment() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF (NEW.status IS DISTINCT FROM OLD.status OR NEW."readyAt" IS DISTINCT FROM OLD."readyAt")
+     AND NEW.status <> 'CANCELED'
+     AND EXISTS (SELECT 1 FROM "RefundConfirmation" WHERE "orderId" = NEW.id) THEN
+    RAISE EXCEPTION 'Refunded order cannot advance fulfillment';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER motif_block_refunded_fulfillment BEFORE UPDATE OF status,"readyAt" ON "Order"
+  FOR EACH ROW EXECUTE FUNCTION motif_block_refunded_fulfillment();
+
 -- Historical messages and orders are intentionally untouched. No SMS is sent.
 COMMIT;
