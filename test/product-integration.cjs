@@ -94,10 +94,14 @@ async function main() {
   p = await prisma.product.findUnique({ where: { id: p.id }, include: { variants: true } });
   assert.equal(p.title, 'Integration product');
   assert.equal(p.variants[0].stock, 0);
-  assert.equal((await fetch(base + '/products/' + p.id)).status, 404);
+  const soldPage = await fetch(base + '/products/' + p.id);
+  assert.equal(soldPage.status, 200);
+  assert((await soldPage.text()).includes('ناموجود'));
   assert(!(await (await fetch(base + '/sitemap.xml')).text()).includes('/products/' + p.id));
 
-  assert.equal((await api('/api/products/' + p.id, 'GET', null, false)).status, 404);
+  const soldProduct = await api('/api/products/' + p.id, 'GET', null, false);
+  assert.equal(soldProduct.status, 200);
+  assert.equal(soldProduct.data.variants[0].stock, 0);
   assert((await api('/api/products/admin/list')).data.some(x => x.id === p.id));
   // Browser uses actual API and database; no request mocking.
   browser = await chromium.launch({ headless: true, ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}) });
@@ -120,6 +124,11 @@ async function main() {
   assert.equal(await page.locator('.category-grid a').first().evaluate(el=>getComputedStyle(el).color),'rgb(0, 0, 0)');
   await page.unroute('**/api/site');
 
+  await page.goto(base + '/products/' + p.id);
+  const soldBuy = page.locator('#detail .buy button');
+  await soldBuy.waitFor({state:'visible'});
+  assert.equal(await soldBuy.textContent(), 'ناموجود');
+  assert(await soldBuy.isDisabled());
   await page.goto(base + '/admin.html');
   assert.equal(await page.evaluate(() => typeof AbortSignal.timeout), 'undefined');
   await page.locator('#token').fill('wrong');
