@@ -20,7 +20,7 @@ router.get('/products/:id',async(req,res)=>{
   res.set('Cache-Control','no-store');
   try {
     const p=await prisma.product.findUnique({where:{id:req.params.id},include:{variants:true}});
-    if(!p||!view.inStock(p))return res.status(404).type('html').send(view.errorPage('محصول موجود یا قابل نمایش نیست'));
+    if(!p?.isActive)return res.status(404).type('html').send(view.errorPage('محصول موجود یا قابل نمایش نیست'));
     if(req.path !== view.productPath(p.id)) {
       const query = new URL(req.originalUrl, view.ORIGIN).search;
       return res.redirect(301, view.productPath(p.id) + query);

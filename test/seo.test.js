@@ -31,8 +31,21 @@ test('home and sitemap use stable product paths and exclude inactive or sold-out
 });
 function loadRoutes(prisma){const routes={};const router={get:(path,fn)=>{routes[path]=fn;}};vm.runInNewContext(fs.readFileSync(require.resolve('../src/routes/storefront'),'utf8'),{module:{exports:{}},URL,require:name=>name==='express'?{Router:()=>router}:name.includes('site-content')?{published:async()=>require('../public/site-content').defaults}:name.includes('prisma')?prisma:view,console:{error:()=>{}}});return routes;}
 async function call(fn,id='p1',path='/products/p1',originalUrl=path){let status=200,body,redirect,headers={};const res={set(k,v){headers[k]=v;return this;},status(n){status=n;return this;},type(t){headers.type=t;return this;},send(b){body=b;return this;},redirect(n,url){status=n;redirect=url;return this;}};await fn({params:{id},path,originalUrl},res);return {status,body,redirect,headers};}
+test('active detail remains available across reservation, release and sale',async()=>{
+ const variant={...product.variants[0]};
+ const route=loadRoutes({product:{findUnique:async()=>({...product,variants:[variant]})}})['/products/:id'];
+ for(const stock of [1,0,1,0]){
+  variant.stock=stock;
+  const r=await call(route);
+  assert.equal(r.status,200);
+  assert.equal(r.headers['Cache-Control'],'no-store');
+  assert(r.body.includes('href="https://motifdress.com/products/p1"'));
+  assert(r.body.includes(stock?' · موجود':' · ناموجود'));
+  assert.equal(r.body.includes('<p class="price">ناموجود</p>'),stock===0);
+ }
+});
 test('public product route uses actual 404 and temporary DB failure uses 503',async()=>{
- for(const p of [null,{...product,isActive:false},{...product,variants:[{stock:0}]}]){
+ for(const p of [null,{...product,isActive:false}]){
   const r=await call(loadRoutes({product:{findUnique:async()=>p}})['/products/:id']);assert.equal(r.status,404);assert(r.body.includes('noindex'));
  }
  const routes=loadRoutes({product:{findUnique:async()=>{throw Error('DB secret');},findMany:async()=>{throw Error('DB secret');}}});

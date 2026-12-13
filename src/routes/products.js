@@ -292,7 +292,7 @@ router.get('/:id', async (req, res, next) => {
       include: { variants: true },
     });
 
-    if (!product || !product.isActive || !product.variants.some(v => v.stock > 0)) {
+    if (!product?.isActive) {
       return res.status(404).json({ error: 'محصول پیدا نشد' });
     }
 
