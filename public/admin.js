@@ -307,7 +307,29 @@ function openEditor(p = null, recover = null) {
   code.maxLength = 64;
   code.pattern = "[A-Za-z0-9][A-Za-z0-9-]{0,63}";
   code.dir = "ltr";
-  code.oninput = syncInventory;
+  code.oninput = () => {
+    code.value = MotifCodes.normalize(code.value);
+    syncInventory();
+  };
+  if (!p) {
+    const suggest = button("پیشنهاد کد آزاد", async () => {
+      const initial = code.value;
+      suggest.disabled = true;
+      try {
+        const result = await api("/api/products/admin/next-code");
+        if (!code.isConnected || code.value !== initial || busy) return;
+        if (!result.code) return notice("کد آزادی در این دو سری باقی نمانده است.");
+        code.value = result.code;
+        syncInventory();
+        if (initial || dirty) mark();
+        else baseline = JSON.stringify(snapshot());
+      } catch (error) {
+        if (code.isConnected) notice(error.message);
+      } finally { suggest.disabled = false; }
+    });
+    code.closest("label").after(suggest);
+    if (!recover && !code.value) suggest.click();
+  }
   field("inventoryMode").onchange = () => {
     syncInventory();
     mark();
@@ -590,8 +612,10 @@ async function api(path, options = {}) {
     } catch {
       throw Error("پاسخ سرور قابل خواندن نیست؛ HTTP " + response.status);
     }
-    if (!response.ok)
+    if (!response.ok) {
+      if (path === "/api/products" && response.status < 500) pendingCreateCode = null;
       throw Error(data.error || "خطای ارتباط (" + response.status + ")");
+    }
     return data;
   } catch (e) {
     throw Error(
@@ -677,6 +701,23 @@ function card(p) {
     a.rel = "noopener";
     actions.append(a);
   }
+  if (p.canDeleteDraft && !p.isActive) {
+    actions.append(button("حذف پیش‌نویس ناقص", async event => {
+      const label = [p.productCode, p.title].filter(Boolean).join(" · ") || "بدون نام";
+      if (!window.confirm("پیش‌نویس «" + label + "» حذف و کد آن آزاد شود؟ این کار برگشت‌پذیر نیست.")) return;
+      const control = event.currentTarget;
+      control.disabled = true;
+      try {
+        await api("/api/products/" + encodeURIComponent(p.id) + "/delete-draft", {
+          method: "POST", body: JSON.stringify({confirm:true, updatedAt:p.updatedAt}),
+        });
+        ++productRevision;
+        products = products.filter(item => item.id !== p.id);
+        render();
+        notice("پیش‌نویس حذف شد و کد آن آزاد شد.");
+      } catch (error) { notice(error.message); control.disabled = false; }
+    }));
+  }
   row.append(actions);
   return row;
 }
@@ -717,14 +758,16 @@ function render() {
   $("recent").replaceChildren(...products.slice(0, 5).map(card));
   if (!products.length)
     $("recent").append(el("p", "هنوز محصولی ثبت نشده است.", "panel"));
-  const q = $("search").value.trim().toLowerCase(),
+  const q = MotifCodes.normalize($("search").value).toLowerCase(),
+    exactCode = /^(?:motif-)?\d{3,4}$/.test(q) ? q.replace(/^motif-/, "") : "",
     filter = $("filter").value;
   let list = products.filter(
     (p) =>
+      (exactCode ? MotifCodes.normalize(p.productCode) === "MOTIF-" + exactCode :
       [p.title, p.productCode, p.brand, ...p.variants.map((v) => v.sku)]
         .join(" ")
         .toLowerCase()
-        .includes(q) &&
+        .includes(q)) &&
       (!cats.value || MotifCatalog.categoriesOf(p).includes(cats.value)) &&
       (!$("gradeFilter").value || p.qualityGrade === $("gradeFilter").value) &&
       {
@@ -886,6 +929,12 @@ async function save(publish = false) {
     return;
   }
   // Stable productCode reconciles an uncertain POST before another create is attempted.
+  if (data.productCode !== editing?.productCode && /^MOTIF-\d+$/i.test(data.productCode) &&
+      !MotifCodes.valid(MotifCodes.normalize(data.productCode))) {
+    focusField("productCode", 1);
+    notice("از MOTIF-001 تا MOTIF-100 یا از MOTIF-0001 تا MOTIF-9999 را وارد کنید.");
+    return;
+  }
   if (!editing && !data.productCode) {
     focusField("productCode", 1);
     notice("برای جلوگیری از ثبت تکراری، کد یکتا را وارد کنید.");
@@ -897,7 +946,7 @@ async function save(publish = false) {
   $("publish").disabled = true;
   notice("در حال ذخیره…");
   try {
-    if (!editing && pendingCreateCode) {
+    if (!editing && pendingCreateCode && pendingCreateCode === data.productCode) {
       const existing = await api("/api/products/admin/list");
       const found = existing.find((p) => p.productCode === pendingCreateCode);
       if (found) {

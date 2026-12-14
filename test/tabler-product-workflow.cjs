@@ -87,7 +87,7 @@ async function main() {
   await page.locator('#loginForm button').click();
   await page.locator('#dashboard').waitFor();
   await page.locator('#desktopNav [data-view=create]').click();
-  const code = 'MOTIF-' + randomInt(10000000, 99999999);
+  const code = 'MOTIF-' + randomInt(1000, 4000);
   await productField('mainCategories').locator('input[value="کاپشن"]').check();
   await productField('productType').selectOption('کاپشن');
   await productField('productCode').fill(code);

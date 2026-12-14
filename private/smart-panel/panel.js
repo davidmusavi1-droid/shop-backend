@@ -179,8 +179,9 @@ function productTable(rows,recent=false) {
 }
 function matching(rows) {
   const query=ascii(view.q.trim()).toLowerCase();
+  const exact = /^(?:motif-)?\d{3,4}$/.test(query) ? query.replace(/^motif-/,"") : "";
   return rows.filter(p=>(view.filter==="all" || p.phase===view.filter || p.publication===view.filter) &&
-    (!query || [titleOf(p),p.brand,codeOf(p)].some(t=>t.toLowerCase().includes(query))));
+    (exact ? normalizedCode(codeOf(p))==="MOTIF-"+exact : !query || [titleOf(p),p.brand,codeOf(p)].some(t=>t.toLowerCase().includes(query))));
 }
 function filterBar(keys, search=true) {
   return '<div class="filters">'+(search?'<input id="search" type="search" autocomplete="off" aria-label="جست‌وجوی پرونده" placeholder="جست‌وجوی نام، برند یا کد…" value="'+esc(view.q)+'">':"")+
@@ -230,8 +231,8 @@ function readOnly(p) {return Boolean(p.archivedAt);}
 function statusForCode(p) {
   const code=normalizedCode(p.code);
   if (!code) return {text:"کد رسمی تعیین نشده است",tone:"amber",ok:false};
-  if (!/^MOTIF-\d{3}$/.test(code)) return {text:"فرمت کد باید MOTIF-NNN باشد.",tone:"red",ok:false};
-  const taken=state.registry.legacy.some(row=>row.normalized===code) ||
+  if (!MotifCodes.valid(code) && p.reserved!==code) return {text:"کد باید بین MOTIF-001 و MOTIF-100 یا MOTIF-0001 و MOTIF-9999 باشد.",tone:"red",ok:false};
+  const taken=state.registry.legacy.some(row=>MotifCodes.codeKey(row.normalized)===code) ||
     state.registry.reserved.some(row=>row.dossierId!==p.id && row.code===code);
   if (taken) return {text:"این کد در محیط تست قبلاً رزرو شده یا متعلق به یک محصول قدیمی است.",tone:"red",ok:false};
   if (p.reserved===code) return {text:"رزرو شده در دفتر کدهای آزمایشی",tone:"green",ok:true};
@@ -240,15 +241,14 @@ function statusForCode(p) {
 const normalizedCode = value => ascii(value).trim().toUpperCase();
 function codeStatus(p) {const s=statusForCode(p);return metaBadge(s.text,s.tone);}
 function suggestCode(p) {
-  for (let i=1;i<=999;i++) {
-    const code="MOTIF-"+String(i).padStart(3,"0");
-    if(statusForCode({...p,code}).ok) return code;
-  }
-  return "";
+  return MotifCodes.next([
+    ...state.registry.legacy.map(row=>row.normalized),
+    ...state.registry.reserved.map(row=>row.code)
+  ]);
 }
 function identity(p) {
   const lock=readOnly(p);
-  return '<div class="form-grid">'+field(p,"code",{lock:lock||Boolean(p.reserved),ltr:true,placeholder:"MOTIF-110",hint:"پیش‌نویس با شناسهٔ داخلی مستقل ذخیره می‌شود."})+
+  return '<div class="form-grid">'+field(p,"code",{lock:lock||Boolean(p.reserved),ltr:true,placeholder:"MOTIF-0001",hint:"پیش‌نویس با شناسهٔ داخلی مستقل ذخیره می‌شود."})+
     '<div class="stack" style="align-content:center;justify-items:start"><span id="code-state">'+codeStatus(p)+'</span>'+(!lock&&!p.reserved?btn("پیشنهاد کد آزمایشی","suggest-code","compact","hash"):"")+'</div>'+
     field(p,"name",{lock})+field(p,"brand",{lock,placeholder:"خالی = فاقد برند مشخص"})+
     field(p,"type",{lock,choices:types})+field(p,"color",{lock,hint:"فقط ثبت مدیر"})+field(p,"labelSize",{lock})+field(p,"country",{lock})+
@@ -552,7 +552,7 @@ function codesPage() {
   const noCode=state.products.filter(p=>!p.code);
   return heading("دفتر کدهای یکتا","کدهای رسمی، شناسه‌های پیش‌نویس و وضعیت مستقل فروش و انتشار.")+
     '<div class="stack">'+notice("تطبیق با فروشگاه در این نمونه بررسی نمی‌شود. کد رزروشده برای همان محصول نگه داشته می‌شود.","amber")+
-    '<section class="card"><div class="card-head"><h2>کدهای MOTIF</h2>'+metaBadge("MOTIF-NNN")+'</div><div class="table-wrap"><table aria-label="دفتر کدهای یکتا"><thead><tr><th>کد</th><th>محصول و اعتبار کد</th><th>پرونده</th><th>انتشار</th><th>موجودی</th><th>فروش</th><th>تطبیق با سایت</th></tr></thead><tbody>'+
+    '<section class="card"><div class="card-head"><h2>کدهای MOTIF</h2>'+metaBadge("MOTIF-001 / MOTIF-0001")+'</div><div class="table-wrap"><table aria-label="دفتر کدهای یکتا"><thead><tr><th>کد</th><th>محصول و اعتبار کد</th><th>پرونده</th><th>انتشار</th><th>موجودی</th><th>فروش</th><th>تطبیق با سایت</th></tr></thead><tbody>'+
     rows.map(p=>'<tr><td class="mono">'+esc(p.code)+'</td><td>'+btn(esc(titleOf(p)),"edit","link compact","",idAttr(p))+'<br>'+codeStatus(p)+'</td><td>'+badge(p.phase)+'</td><td>'+badge(p.publication)+'</td><td>'+esc(valueString(p,"stock"))+'</td><td>'+esc(p.sale)+'</td><td>بررسی نشده</td></tr>').join("")+
     state.registry.reserved.filter(r=>r.archived).map(r=>'<tr><td class="mono">'+esc(r.code)+'</td><td>'+esc(r.name||"رزرو حفظ‌شده")+'</td><td>'+metaBadge(r.reason==="deleted"?"حذف‌شده":"بایگانی‌شده")+'</td><td>—</td><td>—</td><td>—</td><td>بررسی نشده</td></tr>').join("")+
     state.registry.legacy.map(r=>'<tr><td class="mono">'+esc(r.productCode)+'</td><td>'+esc(r.title)+'</td><td>'+metaBadge("محصول قدیمی محیط تست")+'</td><td>—</td><td>—</td><td>—</td><td>بررسی نشده</td></tr>').join("")+

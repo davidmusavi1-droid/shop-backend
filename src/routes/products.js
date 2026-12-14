@@ -5,6 +5,8 @@ const requireAdmin = require('../middleware/requireAdmin');
 const catalog = require('../../public/catalog');
 const fabricOptions = require('../lib/fabric-options');
 const { checkCode } = require('../lib/motif-code');
+const codes = require('../../public/motif-codes');
+const readiness = require('../../public/admin-readiness');
 const router = express.Router();
 const productApproval = require('../lib/product-approval');
 
@@ -21,10 +23,34 @@ router.post('/:id/approve', requireAdmin, async (req,res,next)=>{
   } catch(err){productError(err,next);}
 });
 
+const draftInclude = {
+  variants: { include: { _count: { select: { orderItems: true } } } },
+  _count: { select: { orderItems: true } },
+};
+function canDeleteDraft(product) {
+  return product.isActive === false && product._count.orderItems === 0 &&
+    product.variants.every(v => v._count.orderItems === 0) && readiness.issues(product).length > 0;
+}
+
+router.get('/admin/next-code', requireAdmin, async (req, res, next) => {
+  try {
+    const [products, reserved] = await Promise.all([
+      prisma.product.findMany({select:{productCode:true, variants:{select:{sku:true}}}}),
+      prisma.smartCode.findMany({select:{code:true}}),
+    ]);
+    const taken = products.flatMap(p => [p.productCode, ...p.variants.map(v => v.sku)]);
+    res.set('Cache-Control', 'no-store').json({code:codes.next(taken.concat(reserved.map(r => r.code)))});
+  } catch (err) { next(err); }
+});
+
 // Administrative reads include inactive and sold-out products.
 router.get('/admin/list', requireAdmin, async (req, res, next) => {
   try {
-    const products = await prisma.product.findMany({ include: { variants: true }, orderBy: { createdAt: 'desc' } });
+    const rows = await prisma.product.findMany({ include: draftInclude, orderBy: { createdAt: 'desc' } });
+    const products = rows.map(row => {
+      const { _count, variants, ...product } = row;
+      return { ...product, canDeleteDraft:canDeleteDraft(row), variants:variants.map(({_count, ...v}) => v) };
+    });
     res.set('Cache-Control', 'no-store').json(productWorkflow() ? await productApproval.withApprovals(prisma, products) : products);
   } catch (err) { next(err); }
 });
@@ -72,8 +98,8 @@ function normalize(body, current = null) {
   const data = { title: body.title.trim(), basePrice: body.basePrice, inventoryMode: body.inventoryMode || 'MULTI', isActive: body.isActive ?? true };
   // Older clients may omit this field; PATCH must preserve the existing code.
   if (body.productCode != null) {
-    if (typeof body.productCode !== 'string' || !/^[A-Z0-9][A-Z0-9-]{0,63}$/i.test(body.productCode.trim())) throw invalid('کد محصول باید شامل حروف انگلیسی، عدد و خط تیره باشد (حداکثر ۶۴ کاراکتر)');
-    data.productCode = body.productCode.trim().toUpperCase();
+    if (typeof body.productCode !== 'string' || !/^[A-Z0-9][A-Z0-9-]{0,63}$/i.test(codes.normalize(body.productCode))) throw invalid('کد محصول باید شامل حروف انگلیسی، عدد و خط تیره باشد (حداکثر ۶۴ کاراکتر)');
+    data.productCode = body.productCode === current?.productCode ? body.productCode : codes.normalize(body.productCode);
   }
   for (const key of texts) {
     if (body[key] != null && typeof body[key] !== 'string') throw invalid('متن نامعتبر است');
@@ -171,7 +197,7 @@ function normalize(body, current = null) {
   });
   if (data.inventoryMode === 'SINGLE' && (variants.length !== 1 || variants[0].stock > 1)) throw invalid('کالای تک‌آیتمی فقط یک سایز و حداکثر یک موجودی دارد');
   if (data.isActive && (body.publicationIntent === true || current?.isActive === false)) {
-    const missing = require('../../public/admin-readiness').issues({ ...data, variants });
+    const missing = readiness.issues({ ...data, variants });
     if (missing.length) throw invalid('اطلاعات لازم برای انتشار ناقص است: ' + missing.map(x => x.label).join('، '));
   }
   if (data.isActive) {
@@ -207,6 +233,33 @@ function productError(err, next) {
   if (err.code === 'P2034') return next(conflict());
   next(err);
 }
+router.post('/:id/delete-draft', requireAdmin, async (req, res, next) => {
+  try {
+    const id = req.params.id;
+    if (req.body?.confirm !== true) throw invalid('حذف باید تأیید شود.');
+    await prisma.$transaction(async tx => {
+      const product = await tx.product.findUnique({ where: { id }, include: draftInclude });
+      if (!product || req.body.updatedAt !== product.updatedAt.toISOString()) throw conflict();
+      if (!canDeleteDraft(product)) throw Object.assign(
+        new Error('فقط پیش‌نویس ناقص بدون سابقهٔ سفارش قابل حذف است.'), { statusCode:409 });
+      const dossier = await tx.smartDossier.findUnique({ where:{productId:id}, select:{id:true} });
+      if (dossier) {
+        // Preserve research and approval history. Release only this draft's own reservation.
+        await tx.smartCode.deleteMany({where:{dossierId:dossier.id,code:product.productCode ?? ''}});
+        await tx.smartDossier.update({where:{id:dossier.id},data:{
+          productId:null, archivedAt:new Date(), retiredReason:'deleted', version:{increment:1},
+        }});
+      }
+      await tx.variant.deleteMany({where:{productId:id}});
+      const deleted = await tx.product.deleteMany({where:{
+        id, isActive:false, updatedAt:product.updatedAt, orderItems:{none:{}},
+      }});
+      if (deleted.count !== 1) throw conflict();
+    }, { isolationLevel:'Serializable' });
+    res.json({deleted:true});
+  } catch (err) { productError(err.code === 'P2003' ? conflict() : err, next); }
+});
+
 router.patch('/:id/unpublish', requireAdmin, async (req, res, next) => {
   try {
     const current = await prisma.product.findUnique({
@@ -233,7 +286,7 @@ router.patch('/:id', requireAdmin, async (req, res, next) => {
       const { data, variants } = normalize(req.body, current);
       if ((data.productCode !== undefined && data.productCode !== current.productCode) || (data.isActive && (current.isActive === false || req.body.publicationIntent === true))) {
         const linked = await tx.smartDossier.findUnique({ where: { productId: current.id }, select: { id: true } });
-        await checkCode(tx, data.productCode ?? current.productCode, { productId: current.id, dossierId: linked?.id,
+        await checkCode(tx, data.productCode ?? current.productCode, { productId: current.id, dossierId: linked?.id, previousCode: current.productCode,
           final: data.isActive && (current.isActive === false || req.body.publicationIntent === true) });
       }
       if (req.body.c22Transfer !== undefined) await checkTransfer(tx, current, data, req.body.c22Transfer);

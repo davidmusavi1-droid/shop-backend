@@ -78,7 +78,7 @@ async function main() {
   server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
   origin='http://127.0.0.1:'+server.address().port;process.env.ADMIN_ORIGIN=origin;
   auth=await loginAdmin(origin,process.env.ADMIN_TOKEN);
-  product=await ok('/api/products','POST',{productCode:'MOTIF-971',title:'Daily synthetic fixture',brand:'PUMA',
+  product=await ok('/api/products','POST',{productCode:'MOTIF-0971',title:'Daily synthetic fixture',brand:'PUMA',
     isActive:false,basePrice:0,inventoryMode:'SINGLE',identityHistory:'متن دستی محصول محفوظ',images:[oldUrl],
     variants:[{sku:'daily-971',size:'',color:'',stock:1}]});ids.push(product.id);
   dossier=await ok(base+'/store/products/'+product.id+'/dossier','POST',{});
@@ -127,7 +127,23 @@ async function main() {
   const duplicate=await request('/api/products','POST',{productCode:'MOTIF-013',title:'Duplicate',basePrice:0,isActive:false,
     inventoryMode:'SINGLE',variants:[{sku:'duplicate-971',size:'',color:'',stock:1}]});
   assert.equal(duplicate.status,409);assert.equal((await db.product.findUnique({where:{id:alias.id}})).productCode,'MOTIF-13');
-  const competing=await Promise.all(['MOTIF-972','MOTIF-0972'].map((productCode,i)=>request('/api/products','POST',{
+  const createDraft = code => ok('/api/products','POST',{productCode:code,title:'',isActive:false,
+    basePrice:0,inventoryMode:'SINGLE',variants:[{sku:code,size:'',color:'',stock:1}]});
+  const short = await createDraft('MOTIF-001'); ids.push(short.id);
+  const long = await createDraft('MOTIF-0001'); ids.push(long.id);
+  const listedDrafts = await ok('/api/products/admin/list');
+  assert.equal(listedDrafts.find(p=>p.id===long.id).canDeleteDraft,true);
+  assert.equal((await ok('/api/products/admin/next-code')).code,'MOTIF-002');
+  const remove = (p,confirm,updatedAt=p.updatedAt) =>
+    request('/api/products/'+p.id+'/delete-draft','POST',{confirm,updatedAt});
+  assert.equal((await remove(long,false)).status,400);
+  assert.equal((await remove(long,true,'stale')).status,409);
+  assert.equal((await remove(long,true)).status,200);
+  assert.equal((await db.product.findUnique({where:{id:short.id}})).productCode,'MOTIF-001');
+  const reused=await createDraft('MOTIF-0001');ids.push(reused.id);
+  assert.equal((await remove(reused,true)).status,200);
+  assert.equal((await remove(short,true)).status,200);
+  const competing=await Promise.all(['MOTIF-0972','MOTIF-0972'].map((productCode,i)=>request('/api/products','POST',{
     productCode,title:'Concurrent synthetic code',basePrice:0,isActive:false,inventoryMode:'SINGLE',
     variants:[{sku:'concurrent-'+i,size:'',color:'',stock:1}]})));
   for(const r of competing)if(r.status===201)ids.push(r.data.id);
@@ -211,7 +227,7 @@ async function main() {
     for(const [i,bytes] of photos.entries())d=await ok(base+'/dossiers/'+d.id+'/images?imageId='+randomUUID()+'&version='+d.version+'&name=quota.'+(i?'png':'jpg'),'POST',bytes,{'Content-Type':i?'image/png':'image/jpeg'});
     return d;
   }
-  const target=await quotaFixture('MOTIF-975'), targetPath=base+'/dossiers/'+target.id;
+  const target=await quotaFixture('MOTIF-0975'), targetPath=base+'/dossiers/'+target.id;
   fault='cancel';cancelStarted=deferred();cancelGate=deferred();
   let q=await ok(targetPath+'/ai/quote?operation=analyze');
   const controller=new AbortController();
@@ -226,7 +242,7 @@ async function main() {
   assert.equal((await request(targetPath+'/ai/c2/analyze','POST',{version:target.version,quote:q.token})).status,504);
   assert.equal((await db.smartAiRun.findFirst({where:{dossierId:target.id,status:'failed',errorCode:'AI_TIMEOUT'}})).usage.lifecycle.phase,'unknown');
   assert.equal((await request(targetPath+'/ai/c2/analyze','POST',{version:target.version,quote:q.token})).status,409);assert.equal(paidCalls,3);
-  const left=await quotaFixture('MOTIF-976'),right=await quotaFixture('MOTIF-977');
+  const left=await quotaFixture('MOTIF-0976'),right=await quotaFixture('MOTIF-0977');
   await db.smartAiRun.createMany({data:Array.from({length:16},()=>({id:randomUUID(),operation:'analyze',scope:'quota-fixture-'+randomUUID(),dossierId:target.id,version:target.version,status:'failed',model:cfg.model,usage:{estimateToman:1000,estimateUsd:0.02}}))});
   const [lq,rq]=await Promise.all([left,right].map(d=>ok(base+'/dossiers/'+d.id+'/ai/quote?operation=analyze')));fault=null;
   const race=await Promise.all([left,right].map((d,i)=>request(base+'/dossiers/'+d.id+'/ai/c2/analyze','POST',{version:d.version,quote:[lq,rq][i].token})));

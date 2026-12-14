@@ -78,13 +78,13 @@ test('blank measurements remain null and public listing filters stock', async ()
     create: async args => { created = args.data; return args.data; },
     findMany: async args => { query = args; return []; },
   } });
-  await call(routes['post /'], { productCode: 'MOTIF-960', title: 'test', productType: 'کاپشن', basePrice: 100, variants: [{ sku: 'test', size: 'L', color: 'black', chestWidthCm: null, lengthCm: 65 }] });
+  await call(routes['post /'], { productCode: 'MOTIF-0960', title: 'test', productType: 'کاپشن', basePrice: 100, variants: [{ sku: 'test', size: 'L', color: 'black', chestWidthCm: null, lengthCm: 65 }] });
   assert.equal(created.variants.create[0].chestWidthCm, null);
   assert.equal(created.variants.create[0].lengthCm, 65);
   await call(routes['get /']);
   assert.equal(query.where.variants.some.stock.gt, 0);
 });
-const productBody = { productCode: 'MOTIF-960', title: 'test', productType: 'کاپشن', basePrice: 100, inventoryMode: 'MULTI', variants: [{ sku: 'one', size: 'L', color: 'black', stock: 1 }] };
+const productBody = { productCode: 'MOTIF-0960', title: 'test', productType: 'کاپشن', basePrice: 100, inventoryMode: 'MULTI', variants: [{ sku: 'one', size: 'L', color: 'black', stock: 1 }] };
 test('all product management endpoints require admin', () => {
   const { routes, admin } = load('products');
   for (const key of ['get /admin/list', 'get /admin/fabrics', 'post /admin/fabrics', 'post /', 'patch /:id']) assert.equal(routes[key][0], admin);
@@ -109,6 +109,24 @@ test('editing preserves variant IDs and rejects stale stock or removed variants'
   assert.equal((await call(routes['patch /:id'],{...body,updatedAt:'old'},{id:'p1'})).code,409);
   assert.equal((await call(routes['patch /:id'],{...body,variants:productBody.variants},{id:'p1'})).code,400);
 });
+test('draft removal is admin-only and rejects active products and all order history', async () => {
+  const product = { id:'p', updatedAt:new Date(), isActive:false, _count:{orderItems:0},
+    variants:[{_count:{orderItems:0}}] };
+  const db = {product:{findUnique:async()=>product}};
+  const {routes,admin}=load('products',db);
+  const route=routes['post /:id/delete-draft'];
+  assert.equal(route[0],admin);
+  const remove=()=>call(route,{confirm:true,updatedAt:product.updatedAt.toISOString()},{id:'p'});
+  product.isActive=true;
+  assert.equal((await remove()).code,409);
+  product.isActive=false;
+  product._count.orderItems=1;
+  assert.equal((await remove()).code,409);
+  product._count.orderItems=0;
+  product.variants[0]._count.orderItems=1;
+  assert.equal((await remove()).code,409);
+});
+
 test('admin listing includes sold-out and inactive products',async()=>{
   let query;
   const {routes}=load('products',{product:{findMany:async args=>{query=args;return [];}}});

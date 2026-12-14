@@ -132,7 +132,7 @@ let stage = "snapshot",
   stage = "save-and-edit";
   const body = {
     title: "",
-    productCode: "MOTIF-991", // This record exists only inside the random isolated schema.
+    productCode: "MOTIF-0991", // This record exists only inside the random isolated schema.
     basePrice: 0,
     inventoryMode: "SINGLE",
     isActive: false,

@@ -246,7 +246,7 @@ test('invalid citations, timeout and global quota stop further attempts', async 
 test('linked dossier draft and final approval stay separate from product publication', async () => {
   const initialCalls = calls.length;
   const draft = await ok('/api/products', 'POST', {
-    title: 'آزمون تأیید پرونده', brand: 'MOTIF', productCode: 'MOTIF-981',
+    title: 'آزمون تأیید پرونده', brand: 'MOTIF', productCode: 'MOTIF-0981',
     productType: 'کاپشن', mainFabric: 'کتان', qualityGrade: 'N',
     basePrice: 125000, isActive: false, images: [photoUrl],
     variants: [{ sku: 'c22-approval-981', size: 'L', color: 'black', stock: 1,

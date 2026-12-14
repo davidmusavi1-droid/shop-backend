@@ -63,7 +63,7 @@ async function freeCode() {
   const {reserved,legacy}=await call('/codes');
   const taken=new Set([...reserved.map(row=>row.code),...legacy.map(row=>row.normalized)]);
   for(let i=500;i<1000;i++){
-    const code='MOTIF-'+i;
+    const code='MOTIF-0'+i;
     if(!taken.has(code)) return code;
   }
   throw new Error('Test code pool exhausted.');

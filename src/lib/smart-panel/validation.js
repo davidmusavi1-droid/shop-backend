@@ -16,7 +16,7 @@ const numbers = ['chest', 'length', 'sleeve', 'waist', 'waistCircumference', 'ri
 const grades = ['N', 'A+', 'A', 'B', 'C'];
 const normalDigits = value => value.replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) & 15));
 const normalizeCode = value => normalDigits(value).trim().toUpperCase();
-const codePattern = /^MOTIF-[0-9]{3}$/;
+const { codePattern } = require('../../../public/motif-codes');
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
 function emptyPayload() {

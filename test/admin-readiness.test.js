@@ -6,7 +6,7 @@ const loadProductDependency = require("node:module").createRequire(require.resol
 const readiness = require("../public/admin-readiness");
 const complete = {
   title: "کاپشن",
-  productCode: "MOTIF-900",
+  productCode: "MOTIF-0900",
   productType: "کاپشن",
   brand: "MOTIF",
   mainFabric: "شمعی",
