@@ -636,6 +636,8 @@ const stock = (p) => (p.variants || []).reduce((s, v) => s + v.stock, 0),
       : p.approved ? "تأییدشده و آماده انتشار" : MotifReadiness.issues(p).length
         ? "پیش‌نویس · ناقص"
         : "آماده بررسی";
+const needsCompletion = p => !p.reviewDismissed && MotifReadiness.issues(p).length > 0;
+const needsReview = p => !p.reviewDismissed && !p.approved && MotifReadiness.status(p) === "ready";
 function card(p) {
   const row = el("article", null, "product-card");
   if (p.images?.[0]) {
@@ -701,20 +703,26 @@ function card(p) {
     a.rel = "noopener";
     actions.append(a);
   }
-  if (p.canDeleteDraft && !p.isActive) {
-    actions.append(button("حذف پیش‌نویس ناقص", async event => {
+  if (needsCompletion(p) || needsReview(p)) {
+    const listOnly = p.isActive || p.hasOrders === true;
+    const caption = listOnly ? "حذف از فهرست" : "حذف پیش‌نویس";
+    actions.append(button(caption, async event => {
       const label = [p.productCode, p.title].filter(Boolean).join(" · ") || "بدون نام";
-      if (!window.confirm("پیش‌نویس «" + label + "» حذف و کد آن آزاد شود؟ این کار برگشت‌پذیر نیست.")) return;
+      const question = listOnly
+        ? "«" + label + "» فقط از فهرست ناقص و آماده بررسی حذف شود؟ محصول، کد و سوابق سفارش محفوظ می‌مانند."
+        : "«" + label + "» برای همیشه حذف و کد آن آزاد شود؟ این کار برگشت‌پذیر نیست.";
+      if (!window.confirm(question)) return;
       const control = event.currentTarget;
       control.disabled = true;
       try {
-        await api("/api/products/" + encodeURIComponent(p.id) + "/delete-draft", {
-          method: "POST", body: JSON.stringify({confirm:true, updatedAt:p.updatedAt}),
+        const result = await api("/api/products/" + encodeURIComponent(p.id) + "/delete-draft", {
+          method: "POST", body: JSON.stringify({confirm:true, updatedAt:p.updatedAt, listOnly}),
         });
         ++productRevision;
-        products = products.filter(item => item.id !== p.id);
+        if (result.deleted) products = products.filter(item => item.id !== p.id);
+        else p.reviewDismissed = true;
         render();
-        notice("پیش‌نویس حذف شد و کد آن آزاد شد.");
+        notice(result.deleted ? "محصول حذف شد و کد آن آزاد شد." : "از فهرست حذف شد. محصول و سوابق سفارش محفوظ‌اند.");
       } catch (error) { notice(error.message); control.disabled = false; }
     }));
   }
@@ -728,12 +736,8 @@ function render() {
   categoryChoices().forEach(v => cats.add(new Option(v, v)));
   cats.value = selected;
   $("stats").replaceChildren();
-  const incomplete = products.filter(
-      (p) => MotifReadiness.issues(p).length,
-    ).length,
-    ready = products.filter(
-      (p) => !p.isActive && !p.approved && !MotifReadiness.issues(p).length,
-    ).length;
+  const incomplete = products.filter(needsCompletion).length,
+    ready = products.filter(needsReview).length;
   for (const [title, value, filter] of [
     ["کل محصولات", products.length, "all"],
     ["منتشرشده", products.filter((p) => p.isActive).length, "published"],
@@ -775,8 +779,8 @@ function render() {
         published: p.isActive,
         draft: !p.isActive,
         inactive: !p.isActive,
-        incomplete: !!MotifReadiness.issues(p).length,
-        ready: !p.approved && MotifReadiness.status(p) === "ready",
+        incomplete: needsCompletion(p),
+        ready: needsReview(p),
         approved: !p.isActive && p.approved,
         available: p.isActive && stock(p) > 0,
         sold: stock(p) === 0,
@@ -967,6 +971,10 @@ async function save(publish = false) {
       { method: editing ? "PATCH" : "POST", body: JSON.stringify(data) },
     );
     ++productRevision;
+    if (editing) {
+      saved.hasOrders = editing.hasOrders;
+      saved.reviewDismissed = editing.reviewDismissed;
+    }
     products = [saved, ...products.filter((p) => p.id !== saved.id)];
     dirty = false;
     clearTimeout(draftTimer);

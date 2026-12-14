@@ -27,9 +27,19 @@ const draftInclude = {
   variants: { include: { _count: { select: { orderItems: true } } } },
   _count: { select: { orderItems: true } },
 };
-function canDeleteDraft(product) {
-  return product.isActive === false && product._count.orderItems === 0 &&
-    product.variants.every(v => v._count.orderItems === 0) && readiness.issues(product).length > 0;
+function hasOrders(product) {
+  return product._count.orderItems > 0 || product.variants.some(v => v._count.orderItems > 0);
+}
+
+const dismissedAction = 'removed_from_review_list';
+async function dismissedIds(db, rows) {
+  const ids = rows.filter(p => p.isActive || hasOrders(p)).map(p => p.id);
+  if (!ids.length) return new Set();
+  const dismissed = await db.$queryRaw`
+    SELECT DISTINCT d."productId" FROM "SmartDossier" d
+    JOIN "SmartEvent" e ON e."dossierId" = d.id
+    WHERE e.action = ${dismissedAction} AND d."productId" = ANY(${ids}::text[])`;
+  return new Set(dismissed.map(row => row.productId));
 }
 
 router.get('/admin/next-code', requireAdmin, async (req, res, next) => {
@@ -47,9 +57,11 @@ router.get('/admin/next-code', requireAdmin, async (req, res, next) => {
 router.get('/admin/list', requireAdmin, async (req, res, next) => {
   try {
     const rows = await prisma.product.findMany({ include: draftInclude, orderBy: { createdAt: 'desc' } });
+    const dismissed = await dismissedIds(prisma, rows);
     const products = rows.map(row => {
       const { _count, variants, ...product } = row;
-      return { ...product, canDeleteDraft:canDeleteDraft(row), variants:variants.map(({_count, ...v}) => v) };
+      return { ...product, hasOrders:hasOrders(row), reviewDismissed:dismissed.has(row.id),
+        variants:variants.map(({_count, ...v}) => v) };
     });
     res.set('Cache-Control', 'no-store').json(productWorkflow() ? await productApproval.withApprovals(prisma, products) : products);
   } catch (err) { next(err); }
@@ -237,11 +249,25 @@ router.post('/:id/delete-draft', requireAdmin, async (req, res, next) => {
   try {
     const id = req.params.id;
     if (req.body?.confirm !== true) throw invalid('حذف باید تأیید شود.');
-    await prisma.$transaction(async tx => {
+    const result = await prisma.$transaction(async tx => {
       const product = await tx.product.findUnique({ where: { id }, include: draftInclude });
       if (!product || req.body.updatedAt !== product.updatedAt.toISOString()) throw conflict();
-      if (!canDeleteDraft(product)) throw Object.assign(
-        new Error('فقط پیش‌نویس ناقص بدون سابقهٔ سفارش قابل حذف است.'), { statusCode:409 });
+      const incomplete = readiness.issues(product).length > 0;
+      if (!incomplete && (product.isActive || await productApproval.approved(tx,product))) {
+        throw conflict();
+      }
+      // Never turn a list-only confirmation into a permanent delete, even after a race.
+      const listOnly = product.isActive || hasOrders(product);
+      if (listOnly !== (req.body.listOnly === true)) throw conflict();
+      if (listOnly) {
+        const dossier = await productApproval.ensureDossier(tx, product);
+        const where = { dossierId:dossier.id, action:dismissedAction };
+        if (!await tx.smartEvent.findFirst({where})) {
+          await tx.smartEvent.create({data:{...where, version:dossier.version,
+            actor:require('node:crypto').createHash('sha256').update(req.adminSession?.tokenHash || '').digest('hex').slice(0,16)}});
+        }
+        return {deleted:false, reviewDismissed:true};
+      }
       const dossier = await tx.smartDossier.findUnique({ where:{productId:id}, select:{id:true} });
       if (dossier) {
         // Preserve research and approval history. Release only this draft's own reservation.
@@ -255,8 +281,9 @@ router.post('/:id/delete-draft', requireAdmin, async (req, res, next) => {
         id, isActive:false, updatedAt:product.updatedAt, orderItems:{none:{}},
       }});
       if (deleted.count !== 1) throw conflict();
+      return {deleted:true};
     }, { isolationLevel:'Serializable' });
-    res.json({deleted:true});
+    res.json(result);
   } catch (err) { productError(err.code === 'P2003' ? conflict() : err, next); }
 });
 

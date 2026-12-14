@@ -132,7 +132,7 @@ async function main() {
   const short = await createDraft('MOTIF-001'); ids.push(short.id);
   const long = await createDraft('MOTIF-0001'); ids.push(long.id);
   const listedDrafts = await ok('/api/products/admin/list');
-  assert.equal(listedDrafts.find(p=>p.id===long.id).canDeleteDraft,true);
+  assert.equal(listedDrafts.find(p=>p.id===long.id).hasOrders,false);
   assert.equal((await ok('/api/products/admin/next-code')).code,'MOTIF-002');
   const remove = (p,confirm,updatedAt=p.updatedAt) =>
     request('/api/products/'+p.id+'/delete-draft','POST',{confirm,updatedAt});
@@ -141,7 +141,15 @@ async function main() {
   assert.equal((await remove(long,true)).status,200);
   assert.equal((await db.product.findUnique({where:{id:short.id}})).productCode,'MOTIF-001');
   const reused=await createDraft('MOTIF-0001');ids.push(reused.id);
-  assert.equal((await remove(reused,true)).status,200);
+  const ready = await db.product.update({where:{id:reused.id},include:{variants:true},data:{
+    title:'Review fixture',brand:'MOTIF',productType:'کاپشن',mainCategories:['کاپشن'],fabrics:['شمعی'],
+    qualityGrade:'A',basePrice:100,images:[oldUrl],variants:{update:{where:{id:reused.variants[0].id},
+      data:{color:'black',chestWidthCm:55,lengthCm:72,sleeveFromNeckCm:78}}},
+  }});
+  assert.equal(issues(ready).length,0);
+  assert.equal((await remove(ready,true)).status,200);
+  const again=await createDraft(ready.productCode);ids.push(again.id);
+  assert.equal((await remove(again,true)).status,200);
   assert.equal((await remove(short,true)).status,200);
   const competing=await Promise.all(['MOTIF-0972','MOTIF-0972'].map((productCode,i)=>request('/api/products','POST',{
     productCode,title:'Concurrent synthetic code',basePrice:0,isActive:false,inventoryMode:'SINGLE',
@@ -149,6 +157,27 @@ async function main() {
   for(const r of competing)if(r.status===201)ids.push(r.data.id);
   assert.deepEqual(competing.map(r=>r.status).sort(),[201,409]);
 
+  const ordered=await createDraft('MOTIF-0089');ids.push(ordered.id);
+  const order=await db.order.create({data:{totalPrice:100,
+    customer:{create:{fullName:'Review fixture',phone:randomUUID()}},
+    items:{create:{productId:ordered.id,variantId:ordered.variants[0].id,quantity:1,unitPrice:100}},
+  }});
+  try {
+    assert.equal((await remove(ordered,true)).status,409);
+    const listOnly=await ok('/api/products/'+ordered.id+'/delete-draft','POST',{
+      updatedAt:ordered.updatedAt,confirm:true,listOnly:true});
+    assert.deepEqual(listOnly,{deleted:false,reviewDismissed:true});
+    const retained=(await ok('/api/products/admin/list')).find(p=>p.id===ordered.id);
+    assert.equal(retained.reviewDismissed,true);
+    assert.equal(retained.productCode,ordered.productCode);
+    assert.equal(await db.orderItem.count({where:{orderId:order.id,productId:ordered.id}}),1);
+    assert.equal((await request('/api/products','POST',{productCode:ordered.productCode,title:'Duplicate',
+      isActive:false,basePrice:0,inventoryMode:'SINGLE',variants:[{sku:'independent',stock:1}]})).status,409);
+  } finally {
+    await db.orderItem.deleteMany({where:{orderId:order.id}});
+    await db.order.delete({where:{id:order.id}});
+    await db.customer.delete({where:{id:order.customerId}});
+  }
   if(process.env.MOTIF_DAILY_BROWSER==='1') {
     const {chromium}=require('playwright-core');
     browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});

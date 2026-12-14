@@ -37,15 +37,20 @@ async function withApprovals(db, products) {
     approved: byProduct.has(product.id) && byProduct.get(product.id) === digest(product),
   }));
 }
+async function ensureDossier(db, product) {
+  let dossier=await db.smartDossier.findUnique({where:{productId:product.id}});
+  if(!dossier) dossier=await db.smartDossier.create({data:{productId:product.id,payload:V.draftFields({
+    name:product.title.slice(0,240),brand:(product.brand||'').slice(0,240),type:(product.productType||'').slice(0,240),
+  },V.emptyPayload())}});
+  return dossier;
+}
+
 async function approve(db, product, updatedAt, actorToken = '') {
   if(product.updatedAt.toISOString()!==updatedAt) throw failure('محصول تغییر کرده است؛ دوباره بارگذاری کنید.');
   const issues=readiness.issues(product);
   if(issues.length) throw Object.assign(new Error('اطلاعات لازم برای تأیید ناقص است: '+issues.map(i=>i.label).join('، ')),{statusCode:422});
-  let dossier=await db.smartDossier.findUnique({where:{productId:product.id}});
-  if(dossier?.archivedAt) throw failure('پرونده بایگانی شده است.');
-  if(!dossier) dossier=await db.smartDossier.create({data:{productId:product.id,payload:V.draftFields({
-    name:product.title.slice(0,240),brand:(product.brand||'').slice(0,240),type:(product.productType||'').slice(0,240),
-  },V.emptyPayload())}});
+  const dossier=await ensureDossier(db,product);
+  if(dossier.archivedAt) throw failure('پرونده بایگانی شده است.');
   await checkCode(db,product.productCode,{productId:product.id,dossierId:dossier.id,final:true,previousCode:product.productCode});
   if(await approved(db,product)) return;
   const version=dossier.version+1;
@@ -59,4 +64,4 @@ async function approve(db, product, updatedAt, actorToken = '') {
 }
 const enabled = (env = process.env) => require('./commerce-v2').enabled(env) ||
   env.MOTIF_TABLER_PREVIEW === 'true' || env.MOTIF_SMART_PANEL === 'store';
-module.exports={approve,approved,digest,withApprovals,enabled};
+module.exports={ensureDossier,approve,approved,digest,withApprovals,enabled};
