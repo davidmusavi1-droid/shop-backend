@@ -175,6 +175,7 @@ async function main() {
       isActive:false,basePrice:0,inventoryMode:'SINGLE',variants:[{sku:'independent',stock:1}]})).status,409);
   } finally {
     await db.orderItem.deleteMany({where:{orderId:order.id}});
+    await db.orderEvent.deleteMany({where:{orderId:order.id}});
     await db.order.delete({where:{id:order.id}});
     await db.customer.delete({where:{id:order.customerId}});
   }
