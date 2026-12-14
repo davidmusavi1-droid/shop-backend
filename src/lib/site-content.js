@@ -1,5 +1,5 @@
 const prisma = require('./prisma');
-const {defaults,validate,validateDraft} = require('../../public/site-content');
+const {defaults,validate,validateDraft,coversOf} = require('../../public/site-content');
 const clone = value => JSON.parse(JSON.stringify(value));
 const conflict = () => Object.assign(new Error('تنظیمات در نشست دیگری تغییر کرده؛ دوباره بارگذاری کنید'),{statusCode:409});
 async function requireFontAssets(tx, content) {
@@ -9,7 +9,7 @@ async function requireFontAssets(tx, content) {
   }
 }
 async function published() {
-  try { const row=await prisma.siteContent.findUnique({where:{id:'main'}});return row?.published || clone(defaults); }
+  try { const row=await prisma.siteContent.findUnique({where:{id:'main'}});return row?.published ? {...row.published,covers:coversOf(row.published.covers)} : clone(defaults); }
   catch(error) { if(error.code==='P2021'||error.code==='P2022')return clone(defaults);throw error; }
 }
 async function getAdmin() {

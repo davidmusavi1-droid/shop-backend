@@ -150,7 +150,7 @@
       {label:'پوشاک کاربردی',target:{kind:'need',value:'مناسب کار'}},
       {label:'انتخاب‌های وینتیج',target:{kind:'need',value:'وینتیج'}}
     ],
-    covers: [{"label":"بادگیرها","image":"","alt":"بادگیر MOTIF بر تن مدل","target":{"kind":"type","value":"بادگیر"}},{"label":"نیم‌زیپ‌های پاییزه","image":"","alt":"نیم‌زیپ پاییزه MOTIF بر تن مدل","target":{"kind":"halfzip","value":""}},{"label":"مناسب کار","image":"","alt":"پوشاک مناسب کار در فضای کارگاه","target":{"kind":"need","value":"مناسب کار"}}],
+    covers: [{"label":"بادگیرها","image":"","alt":"بادگیر MOTIF بر تن مدل","target":{"kind":"type","value":"بادگیر"}},{"label":"نیم‌زیپ‌های پاییزه","image":"","alt":"نیم‌زیپ پاییزه MOTIF بر تن مدل","target":{"kind":"halfzip","value":""}},{"label":"مناسب کار","image":"","alt":"پوشاک مناسب کار در فضای کارگاه","target":{"kind":"need","value":"مناسب کار"}},{"label":"کاپشن سبک","image":"","alt":"کاپشن سبک","target":{"kind":"type","value":"کاپشن"}}],
     socials: []
   };
   function fail(message) { throw Object.assign(new Error(message), {statusCode:400}); }
@@ -193,6 +193,11 @@
     const targetValue=draftText(value.value,100);return targetValue?{kind:value.kind,value:targetValue}:{kind:'newest',value:''};
   }
   function draftFocus(value) { return Number.isFinite(value)&&value>=0&&value<=100?value:50; }
+  // Three-cover settings predate the jacket slot. Keep all existing customizations.
+  function coversOf(covers = defaults.covers) {
+    return Array.isArray(covers) && covers.length === 3
+      ? [...covers, defaults.covers[3]] : covers;
+  }
   function coverLabel(cover, index) {
     return index === 1 && cover.target?.kind === 'halfzip' && cover.label === 'نیم‌زیپای پاییزه'
       ? defaults.covers[1].label : cover.label;
@@ -225,7 +230,7 @@
     const featuredIds=[...new Set((Array.isArray(input.featuredIds)?input.featuredIds:[]).slice(0,12).map(id=>draftText(id,100)).filter(Boolean))];
     const socials=(Array.isArray(input.socials)?input.socials:[]).slice(0,6).map(s=>{s=s&&typeof s==='object'?s:{};const label=draftText(s.label,80),url=draftHttps(s.url);return {platform:['instagram','telegram','whatsapp','other'].includes(s.platform)?s.platform:'other',label,url,enabled:s.enabled===true&&!!label&&!!url};});
     const customFonts=customFontsOf(input.customFonts);
-    return {logo:draftHttps(input.logo),accent:['rust','orange'].includes(input.accent)?input.accent:defaults.accent,font:fontKey(input.font,{customFonts}),customFonts,typography:typographyOf(input.typography,false,{customFonts}),theme:themeOf(input),palettes:savedPalettes(input.palettes),text,slides,categories,featuredIds,socials,covers:(Array.isArray(input.covers)?input.covers:defaults.covers).slice(0,3).map((c,index)=>({label:draftText(coverLabel(c,index),80),image:draftHttps(c.image),alt:draftText(c.alt,200),...(c.gallery===undefined?{}:{gallery:coverGallery(c.gallery)}),target:draftTarget(c.target)}))};
+    return {logo:draftHttps(input.logo),accent:['rust','orange'].includes(input.accent)?input.accent:defaults.accent,font:fontKey(input.font,{customFonts}),customFonts,typography:typographyOf(input.typography,false,{customFonts}),theme:themeOf(input),palettes:savedPalettes(input.palettes),text,slides,categories,featuredIds,socials,covers:coversOf(Array.isArray(input.covers)?input.covers:defaults.covers).slice(0,defaults.covers.length).map((c,index)=>({label:draftText(coverLabel(c,index),80),image:draftHttps(c.image),alt:draftText(c.alt,200),...(c.gallery===undefined?{}:{gallery:coverGallery(c.gallery)}),target:draftTarget(c.target)}))};
   }
   function validate(input) {
     if (!input || typeof input!=='object' || Array.isArray(input)) fail('تنظیمات نامعتبر است');
@@ -248,7 +253,7 @@
     });
     if (out.slides.filter(s=>s.enabled).length>5) fail('حداکثر پنج اسلاید فعال مجاز است');
     out.categories=array(input.categories,8).filter(c=>typeof c?.label==='string'&&c.label.trim()).map(c=>({label:text(c.label,80),target:target(c.target)}));
-    out.covers=array(input.covers===undefined?defaults.covers:input.covers,3).map((c,index)=>({label:text(coverLabel(c,index),80,true),image:https(c.image||''),alt:text(c.alt||'',200),...(c.gallery===undefined?{}:{gallery:coverGallery(c.gallery,true)}),target:target(c.target)}));
+    out.covers=array(coversOf(input.covers),defaults.covers.length).map((c,index)=>({label:text(coverLabel(c,index),80,true),image:https(c.image||''),alt:text(c.alt||'',200),...(c.gallery===undefined?{}:{gallery:coverGallery(c.gallery,true)}),target:target(c.target)}));
     out.featuredIds=[...new Set(array(input.featuredIds,12).map(id=>text(id,100)).filter(Boolean))];
     const platforms=new Set();
     out.socials=array(input.socials,6).map(s=>{
@@ -263,5 +268,5 @@
     }).filter(s=>s.enabled||s.label||s.url);
     return out;
   }
-  return {defaults,fonts,fontKey,validate,validateDraft,targetHref,palettes,colorLabels,themeOf,themeVariables,themeStyle,colorWarnings,onColor,textRoles,textWeights,textLeading,typographyOf,typographyCSS,maxCustomFonts,fontChoices,fontFaceCSS,coverImages,coverIntervalMs};
+  return {defaults,fonts,fontKey,validate,validateDraft,targetHref,palettes,colorLabels,themeOf,themeVariables,themeStyle,colorWarnings,onColor,textRoles,textWeights,textLeading,typographyOf,typographyCSS,maxCustomFonts,fontChoices,fontFaceCSS,coversOf,coverImages,coverIntervalMs};
 });
