@@ -197,9 +197,9 @@ window.MotifSiteAdmin=(()=>{
       for(const [label,delta]of [['بالاتر',-1],['پایین‌تر',1]])button(card,label,()=>{if(i+delta<0||i+delta>=draft.slides.length)return;[draft.slides[i],draft.slides[i+delta]]=[draft.slides[i+delta],draft.slides[i]];mark();render();});button(card,'حذف اسلاید',()=>{draft.slides.splice(i,1);mark();render();});
     });button(slides,'افزودن اسلاید',()=>{if(draft.slides.length>=20)throw Error('حداکثر ۲۰ اسلاید');draft.slides.push({id:crypto.randomUUID(),enabled:false,image:'',mobileImage:'',alt:'',title:'',subtitle:'',button:'دیدن مجموعه',target:{kind:'newest',value:''},mobileX:50,mobileY:50,desktopX:50,desktopY:50});mark();render();});
     const categories=group('دسته‌های صفحهٔ اصلی');draft.categories.forEach((c,i)=>{const box=node('fieldset');categories.append(box);field(box,'نام دسته',c.label,v=>c.label=v);targetControls(box,c.target);button(box,'حذف دسته',()=>{draft.categories.splice(i,1);mark();render();});for(const [label,d]of [['بالاتر',-1],['پایین‌تر',1]])button(box,label,()=>{if(i+d<0||i+d>=draft.categories.length)return;[draft.categories[i],draft.categories[i+d]]=[draft.categories[i+d],draft.categories[i]];mark();render();});});button(categories,'افزودن دسته',()=>{if(draft.categories.length>=8)throw Error('حداکثر هشت دسته');draft.categories.push({label:'دستهٔ جدید',target:{kind:'newest',value:''}});mark();render();});
-    const covers=group('سه کاور اصلی صفحه');
+    const covers=group('چهار کاور اصلی صفحه');
     covers.append(node('p','برای هر کاور حداکثر سه عکس انتخاب کنید. اگر بیش از یک عکس باشد، هر چهار ثانیه عکس بعدی نمایش داده می‌شود.'));
-    draft.covers=draft.covers||clone(MotifSite.defaults.covers);
+    draft.covers=clone(MotifSite.coversOf(draft.covers));
     draft.covers.forEach((c,i)=>{
       const box=node('fieldset');box.append(node('legend','کاور '+(i+1)));covers.append(box);
       field(box,'عنوان کاور',c.label,v=>{c.label=v;refreshPreview();});
