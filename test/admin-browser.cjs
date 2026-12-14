@@ -83,6 +83,8 @@ const previewDirectory=path.join(require("node:os").tmpdir(),"motif-admin-previe
     await page.route("https://motif.test/**", async (route) => {
       const req = route.request(),
         u = new URL(req.url());
+      if (u.pathname === "/api/products/admin/next-code")
+        return route.fulfill({ json: {code:"MOTIF-0001"} });
       if (u.pathname === "/api/products/admin/list")
         return route.fulfill({ json: products });
       if (u.pathname === "/api/products/admin/fabrics")

@@ -46,11 +46,25 @@ test('exact English options map without inventing blends or technical claims', (
   assert.equal(reviewedFabric({ fabrics: ['پنبه'], fabricBasis: 'SELLER' }, payload), null);
 });
 
+test('code series retain their width, skip reservations and stop at 9999', () => {
+  const {next,normalize} = require('../public/motif-codes');
+  const used = Array.from({length:99}, (_,i) => 'MOTIF-'+String(i+1).padStart(3,'0'));
+  assert.equal(next(used), 'MOTIF-100');
+  used.push('MOTIF-100');
+  assert.equal(next(used), 'MOTIF-0001');
+  assert.notEqual(codeKey('MOTIF-001'), codeKey('motif-۰۰۰۱'));
+  assert.ok(valid(normalize('motif-۰۰۰۱')));
+  assert.equal(next([...used,'MOTIF-0001']), 'MOTIF-0002');
+  for(let i=1;i<9999;i++) used.push('MOTIF-'+String(i).padStart(4,'0'));
+  assert.equal(next(used), 'MOTIF-9999');
+  assert.equal(next([...used,'MOTIF-9999']), '');
+});
+
 test('final code format is shared and legacy aliases cannot create another number', async () => {
-  assert.equal(codeKey(' motif-۰۱۳ '), 'MOTIF-13');
+  assert.equal(codeKey(' motif-۰۱۳ '), 'MOTIF-013');
   assert.equal(codeKey('MOTIF-13'), codeKey('MOTIF-013'));
   assert.ok(valid('MOTIF-013')); assert.ok(valid('MOTIF-1000'));
-  for (const code of ['MOTIF-13', 'MOTIF-000', 'MOTIF-0013', 'C22-PUMA-558798']) assert.equal(valid(code), false);
+  for (const code of ['MOTIF-13', 'MOTIF-000', 'MOTIF-0000', 'MOTIF-101', 'MOTIF-999', 'MOTIF-10000', 'C22-PUMA-558798']) assert.equal(valid(code), false);
   const queries = [];
   const tx = { $queryRaw: async (...args) => { queries.push(args); return queries.length % 2 === 0 ? [{ id: 'legacy' }] : []; },
     smartCode: { findMany: async () => [] } };

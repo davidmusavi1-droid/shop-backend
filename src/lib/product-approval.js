@@ -46,7 +46,7 @@ async function approve(db, product, updatedAt, actorToken = '') {
   if(!dossier) dossier=await db.smartDossier.create({data:{productId:product.id,payload:V.draftFields({
     name:product.title.slice(0,240),brand:(product.brand||'').slice(0,240),type:(product.productType||'').slice(0,240),
   },V.emptyPayload())}});
-  await checkCode(db,product.productCode,{productId:product.id,dossierId:dossier.id,final:true});
+  await checkCode(db,product.productCode,{productId:product.id,dossierId:dossier.id,final:true,previousCode:product.productCode});
   if(await approved(db,product)) return;
   const version=dossier.version+1;
   const result=await db.smartDossier.updateMany({where:{id:dossier.id,version:dossier.version},data:{version,approvedVersion:version,phase:'approved'}});

@@ -33,7 +33,7 @@ async function main(){
   server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
   origin='http://127.0.0.1:'+server.address().port;process.env.ADMIN_ORIGIN=origin;
   headers=await loginAdmin(origin,process.env.ADMIN_TOKEN);
-  const code='MOTIF-'+randomInt(10000000,99999999);
+  const code='MOTIF-'+randomInt(4000,7000);
   const body={productCode:code,title:'Synthetic approval test',brand:'MOTIF',productType:'Jacket',
     mainFabric:require('../public/catalog').fabrics[0],qualityGrade:'A',basePrice:100000,inventoryMode:'SINGLE',
     images:['https://img.test/one'],isActive:false,variants:[{sku:code,size:'L',color:'Black',stock:1,
@@ -160,7 +160,7 @@ async function main(){
   assert.equal(changedBrand.content[0].approved,false);
   assert.equal((await request(url+'/approve','POST',{updatedAt:staleEditor})).status,409);
   assert.equal((await request(url+'/approve','POST',{updatedAt:renamed.data.updatedAt})).status,200);
-  const freshCode='MOTIF-'+randomInt(10000000,99999999);
+  const freshCode='MOTIF-'+randomInt(7000,10000);
   const pants={...body,productCode:freshCode,title:freshCode,productType:'شلوار',inventoryMode:'MULTI',
     images:['https://img.test/front','https://img.test/back'],
     variants:['L','XL'].map((size,i)=>({sku:freshCode+'-'+size,size,color:'Black',stock:2+i,priceDelta:i*100,
