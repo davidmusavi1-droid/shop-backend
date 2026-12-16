@@ -10,7 +10,39 @@ let products=[],content=initialContent(),requestId=0,loaded=false,query=new URLS
 let cart=[];try { const saved=JSON.parse(localStorage.getItem('motif-cart')||'[]');if(Array.isArray(saved))cart=saved.filter(x=>x&&typeof x.productId==='string'&&typeof x.variantId==='string'&&Number.isInteger(x.quantity)&&x.quantity>0).slice(0,100); } catch {}
 function saveCart(){try{localStorage.setItem('motif-cart',JSON.stringify(cart));}catch{}const count=cart.reduce((sum,x)=>sum+x.quantity,0);$('cartCount').textContent=count?fa(count):'';$('cartCount').hidden=!count;document.querySelector('a[href="/cart"]').setAttribute('aria-label','سبد خرید'+(count?'، '+fa(count)+' کالا':''));}
 const currentFilter=()=>MotifCatalog.queryFilter(query),matching=p=>MotifCatalog.variants(p,currentFilter());
-function picture(url,title){const box=el('div',null,'photo');if(!url){box.append(el('span','تصویر ثبت نشده'));return box;}const img=el('img');img.src=url;img.alt=title;img.loading='lazy';img.onerror=()=>box.replaceChildren(el('span','تصویر در دسترس نیست'));box.append(img);return box;}
+// Render a one-pixel backdrop directly from the decoded photo. No pixel
+// readback is required, including for photos hosted on the image CDN.
+function matchPhotoBackground(img) {
+  const frame = img.parentElement;
+  if (!frame || !img.naturalWidth || !img.naturalHeight) return;
+  const pixel = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = false;
+    return ctx;
+  };
+  const low = pixel(), high = pixel();
+  if (!low || !high) return;
+  const corner = (ctx, x, y, mode) => {
+    ctx.globalCompositeOperation = mode;
+    ctx.drawImage(img, x, y, 1, 1, 0, 0, 1, 1);
+  };
+  // Channel median of three corners rejects a single outlier (e.g. a sleeve).
+  for (const ctx of [low, high]) {
+    corner(ctx, 0, 0, 'copy');
+    corner(ctx, img.naturalWidth - 1, 0, ctx === low ? 'darken' : 'lighten');
+  }
+  corner(high, 0, img.naturalHeight - 1, 'darken');
+  low.globalCompositeOperation = 'lighten';
+  low.drawImage(high.canvas, 0, 0);
+  low.canvas.className = 'photo-backdrop';
+  low.canvas.setAttribute('aria-hidden', 'true');
+  frame.querySelector('.photo-backdrop')?.remove();
+  frame.insertBefore(low.canvas, img);
+}
+function picture(url,title){const box=el('div',null,'photo');if(!url){box.append(el('span','تصویر ثبت نشده'));return box;}const img=el('img');img.onload=()=>matchPhotoBackground(img);img.src=url;img.alt=title;img.loading='lazy';img.onerror=()=>box.replaceChildren(el('span','تصویر در دسترس نیست'));box.append(img);return box;}
 function navigate(url){history.pushState(null,'',url);route();window.scrollTo(0,0);}
 function setParam(key,value,remove=[]){remove.forEach(k=>query.delete(k));value?query.set(key,value):query.delete(key);history.replaceState(null,'','/collection'+(query.size?'?'+query:''));renderCatalog();metadata();}
 function options(id,values){const select=$(id);select.replaceChildren(select.options[0]);for(const v of [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa',{numeric:true}))){const o=el('option',v);o.value=v;select.append(o);}}
@@ -132,7 +164,7 @@ function renderDetail(p,preferredId){
  let measured=false;for(const [key,label]of measurements)if(typeof v[key]==='number'&&v[key]>0){fact(facts,label,fa(v[key])+' سانتی‌متر');measured=true;}if(!measured)fact(facts,'اندازه‌های واقعی','هنوز ثبت نشده');
  const images=safeImages([...(v.itemImages||[]),...(p.images||[])]);thumbs.replaceChildren();let imageIndex=0;
  function show(i){imageIndex=i;main.replaceChildren(picture(images[i],p.title));thumbs.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));}
- images.forEach((src,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','نمایش تصویر '+(i+1));const img=el('img');img.src=src;img.alt='تصویر '+(i+1);img.onerror=()=>{b.disabled=true;};b.append(img);b.onclick=()=>show(i);thumbs.append(b);});show(0);
+ images.forEach((src,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','نمایش تصویر '+(i+1));const img=el('img');img.onload=()=>matchPhotoBackground(img);img.src=src;img.alt='تصویر '+(i+1);img.onerror=()=>{b.disabled=true;};b.append(img);b.onclick=()=>show(i);thumbs.append(b);});show(0);
  let start;main.ontouchstart=e=>{start=e.changedTouches[0].clientX;};main.ontouchend=e=>{if(start===undefined)return;const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>45&&images.length>1)show((imageIndex+(dx>0?1:-1)+images.length)%images.length);start=undefined;};
  }
  for(const v of p.variants){const b=el('button',v.size+' · '+v.color+(v.stock>0?'':' · ناموجود'));b.type='button';b.disabled=v.stock<=0;b.onclick=()=>select(v);buttons.push([b,v]);choices.append(b);}
