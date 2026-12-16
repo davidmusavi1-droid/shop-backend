@@ -74,3 +74,8 @@ input::placeholder,.measure-panel .guide,.measure-panel .hint,.notice{color:var(
 .tracking-outcome{margin-top:1.5rem;padding:1.25rem;border:1px solid var(--line,#ddd5c7);border-radius:16px;background:var(--soft,#eee8db)}
 .tracking-outcome p,.account-order p{overflow-wrap:anywhere}.tracking-outcome bdi,.account-order bdi{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
 .account-guest-help{margin:1rem 0;line-height:1.9}.account-order h3 bdi{margin-inline-start:.5rem}
+
+/* Product images only. Keep a white fallback while the image loads. */
+.photo, .detail .main-photo .photo, .thumbs button{background:#fff}
+.thumbs button,.thumbs img{position:relative}
+.photo-backdrop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
