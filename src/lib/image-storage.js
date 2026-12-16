@@ -1,4 +1,4 @@
-const { S3Client, PutObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand } = require('@aws-sdk/client-s3');
 const { randomUUID } = require('node:crypto');
 
 function httpsUrl(value) {
@@ -43,6 +43,21 @@ function createStorage(env = process.env, makeClient = options => new S3Client(o
   return {
     configured: true,
     canRead: url => Boolean(keyFor(url)),
+    async displayExists(Key) {
+      try {
+        await client.send(new HeadObjectCommand({Bucket:config.bucket,Key}),{abortSignal:AbortSignal.timeout(8000)});
+        return true;
+      } catch (err) {
+        if (err.$metadata?.httpStatusCode === 404 || err.name === 'NotFound') return false;
+        throw err;
+      }
+    },
+    async writeDisplay(Key, Body) {
+      if (!Key.startsWith('motif/display/v1/')) throw Error('Invalid display key');
+      await client.send(new PutObjectCommand({ Bucket:config.bucket,Key,Body,ContentType:'image/webp',
+        ContentLength:Body.length,CacheControl:'public, max-age=31536000, immutable' }),
+        {abortSignal:AbortSignal.timeout(30000)});
+    },
     async read(url, maxBytes) {
       const key = keyFor(url);
       if (!key) throw new Error('Invalid product image');
@@ -64,7 +79,11 @@ function createStorage(env = process.env, makeClient = options => new S3Client(o
       await client.send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: buffer,
         ContentType: 'image/' + format, ContentLength: buffer.length, CacheControl: 'public, max-age=31536000, immutable' }),
       { abortSignal: AbortSignal.timeout(60000) });
-      return { url: `${config.publicUrl}/${key}` };
+      const url = `${config.publicUrl}/${key}`;
+      if (config.publicUrl === 'https://images.motifdress.com') {
+        require('./display-images').ensure(this,url).catch(()=>console.warn('Display images pending retry'));
+      }
+      return { url };
     }
   };
 }
