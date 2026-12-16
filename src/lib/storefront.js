@@ -17,6 +17,18 @@ function description(p) {
   const text = [p.title, p.brand, p.description || p.identityPurpose, 'اندازه واقعی، وضعیت و جزئیات هر آیتم در MOTIF'].filter(Boolean).join('؛ ');
   return text.replace(/\s+/g, ' ').trim().slice(0, 180);
 }
+function responsive(src,kind) {
+  const spec = catalog.displaySources(src,kind);
+  if (!spec) return '';
+  if (!require('./display-images').ready.has(src)) return ' data-original-only="1"';
+  return ` sizes="${escape(spec.sizes)}" srcset="${escape(spec.srcset)}"`;
+}
+function mobileHero(src) {
+  if (!src) return '';
+  const info = catalog.displaySources(src,'hero');
+  const available = info && require('./display-images').ready.has(src);
+  return `<source media="(max-width:700px)" sizes="100vw" srcset="${escape(available?info.srcset:src)}">`;
+}
 function images(p) {
   return [...new Set([...(p.images || []), ...p.variants.flatMap(v => v.itemImages || [])])].filter(src => {
     try { return new URL(src).protocol === 'https:'; } catch { return false; }
@@ -44,7 +56,7 @@ function renderProduct(p, settings=site.defaults) {
   }).join('');
   const identity = [['identityOrigin','خاستگاه'],['identityHistory','تاریخچه'],['identityPurpose','هدف طراحی'],['identityUseCases','کاربردها'],['identityDesign','طراحی'],['identityTechnical','ویژگی‌های فنی'],['identitySources','منابع']]
     .filter(([key]) => p[key]).map(([key,label]) => `<h2>${label}</h2><p class="copy">${escape(p[key])}</p>`).join('');
-  const pictures = images(p).map(src => `<div class="photo"><img loading="lazy" src="${escape(src)}" alt="${escape(p.title)}"></div>`).join('');
+  const pictures = images(p).map((src,i) => `<div class="photo"><img loading="${i?'lazy':'eager'}" ${i?'':'fetchpriority="high"'}${responsive(src,i?'thumb':'detail')} src="${escape(src)}" alt="${escape(p.title)}"></div>`).join('');
   const trail = catalog.breadcrumbs(p);
   const breadcrumb = `<nav class="breadcrumb" aria-label="مسیر صفحه">${trail.map(([name, href], i) =>
     i === trail.length - 1 ? `<span aria-current="page">${escape(name)}</span>` : `<a href="${escape(href)}">${escape(name)}</a>`).join(' / ')}</nav>`;
@@ -52,11 +64,11 @@ function renderProduct(p, settings=site.defaults) {
     structuredData: catalog.breadcrumbData(p, ORIGIN),
     body:`${breadcrumb}<a class="back" href="/collection">بازگشت به مجموعه</a><div class="detail"><div>${pictures}</div><div><p dir="ltr">${escape([p.brand,'MOTIF SELECTION'].filter(Boolean).join(' / '))}</p><h1>${escape(p.title)}</h1><p class="copy">${escape(p.description || '')}</p>${attributes(p)}${inStock(p) ? '' : '<p class="price">ناموجود</p>'}<h2>اندازه و وضعیت آیتم‌ها</h2><ul>${rows}</ul>${identity}<p>برای انتخاب آیتم و سبد، جاوااسکریپت را فعال کنید. پرداخت آنلاین هنوز فعال نشده است.</p></div></div>`});
 }
-function cards(products){return products.map(p=>`<a class="card" href="${escape(productPath(p.id))}"><div class="photo">${images(p)[0]?`<img loading="lazy" src="${escape(images(p)[0])}" alt="${escape(p.title)}">`:''}</div><h3>${escape(p.title)}</h3>${(p.variants.find(v=>v.stock>0)?.itemGrade||p.qualityGrade)?`<span>گرید ${escape(catalog.gradeLetter(p.variants.find(v=>v.stock>0)?.itemGrade||p.qualityGrade))}</span>`:''}<p>${escape(money(Math.min(...p.variants.filter(v=>v.stock>0).map(v=>p.basePrice+v.priceDelta))))}</p></a>`).join('');}
+function cards(products){return products.map((p,i)=>`<a class="card" href="${escape(productPath(p.id))}"><div class="photo">${images(p)[0]?`<img loading="${i<4?'eager':'lazy'}" fetchpriority="${i<4?'high':'low'}"${responsive(images(p)[0],'card')} src="${escape(images(p)[0])}" alt="${escape(p.title)}">`:''}</div><h3>${escape(p.title)}</h3>${(p.variants.find(v=>v.stock>0)?.itemGrade||p.qualityGrade)?`<span>گرید ${escape(catalog.gradeLetter(p.variants.find(v=>v.stock>0)?.itemGrade||p.qualityGrade))}</span>`:''}<p>${escape(money(Math.min(...p.variants.filter(v=>v.stock>0).map(v=>p.basePrice+v.priceDelta))))}</p></a>`).join('');}
 function renderHome(products,settings=site.defaults) {
   const list=products.filter(inStock),selected=settings.featuredIds.length?settings.featuredIds.map(id=>list.find(p=>p.id===id)).filter(Boolean):list.slice(0,8);
   const s=settings.slides.find(s=>s.enabled)||{title:settings.text.heroTitle,subtitle:settings.text.heroSubtitle,button:settings.text.heroButton,image:list[0]?images(list[0])[0]:'',target:{kind:'need',value:'پاییزه'}};
-  return page({settings,body:`<section class="hero"><div class="slide">${s.image?`<img src="${escape(s.image)}" alt="${escape(s.alt||'انتخاب‌های MOTIF')}">`:''}<div class="hero-copy"><h1>${escape(s.title)}</h1><p>${escape(s.subtitle)}</p><a class="primary" href="${escape(site.targetHref(s.target))}">${escape(s.button)}</a></div></div></section><section class="section quick-measure"><h2 class="warm">${escape(settings.text.measureTitle)}</h2><form action="/collection"><div class="two-fields"><label>عرض سینهٔ لباس (سانتی‌متر)<input name="width" required inputmode="decimal"></label><label>قد لباس (سانتی‌متر)<input name="length" inputmode="decimal"></label></div><button class="primary">${escape(settings.text.measureButton)}</button></form></section><section class="section"><h2>${escape(settings.text.featuredTitle)}</h2><div class="category-covers">${(settings.covers||site.defaults.covers).map(c=>{const [first]=site.coverImages(c);return `<a class="category-cover" href="${escape(site.targetHref(c.target))}">${first?`<img src="${escape(first.image)}" alt="${escape(first.alt)}">`:""}<h3>${escape(c.label)}</h3></a>`;}).join('')}</div><nav class="breadcrumb" aria-label="دسته‌بندی اصلی">${categoryLinks(list)}</nav></section><section class="need-block"><h2>${escape(settings.text.categoriesTitle)}</h2><div class="category-grid">${settings.categories.map(c=>`<a href="${escape(site.targetHref(c.target))}">${escape(c.label)}</a>`).join('')}</div></section><section class="about"><h2>${escape(settings.text.aboutTitle)}</h2><p>${escape(settings.text.aboutBody)}</p></section>`});
+  return page({settings,body:`<section class="hero"><div class="slide">${s.image?`<picture>${mobileHero(s.mobileImage)}<img fetchpriority="high"${responsive(s.image,'hero')} src="${escape(s.image)}" alt="${escape(s.alt||'انتخاب‌های MOTIF')}"></picture>`:''}<div class="hero-copy"><h1>${escape(s.title)}</h1><p>${escape(s.subtitle)}</p><a class="primary" href="${escape(site.targetHref(s.target))}">${escape(s.button)}</a></div></div></section><section class="section quick-measure"><h2 class="warm">${escape(settings.text.measureTitle)}</h2><form action="/collection"><div class="two-fields"><label>عرض سینهٔ لباس (سانتی‌متر)<input name="width" required inputmode="decimal"></label><label>قد لباس (سانتی‌متر)<input name="length" inputmode="decimal"></label></div><button class="primary">${escape(settings.text.measureButton)}</button></form></section><section class="section"><h2>${escape(settings.text.featuredTitle)}</h2><div class="category-covers">${(settings.covers||site.defaults.covers).map(c=>{const [first]=site.coverImages(c);return `<a class="category-cover" href="${escape(site.targetHref(c.target))}">${first?`<img loading="lazy"${responsive(first.image,'card')} src="${escape(first.image)}" alt="${escape(first.alt)}">`:""}<h3>${escape(c.label)}</h3></a>`;}).join('')}</div><nav class="breadcrumb" aria-label="دسته‌بندی اصلی">${categoryLinks(list)}</nav></section><section class="need-block"><h2>${escape(settings.text.categoriesTitle)}</h2><div class="category-grid">${settings.categories.map(c=>`<a href="${escape(site.targetHref(c.target))}">${escape(c.label)}</a>`).join('')}</div></section><section class="about"><h2>${escape(settings.text.aboutTitle)}</h2><p>${escape(settings.text.aboutBody)}</p></section>`});
 }
 function renderCollection(products,params=new URLSearchParams(),settings=site.defaults) {
   const type = catalog.collectionCategory(products, params);
