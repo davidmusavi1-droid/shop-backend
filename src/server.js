@@ -110,7 +110,14 @@ const PORT = process.env.PORT || 4000;
   }
   const listening = () => console.log(`سرور روی پورت ${PORT} اجرا شد`);
   if (smartTest) app.listen(smartTest.port, '127.0.0.1', listening);
-  else app.listen(PORT, listening);
+  else app.listen(PORT, () => {
+    listening();
+    const store = require('./lib/image-storage').createStorage();
+    if (store.configured && process.env.MOTIF_STAGING_PRIVATE !== 'true') {
+      require('./lib/display-images').warm(store,prisma,require('./lib/site-content'))
+        .catch(()=>console.warn('Display preparation incomplete; original photos retained'));
+    }
+  });
 })().catch(err=>{
   console.error('Content schema preparation failed',err.code||'UNKNOWN');
   process.exitCode=1;

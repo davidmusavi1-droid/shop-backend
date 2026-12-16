@@ -74,5 +74,23 @@
     const f=queryFilter(params),q=normalize(params.get('q')),need=params.get('need'),type=params.get('type');
     return products.filter(p=>p.isActive&&(!params.has('halfzip')||normalize([p.garmentDesign,p.title,...categoriesOf(p)].join(' ')).replace(/\s|‌/g,'').includes('نیمزیپ'))&&(!params.has('kind')||(f.kind==='pants'?p.productType==='شلوار':p.productType!=='شلوار'))&&(!need||((p.customerNeeds||[]).includes(need)||(p.uses||[]).includes(need)||(need==='پاییزه'&&(p.seasons||[]).includes('پاییز'))||(need==='مناسب سرما'&&(p.seasons||[]).includes('زمستان'))))&&(!type||categoriesOf(p).includes(type))&&['season','use','fabric','design','hood'].every(key=>{const values=params.getAll(key);return !values.length||values.every(value=>key==='season'?(p.seasons||[]).includes(value):key==='use'?(p.uses||[]).includes(value):key==='fabric'?fabricsOf(p).includes(value):key==='hood'?String(p.hasHood)===value:p.garmentDesign===value);})&&normalize([p.title,p.brand,p.modelName].join(' ')).includes(q)&&variants(p,f).length);
   }
-  return { productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
+  function displayKey(url, width) {
+    const match = /^https:\/\/images\.motifdress\.com\/motif\/products\/([a-f0-9-]{36}|[a-f0-9]{64})\.(png|jpg|webp)$/.exec(url);
+    if (!match || ![160,360,640,1200].includes(width)) return null;
+    return 'motif/display/v1/'+match[1]+'.'+match[2]+'/'+width+'.webp';
+  }
+  function displaySources(url, kind) {
+    if (!displayKey(url,160)) return null;
+    const sets = {
+      thumb:[[160],'64px'],
+      card:[[360,640],'(max-width:700px) 48vw, (max-width:1100px) 32vw, 270px'],
+      detail:[[640,1200],'(max-width:700px) 96vw, 550px'],
+      hero:[[640,1200],'(max-width:1150px) 100vw, 1112px']
+    };
+    if (!Object.hasOwn(sets,kind)) return null;
+    const [widths,sizes] = sets[kind];
+    const srcset = widths.map(w=>'https://images.motifdress.com/'+displayKey(url,w)+' '+w+'w').join(', ');
+    return {sizes,srcset};
+  }
+  return { displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
 });

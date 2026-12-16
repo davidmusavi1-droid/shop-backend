@@ -42,11 +42,59 @@ function matchPhotoBackground(img) {
   frame.querySelector('.photo-backdrop')?.remove();
   frame.insertBefore(low.canvas, img);
 }
-function picture(url,title){const box=el('div',null,'photo');if(!url){box.append(el('span','تصویر ثبت نشده'));return box;}const img=el('img');img.onload=()=>matchPhotoBackground(img);img.src=url;img.alt=title;img.loading='lazy';img.onerror=()=>box.replaceChildren(el('span','تصویر در دسترس نیست'));box.append(img);return box;}
+// Keep the original URL as the no-srcset and delivery failure fallback.
+const preparingPhotos = new Set(Array.from(document.querySelectorAll('img[data-original-only]'), i=>i.src));
+const delayedPhotos = new WeakMap();
+const nearViewport = typeof IntersectionObserver === 'undefined' ? null :
+  new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) {
+      nearViewport.unobserve(entry.target);
+      delayedPhotos.get(entry.target)?.();
+      delayedPhotos.delete(entry.target);
+    }
+  }, {rootMargin:'280px 0px'});
+
+function deliverPhoto(img,url,kind,priority='auto') {
+  const start = () => {
+    const spec = !preparingPhotos.has(url) && MotifCatalog.displaySources?.(url,kind);
+    img.fetchPriority = priority;
+    img.loading = priority==='high' ? 'eager' : 'lazy';
+    img.decoding = 'async';
+    if (spec) {
+      const failed = img.onerror;
+      img.onerror = () => {
+        img.onerror = failed;
+        preparingPhotos.add(url);
+        img.removeAttribute('srcset');
+        img.removeAttribute('sizes');
+        img.src = url;
+      };
+      img.sizes = spec.sizes;
+      img.srcset = spec.srcset;
+    }
+    img.src = url;
+  };
+  if (nearViewport && priority!=='high' && kind==='card') {
+    delayedPhotos.set(img,start);
+    nearViewport.observe(img);
+  } else start();
+}
+
+function picture(url,title,kind='card',priority='auto'){
+  const box=el('div',null,'photo');
+  if(!url){box.append(el('span','تصویر ثبت نشده'));return box;}
+  const img=el('img');
+  img.onload=()=>matchPhotoBackground(img);
+  img.alt=title;
+  img.onerror=()=>box.replaceChildren(el('span','تصویر در دسترس نیست'));
+  box.append(img);
+  deliverPhoto(img,url,kind,priority);
+  return box;
+}
 function navigate(url){history.pushState(null,'',url);route();window.scrollTo(0,0);}
 function setParam(key,value,remove=[]){remove.forEach(k=>query.delete(k));value?query.set(key,value):query.delete(key);history.replaceState(null,'','/collection'+(query.size?'?'+query:''));renderCatalog();metadata();}
 function options(id,values){const select=$(id);select.replaceChildren(select.options[0]);for(const v of [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa',{numeric:true}))){const o=el('option',v);o.value=v;select.append(o);}}
-function productCard(p,variants,featured=false){const prices=variants.map(v=>p.basePrice+v.priceDelta),v=variants[0];const a=el('a',null,'card');a.href='/products/'+encodeURIComponent(p.id)+(variants.length < available(p).length ? '#variant='+encodeURIComponent(v.id) : '');a.append(picture(safeImages([...(p.images||[]),...variants.flatMap(v=>v.itemImages||[])])[0],p.title));if(p.brand)a.append(el('span',p.brand,'tag'));a.append(el('h3',p.title));const grade=v.itemGrade||p.qualityGrade;if(grade)a.append(el('span','گرید '+MotifCatalog.gradeLetter(grade),'tag'));if(!featured)a.append(el('p',(new Set(prices).size>1?'از ':'')+money(Math.min(...prices)),'price'),el('p','سایزهای منطبق و موجود: '+[...new Set(variants.map(v=>v.size))].join(' · '),'sizes'));return a;}
+function productCard(p,variants,featured=false,priority="auto"){const prices=variants.map(v=>p.basePrice+v.priceDelta),v=variants[0];const a=el('a',null,'card');a.href='/products/'+encodeURIComponent(p.id)+(variants.length < available(p).length ? '#variant='+encodeURIComponent(v.id) : '');a.append(picture(safeImages([...(p.images||[]),...variants.flatMap(v=>v.itemImages||[])])[0],p.title,'card',priority));if(p.brand)a.append(el('span',p.brand,'tag'));a.append(el('h3',p.title));const grade=v.itemGrade||p.qualityGrade;if(grade)a.append(el('span','گرید '+MotifCatalog.gradeLetter(grade),'tag'));if(!featured)a.append(el('p',(new Set(prices).size>1?'از ':'')+money(Math.min(...prices)),'price'),el('p','سایزهای منطبق و موجود: '+[...new Set(variants.map(v=>v.size))].join(' · '),'sizes'));return a;}
 function socialLinks(root){root.replaceChildren();for(const s of content.socials.filter(s=>s.enabled)){const a=el('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';if(s.platform!=='other'){const img=el('img');img.src='/icons/'+s.platform+'.svg';img.alt='';img.width=20;img.height=20;a.append(img);}a.append(el('span',s.label));root.append(a);}}
 const coverMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 let coverSnapshot,coverTimer,coverPaused=false;
@@ -64,7 +112,7 @@ function renderCovers(){
    card.href=MotifSite.targetHref(cover.target);
    const photos=MotifSite.coverImages(cover).map(({image,alt},index)=>{
      const img=el('img',null,'category-cover-photo');
-     img.src=image;img.alt=alt;img.loading='lazy';
+     img.alt=alt;deliverPhoto(img,image,'card',index===0?'auto':'low');
      img.dataset.active=String(index===0);
      img.setAttribute('aria-hidden',String(index!==0));
      return img;
@@ -115,9 +163,9 @@ function renderContent(){
  document.querySelectorAll('.logo').forEach(n=>{n.replaceChildren();if(content.logo){const img=el('img');img.alt='MOTIF';img.src=content.logo;n.append(img);}else n.append(document.createTextNode('MOTIF'),el('span','.'));});
  $('homeCategories').replaceChildren();for(const c of content.categories){const a=el('a',c.label);a.href=MotifSite.targetHref(c.target);$('homeCategories').append(a);}
  socialLinks($('socials'));socialLinks($('contactSocials'));$('contactEmpty').hidden=content.socials.some(s=>s.enabled);
- renderCovers();
+ if(location.pathname==='/')renderCovers();
  $('featuredStatus').textContent='';
- renderHero();
+ if(location.pathname==='/')renderHero();
 }
 function renderHero(){
  let slides=content.slides.filter(s=>s.enabled);
@@ -125,7 +173,7 @@ function renderHero(){
  const snapshot=JSON.stringify(slides);if(snapshot===heroSnapshot&&$('hero').children.length)return;heroSnapshot=snapshot;
  slideIndex=Math.min(slideIndex,slides.length-1);$('hero').replaceChildren();
  const panels=slides.map((s,i)=>{const panel=el('div',null,'slide');panel.hidden=i!==slideIndex;for(const key of ['mobileX','mobileY','desktopX','desktopY'])panel.style.setProperty('--'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),s[key]+'%');
- if(s.image){const pic=el('picture');if(s.mobileImage){const source=el('source');source.media='(max-width:700px)';source.srcset=s.mobileImage;pic.append(source);}const img=el('img');img.src=s.image;img.alt=s.alt;img.fetchPriority=i===0?'high':'auto';pic.append(img);panel.append(pic);}
+ if(s.image){const pic=el('picture');if(s.mobileImage){const source=el('source');source.media='(max-width:700px)';source.srcset=MotifCatalog.displaySources?.(s.mobileImage,'hero')?.srcset||s.mobileImage;source.sizes='100vw';pic.append(source);}const img=el('img');img.alt=s.alt;if(s.mobileImage)img.addEventListener('error',()=>{pic.querySelector('source').srcset=s.mobileImage;},{once:true});pic.append(img);deliverPhoto(img,s.image,'hero',i===0?'high':'low');panel.append(pic);}
  const copy=el('div',null,'hero-copy');if(s.title)copy.append(el('h1',s.title));if(s.subtitle)copy.append(el('p',s.subtitle));if(s.button){const link=el('a',s.button,'primary');link.href=MotifSite.targetHref(s.target);copy.append(link);}if(copy.childNodes.length)panel.append(copy);$('hero').append(panel);return panel;});
  if(slides.length>1){const controls=el('div',null,'slide-controls');slides.forEach((s,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','اسلاید '+fa(i+1)+': '+s.title);b.setAttribute('aria-pressed',String(i===slideIndex));b.onclick=()=>{slideIndex=i;panels.forEach((p,j)=>p.hidden=j!==i);controls.querySelectorAll('button').forEach((x,j)=>x.setAttribute('aria-pressed',String(j===i)));};controls.append(b);});$('hero').append(controls);}
 }
@@ -137,11 +185,13 @@ const help=pants=>pants?'شلوار را با دکمهٔ بسته و بدون ک
 function measurementLabels(){const pants=$('measureKind').value==='pants';$('widthLabel').textContent=(pants?'عرض کمر روی سطح صاف':'عرض زیربغل تا زیربغل')+' (سانتی‌متر)';$('lengthLabel').textContent=(pants?'قد شلوار':'قد لباس')+' (سانتی‌متر)';$('measureHelp').textContent=help(pants);const quick=$('quickKind').value==='pants';$('quickWidthLabel').textContent=(quick?'عرض کمر روی سطح صاف':'عرض سینهٔ لباس')+' (سانتی‌متر)';$('quickLengthLabel').textContent=(quick?'قد شلوار':'قد لباس')+' (سانتی‌متر، اختیاری)';$('quickHelp').textContent=help(quick);$('quickExtra').hidden=!quick;}
 function syncControls(){for(const key of ['fabric','design','season','use','hood'])$(key).value=query.get(key)||'';for(const [id,key]of [['search','q'],['productType','type'],['size','size'],['widthMin','wmin'],['widthMax','wmax'],['lengthMin','lmin'],['lengthMax','lmax'],['resultWidth','width'],['resultLength','length'],['resultRise','rise'],['resultThigh','thigh'],['resultHem','hem']])$(id).value=query.get(key)||'';$('measureKind').value=query.get('kind')||'garment';$('resultKind').value=query.get('kind')||'garment';$('resultExtra').hidden=$('resultKind').value!=='pants';$('sort').value=query.get('sort')||'fit';renderNeeds();measurementLabels();}
 function renderCatalog(){
+ if(location.pathname!=='/collection')return;
+ if(nearViewport)for(const img of $('products').querySelectorAll('img'))nearViewport.unobserve(img);
  const f=currentFilter(),valid=f.width.valid&&f.length.valid&&Object.values(f.extra).every(b=>b.valid);$('rangeError').hidden=valid;
  const shown=MotifCatalog.filterProducts(products,query);const minPrice=p=>Math.min(...matching(p).map(v=>p.basePrice+v.priceDelta));
  const fit=p=>Math.min(...matching(p).map(v=>{const w=f.kind==='pants'?v.waistWidthCm:v.chestWidthCm,l=f.kind==='pants'?v.totalLengthCm:v.lengthCm;return (f.width.min!==null&&f.width.max!==null?Math.abs(w-(f.width.min+f.width.max)/2):0)+(f.length.min!==null&&f.length.max!==null?Math.abs(l-(f.length.min+f.length.max)/2):0);}));
  if(query.get('sort')==='price')shown.sort((a,b)=>minPrice(a)-minPrice(b));else if((query.get('sort')||'fit')==='fit')shown.sort((a,b)=>fit(a)-fit(b));
- $('products').replaceChildren(...shown.map(p=>productCard(p,matching(p))));$('count').textContent=fa(shown.length)+' محصول';$('catalogStatus').hidden=!!shown.length;$('catalogStatus').textContent=loaded?(!valid?'بازهٔ اندازه را اصلاح کن.':products.length?'محصولی با این انتخاب پیدا نشد؛ اندازه‌ها یا فیلترها را تغییر بده.':'فعلاً محصول موجودی در مجموعه نیست.'):'در حال دریافت مجموعه…';
+ $('products').replaceChildren(...shown.map((p,i)=>productCard(p,matching(p),false,i<4?'high':'low')));$('count').textContent=fa(shown.length)+' محصول';$('catalogStatus').hidden=!!shown.length;$('catalogStatus').textContent=loaded?(!valid?'بازهٔ اندازه را اصلاح کن.':products.length?'محصولی با این انتخاب پیدا نشد؛ اندازه‌ها یا فیلترها را تغییر بده.':'فعلاً محصول موجودی در مجموعه نیست.'):'در حال دریافت مجموعه…';
  $('collectionTitle').textContent=(query.has('width')||query.has('length'))?'نزدیک به اندازه‌های تو.':query.get('need')||query.get('type')||'انتخاب‌های MOTIF';
  $('selectedMeasures').textContent=[query.get('width')?'عرض '+query.get('width')+' سانتی‌متر':'',query.get('length')?'قد '+query.get('length')+' سانتی‌متر':'',...['rise','thigh','hem'].map((k,i)=>query.get(k)?['فاق','عرض ران','عرض دمپا'][i]+' '+query.get(k)+' سانتی‌متر':'')].filter(Boolean).join(' · ')||'با اندازهٔ لباس مناسب خودت جست‌وجو کن.';
 }
@@ -154,24 +204,24 @@ const measurements=[['chestWidthCm','عرض سینه'],['lengthCm','قد لبا�
 function fact(root,label,value){if(value==null||value==='')return;const row=el('div',null,'fact');row.append(el('span',label),el('span',value));root.append(row);}
 function renderDetail(p,preferredId){
  const stocked=available(p),soldOut=!stocked.length;
- const root=$('detail');root.replaceChildren();const gallery=el('div'),main=el('div',null,'main-photo'),thumbs=el('div',null,'thumbs'),zoom=el('button','بزرگ‌نمایی','text-button');zoom.type='button';zoom.setAttribute('aria-pressed','false');zoom.onclick=()=>{const active=main.classList.toggle('zoom');zoom.setAttribute('aria-pressed',String(active));};gallery.append(main,thumbs,zoom);
+ const root=$('detail');root.replaceChildren();const gallery=el('div'),main=el('div',null,'main-photo'),thumbs=el('div',null,'thumbs'),zoom=el('button','بزرگ‌نمایی','text-button');zoom.type='button';zoom.setAttribute('aria-pressed','false');zoom.onclick=()=>{const active=main.classList.toggle('zoom');zoom.setAttribute('aria-pressed',String(active));const img=main.querySelector('img');if(active&&img?.srcset){img.removeAttribute('srcset');img.removeAttribute('sizes');}};gallery.append(main,thumbs,zoom);
  const info=el('div'),brand=el('p',null,'tag');brand.dir='ltr';brand.style.textAlign='right';brand.textContent=[p.brand,'MOTIF SELECTION'].filter(Boolean).join(' / ');info.append(brand,el('h1',p.title));if(p.modelName)info.append(el('p',p.modelName,'tag'));if(p.description)info.append(el('p',p.description,'copy'));const matchNote=el('p',null,'match-note'),price=el('p',null,'price');price.setAttribute('aria-live','polite');info.append(matchNote,price,el('h3',soldOut?'ناموجود':'سایز و آیتم موجود'));const choices=el('div',null,'choices'),facts=el('div',null,'facts');info.append(choices,facts);
  const buttons=[],buy=el('button',soldOut?'ناموجود':'افزودن به سبد','primary full'),status=el('p',null,'notice');status.hidden=true;let selected;
  function select(v){selected=v;main.classList.remove('zoom');zoom.setAttribute('aria-pressed','false');status.hidden=true;const f=currentFilter(),active=!!f.size||[f.width.min,f.width.max,f.length.min,f.length.max].some(n=>n!==null);matchNote.textContent=!soldOut&&active&&!matching(p).some(item=>item.id===v.id)?'این آیتم با فیلتر اندازهٔ انتخابی شما منطبق نیست.':'';buttons.forEach(([b,item])=>b.setAttribute('aria-pressed',String(item.id===v.id)));price.textContent=money(p.basePrice+v.priceDelta);facts.replaceChildren();fact(facts,'موجودی',fa(v.stock)+' عدد');fact(facts,'گرید',MotifCatalog.gradeLetter(v.itemGrade||p.qualityGrade)||'ثبت نشده');
  const quality=el('details',null,'quality-guide');quality.append(el('summary','برای آشنایی با گریدهای کیفیت، راهنما را باز کنید.'));for(const [g,title,text]of MotifCatalog.qualityGrades)quality.append(el('h4',MotifCatalog.gradeLetter(g)+' — '+title),el('p',text));facts.append(quality);
- const condition=el('section',null,'condition-details');condition.append(el('h3','جزئیات وضعیت محصول'));for(const text of [...new Set([p.condition,v.itemCondition,p.defect,v.itemDefect].filter(Boolean))])condition.append(el('p',text,'copy'));const defectGallery=el('div',null,'defect-gallery');for(const src of safeImages([...(p.defectImages||[]),...(v.itemDefectImages||[])])){const link=el('a');link.href=src;link.target='_blank';link.rel='noopener noreferrer';link.append(picture(src,'جزئیات ایراد '+p.title));defectGallery.append(link);}condition.append(defectGallery);facts.append(condition);
+ const condition=el('section',null,'condition-details');condition.append(el('h3','جزئیات وضعیت محصول'));for(const text of [...new Set([p.condition,v.itemCondition,p.defect,v.itemDefect].filter(Boolean))])condition.append(el('p',text,'copy'));const defectGallery=el('div',null,'defect-gallery');for(const src of safeImages([...(p.defectImages||[]),...(v.itemDefectImages||[])])){const link=el('a');link.href=src;link.target='_blank';link.rel='noopener noreferrer';link.append(picture(src,'جزئیات ایراد '+p.title,'original'));defectGallery.append(link);}condition.append(defectGallery);facts.append(condition);
  for(const [label,value]of [['دسته‌بندی اصلی',MotifCatalog.categoriesOf(p).join('، ')],['جنس پارچه',MotifCatalog.fabricsOf(p).join('، ')],['مدل و طراحی',p.garmentDesign],['کلاه',p.hasHood==null?'نامشخص':p.hasHood?'دارد':'ندارد'],['فصل',(p.seasons||[]).join('، ')],['کاربرد',(p.uses||[]).join('، ')],['فناوری مستند',p.technologyVerified?p.fabricTechnology:null],['توضیح جنس',p.fabricNote]])fact(facts,label,value);
  let measured=false;for(const [key,label]of measurements)if(typeof v[key]==='number'&&v[key]>0){fact(facts,label,fa(v[key])+' سانتی‌متر');measured=true;}if(!measured)fact(facts,'اندازه‌های واقعی','هنوز ثبت نشده');
  const images=safeImages([...(v.itemImages||[]),...(p.images||[])]);thumbs.replaceChildren();let imageIndex=0;
- function show(i){imageIndex=i;main.replaceChildren(picture(images[i],p.title));thumbs.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));}
- images.forEach((src,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','نمایش تصویر '+(i+1));const img=el('img');img.onload=()=>matchPhotoBackground(img);img.src=src;img.alt='تصویر '+(i+1);img.onerror=()=>{b.disabled=true;};b.append(img);b.onclick=()=>show(i);thumbs.append(b);});show(0);
+ function show(i){imageIndex=i;main.classList.remove('zoom');zoom.setAttribute('aria-pressed','false');main.replaceChildren(picture(images[i],p.title,'detail','high'));thumbs.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));}
+ images.forEach((src,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','نمایش تصویر '+(i+1));const img=el('img');img.onload=()=>matchPhotoBackground(img);img.alt='تصویر '+(i+1);img.onerror=()=>{b.disabled=true;};deliverPhoto(img,src,'thumb');b.append(img);b.onclick=()=>show(i);thumbs.append(b);});show(0);
  let start;main.ontouchstart=e=>{start=e.changedTouches[0].clientX;};main.ontouchend=e=>{if(start===undefined)return;const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>45&&images.length>1)show((imageIndex+(dx>0?1:-1)+images.length)%images.length);start=undefined;};
  }
  for(const v of p.variants){const b=el('button',v.size+' · '+v.color+(v.stock>0?'':' · ناموجود'));b.type='button';b.disabled=v.stock<=0;b.onclick=()=>select(v);buttons.push([b,v]);choices.append(b);}
  // Prefer an explicit deep link when available; filter-origin links point to matching items.
  const initial=stocked.find(v=>v.id===preferredId)||matching(p)[0]||stocked[0]||p.variants[0];
  if(initial)select(initial);
- else main.append(picture(safeImages(p.images||[])[0],p.title));
+ else main.append(picture(safeImages(p.images||[])[0],p.title,'detail','high'));
  const identity=[['identityOrigin','خاستگاه'],['identityHistory','تاریخچه'],['identityPurpose','هدف طراحی'],['identityUseCases','کاربردها'],['identityDesign','جزئیات طراحی'],['identityTechnical','ویژگی‌های فنی'],['identitySources','منابع']].filter(([key])=>p[key]);
  if(identity.length){const details=el('details');details.append(el('summary','هویت و کاربرد محصول'));for(const [key,label]of identity)details.append(el('h3',label),el('p',p[key],'copy'));info.append(details);}
  const guide=el('details');guide.append(el('summary','چطور اندازه‌ها را مقایسه کنم؟'),el('p',help(currentFilter().kind==='pants')));info.append(guide);
@@ -201,7 +251,7 @@ async function renderCart(){if(shippingQuote && shippingQuote.body!==shippingPay
  }));
  if(ticket!==requestId||location.pathname!=='/cart')return;
  for(const line of cartLines){const p=productsById.get(line.productId);
- const v=p?.variants.find(v=>v.id===line.variantId);const row=el('div',null,'cart-row');if(p&&v&&p.isActive&&v.stock>=line.quantity){row.append(picture(safeImages([...(v.itemImages||[]),...(p.images||[])])[0],p.title));const copy=el('div'),a=el('a',p.title);a.href='/products/'+encodeURIComponent(p.id)+'?variant='+encodeURIComponent(v.id);copy.append(a,el('p',v.size+' · '+fa(line.quantity)+' عدد'),el('p','گرید '+(MotifCatalog.gradeLetter(v.itemGrade||p.qualityGrade)||'ثبت نشده')),el('p',money(p.basePrice+v.priceDelta)+(line.quantity>1?' برای هر عدد':''),'price'));row.append(copy);total+=(p.basePrice+v.priceDelta)*line.quantity;confirmed++;}else {row.classList.add('cart-row--text');row.append(el('p',(p?.title||'محصول')+' — موجودی یا قیمت قابل تأیید نیست؛ این مورد را حذف یا دوباره بررسی کن.'));}
+ const v=p?.variants.find(v=>v.id===line.variantId);const row=el('div',null,'cart-row');if(p&&v&&p.isActive&&v.stock>=line.quantity){row.append(picture(safeImages([...(v.itemImages||[]),...(p.images||[])])[0],p.title,'thumb'));const copy=el('div'),a=el('a',p.title);a.href='/products/'+encodeURIComponent(p.id)+'?variant='+encodeURIComponent(v.id);copy.append(a,el('p',v.size+' · '+fa(line.quantity)+' عدد'),el('p','گرید '+(MotifCatalog.gradeLetter(v.itemGrade||p.qualityGrade)||'ثبت نشده')),el('p',money(p.basePrice+v.priceDelta)+(line.quantity>1?' برای هر عدد':''),'price'));row.append(copy);total+=(p.basePrice+v.priceDelta)*line.quantity;confirmed++;}else {row.classList.add('cart-row--text');row.append(el('p',(p?.title||'محصول')+' — موجودی یا قیمت قابل تأیید نیست؛ این مورد را حذف یا دوباره بررسی کن.'));}
  const remove=el('button','حذف');remove.onclick=()=>{cart=cart.filter(x=>x.variantId!==line.variantId);saveCart();renderCart();};row.append(remove);rows.push(row);}
  if(ticket!==requestId||location.pathname!=='/cart')return;$('cartItems').replaceChildren(...(rows.length?rows:[el('p','سبد انتخاب‌ها خالی است.')]));$('cartTotal').textContent='جمع اقلام قابل تأیید: '+money(total);
  cartNetGoodsTotal=confirmed>0&&confirmed===cartLines.length?total:0;
@@ -251,7 +301,7 @@ async function route(){
  }
  const ticket=++requestId,match=location.pathname.match(/^\/products\/([^/]+)\/?$/);if(location.pathname==='/collection')query=new URLSearchParams(location.search);
  $('app').hidden=false;for(const id of ['homepage','catalog','product','cart','contact','trackingPage','accountPage'])$(id).hidden=true;if($('serverContent'))$('serverContent').hidden=true;
- if(!match){const id=location.pathname==='/collection'?'catalog':location.pathname==='/cart'?'cart':location.pathname==='/contact'?'contact':location.pathname==='/tracking'?'trackingPage':location.pathname==='/account'?'accountPage':'homepage';$(id).hidden=false;if(id==='accountPage')document.dispatchEvent(new Event('motif-account-open'));if(id==='trackingPage')$('order-tracking').open=true;if(id==='catalog'){syncControls();renderCatalog();}if(id==='cart'){renderCart();if(location.hash==='#order-tracking'){$('order-tracking').open=true;$('order-tracking').scrollIntoView({block:'start'});}}metadata();return;}
+ if(!match){const id=location.pathname==='/collection'?'catalog':location.pathname==='/cart'?'cart':location.pathname==='/contact'?'contact':location.pathname==='/tracking'?'trackingPage':location.pathname==='/account'?'accountPage':'homepage';$(id).hidden=false;if(id==='homepage'){renderCovers();renderHero();}if(id==='accountPage')document.dispatchEvent(new Event('motif-account-open'));if(id==='trackingPage')$('order-tracking').open=true;if(id==='catalog'){syncControls();renderCatalog();}if(id==='cart'){renderCart();if(location.hash==='#order-tracking'){$('order-tracking').open=true;$('order-tracking').scrollIntoView({block:'start'});}}metadata();return;}
  $('product').hidden=false;$('detail').hidden=true;$('detailRetry').hidden=true;$('productStatus').hidden=false;$('productStatus').textContent='در حال دریافت مشخصات…';document.querySelector('.back').href=returnUrl;
  try{const r=await fetch('/api/products/'+encodeURIComponent(decodeURIComponent(match[1])),{cache:'no-store'});if(ticket!==requestId)return;if(r.status===404){$('productStatus').textContent='این محصول دیگر موجود یا قابل نمایش نیست.';return;}if(!r.ok)throw Error();const p=await r.json();if(ticket!==requestId)return;
  if(recoveredPilotOrder?.items.some(item=>item.productId===p.id)){
