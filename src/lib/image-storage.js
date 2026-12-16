@@ -49,14 +49,28 @@ function createStorage(env = process.env, makeClient = options => new S3Client(o
         return true;
       } catch (err) {
         if (err.$metadata?.httpStatusCode === 404 || err.name === 'NotFound') return false;
+        // Missing objects may return 403 when the client lacks ListBucket.
+        // Do not infer absence or request extra permissions. Probe the public
+        // derivative and only use conditional creation if still uncertain.
+        if (err.$metadata?.httpStatusCode === 403) {
+          const preview = await fetch(config.publicUrl+'/'+Key, {
+            method:'HEAD',redirect:'error',signal:AbortSignal.timeout(8000)
+          });
+          if (preview.ok) return true;
+          if ([403,404].includes(preview.status)) return false;
+        }
         throw err;
       }
     },
     async writeDisplay(Key, Body) {
-      if (!Key.startsWith('motif/display/v1/')) throw Error('Invalid display key');
-      await client.send(new PutObjectCommand({ Bucket:config.bucket,Key,Body,ContentType:'image/webp',
+      if (!Key.startsWith('motif/products/display/v2/')) throw Error('Invalid display key');
+      try {
+        await client.send(new PutObjectCommand({ Bucket:config.bucket,Key,Body,IfNoneMatch:'*',ContentType:'image/webp',
         ContentLength:Body.length,CacheControl:'public, max-age=31536000, immutable' }),
-        {abortSignal:AbortSignal.timeout(30000)});
+          {abortSignal:AbortSignal.timeout(30000)});
+      } catch (err) {
+        if (err.$metadata?.httpStatusCode !== 412) throw err;
+      }
     },
     async read(url, maxBytes) {
       const key = keyFor(url);
