@@ -23,7 +23,7 @@ test('backfill preserves originals, deduplicates jobs and resumes safely',async(
     async read(){reads++;return source;},
     async writeDisplay(k,bytes){
       if(fail&&k.endsWith('/360.webp'))throw Error('simulated');
-      assert.ok(k.startsWith('motif/display/v1/'));
+      assert.ok(k.startsWith('motif/products/display/v2/'));
       const m=await sharp(bytes).metadata();
       assert.equal(m.format,'webp');assert.equal(m.height,m.width*2);assert.ok(m.width<=400);
       writes.push(k);
@@ -41,6 +41,21 @@ test('backfill preserves originals, deduplicates jobs and resumes safely',async(
   await warm(provider,{product:{findMany:async()=>[{images:[url],variants:[]}]}},
     {published:async()=>({slides:[],covers:[]})});
   assert.equal(reads,2);
+  assert.ok(ready.has(url));
+  ready.clear();
+});
+test('an unreadable bucket listing does not require new privileges to read a public product',async t=>{
+  const bytes=await sharp({create:{width:20,height:20,channels:3,background:'white'}}).png().toBuffer();
+  const fetchStub=t.mock.method(global,'fetch',async (target,options)=>{
+    assert.equal(target,url);
+    assert.equal(options.redirect,'error');
+    return new Response(bytes);
+  });
+  const provider={canRead:u=>u===url,displayExists:async()=>false,
+    read:async()=>{throw Object.assign(Error(),{$metadata:{httpStatusCode:403}});},
+    writeDisplay:async key=>assert.ok(key.startsWith('motif/products/display/v2/'))};
+  await ensure(provider,url);
+  assert.equal(fetchStub.mock.callCount(),1);
   assert.ok(ready.has(url));
   ready.clear();
 });
