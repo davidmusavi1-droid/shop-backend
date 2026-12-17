@@ -29,7 +29,7 @@ router.get('/products/:id',async(req,res)=>{
   }catch(err){console.error('Product rendering failed');res.status(503).type('html').send(view.errorPage('دریافت محصول موقتاً ممکن نیست'));}
 });
 router.get('/collection',async(req,res)=>{
-  res.set('Cache-Control','no-store');try{const [products,settings]=await Promise.all([prisma.product.findMany(query),content.published()]);res.type('html').send(view.renderCollection(products,new URL(req.originalUrl, view.ORIGIN).searchParams,settings));}
+  res.set('Cache-Control','no-store');try{const [products,settings]=await Promise.all([prisma.product.findMany(query),content.published()]);res.type('html').send(view.renderCollection(await require('../lib/showcase').ordered(prisma,products),new URL(req.originalUrl, view.ORIGIN).searchParams,settings));}
   catch{res.status(503).type('html').send(view.errorPage('دریافت مجموعه موقتاً ممکن نیست'));}
 });
 for(const name of ['cart','contact','account','tracking'])router.get('/'+name,async(req,res)=>{res.set('Cache-Control','no-store');try{res.type('html').send(view.renderUtility(name,await content.published()));}catch{res.status(503).type('html').send(view.errorPage('صفحه موقتاً در دسترس نیست'));}});
