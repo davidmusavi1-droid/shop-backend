@@ -36,6 +36,9 @@ app.get('/health', async (req, res) => {
   try { await contentSchema.ready(prisma);res.json({ok:true,contentReady:true}); }
   catch { res.status(503).json({ok:false,contentReady:false}); }
 });
+app.get('/media/products/:file/:size', require('./lib/photo-delivery')(
+  require('./lib/image-storage').createStorage()
+));
 app.use(require('./routes/storefront'));
 app.use(express.static('public', { setHeaders(res, path) {
   if (path.endsWith('/admin.html')) {
