@@ -358,7 +358,7 @@ router.get('/', async (req, res, next) => {
       orderBy: { createdAt: 'desc' },
     });
 
-    res.json(products);
+    res.json(await require('../lib/showcase').ordered(prisma,products));
   } catch (err) {
     next(err);
   }
