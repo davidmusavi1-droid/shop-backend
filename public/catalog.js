@@ -77,7 +77,7 @@
   function displayKey(url, width) {
     const match = /^https:\/\/images\.motifdress\.com\/motif\/products\/([a-f0-9-]{36}|[a-f0-9]{64})\.(png|jpg|webp)$/.exec(url);
     if (!match || ![160,360,640,1200].includes(width)) return null;
-    return 'motif/display/v1/'+match[1]+'.'+match[2]+'/'+width+'.webp';
+    return 'motif/products/display/v2/'+match[1]+'.'+match[2]+'/'+width+'.webp';
   }
   function displaySources(url, kind) {
     if (!displayKey(url,160)) return null;
