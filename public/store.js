@@ -54,12 +54,49 @@ const nearViewport = typeof IntersectionObserver === 'undefined' ? null :
     }
   }, {rootMargin:'280px 0px'});
 
+let preferShopUntil = 0;
+function productPhoto(img,url,spec) {
+  const direct = spec.srcset;
+  const shop = direct.replaceAll('https://images.motifdress.com/motif/products/display/v2/','/media/products/');
+  const routes = Date.now()<preferShopUntil ? [shop,direct,shop] : [direct,shop,shop];
+  const loaded = img.onload, failed = img.onerror;
+  let timer, attempt = 0;
+  img.dataset.fullPhoto = url;
+  img.sizes = spec.sizes;
+  if (nearViewport) img.loading = 'eager'; // Cards start only inside the viewport observer.
+  function request() {
+    let source = routes[attempt++];
+    if (attempt===3) source = source.replaceAll('.webp ','.webp?retry=1 ');
+    function retry() {
+      clearTimeout(timer);
+      img.onerror = null;
+      if (!img.isConnected) return;
+      if (source===direct) preferShopUntil = Date.now()+60000;
+      if (attempt===routes.length) return failed?.call(img);
+      if (attempt===2) request();
+      else timer = setTimeout(()=>{ if(img.isConnected) request(); },650);
+    }
+    img.onload = function() {
+      clearTimeout(timer);
+      img.onerror = null;
+      loaded?.call(img);
+    };
+    img.onerror = retry;
+    img.srcset = source;
+    img.src = source.split(' ')[0];
+    if (attempt===1) timer = setTimeout(retry,source===direct?2800:8000);
+    else if (attempt===2 && source===direct) timer = setTimeout(retry,3500);
+  }
+  request();
+}
+
 function deliverPhoto(img,url,kind,priority='auto') {
   const start = () => {
     const spec = !preparingPhotos.has(url) && MotifCatalog.displaySources?.(url,kind);
     img.fetchPriority = priority;
     img.loading = priority==='high' ? 'eager' : 'lazy';
     img.decoding = 'async';
+    if (spec && kind!=='hero') return productPhoto(img,url,spec);
     if (spec) {
       const failed = img.onerror;
       img.onerror = () => {
@@ -248,9 +285,18 @@ function enablePhotoZoom(main,button) {
     button.textContent=on?'خروج از بزرگ‌نمایی':'بزرگ‌نمایی';
     drag=null;
     if(on&&e)follow(e);else position(50,50);
-    if(on&&img.srcset){
-      img.removeAttribute('srcset');
-      img.removeAttribute('sizes');
+    if(on && img.dataset.fullPhoto && img.naturalWidth && !img.dataset.zoomRequested){
+      // Keep the working preview visible until the original has decoded.
+      img.dataset.zoomRequested='1';
+      const original=new Image();
+      original.onload=()=>{
+        if(!img.isConnected || !active()) { delete img.dataset.zoomRequested; return; }
+        img.src=original.src;
+        img.removeAttribute('srcset');
+        img.removeAttribute('sizes');
+      };
+      original.onerror=()=>{delete img.dataset.zoomRequested;};
+      original.src=img.dataset.fullPhoto;
     }
   }
   main.title='برای بزرگ‌نمایی روی عکس بزنید';
@@ -304,7 +350,7 @@ function renderDetail(p,preferredId){
  let measured=false;for(const [key,label]of measurements)if(typeof v[key]==='number'&&v[key]>0){fact(facts,label,fa(v[key])+' سانتی‌متر');measured=true;}if(!measured)fact(facts,'اندازه‌های واقعی','هنوز ثبت نشده');
  const images=safeImages([...(v.itemImages||[]),...(p.images||[])]);thumbs.replaceChildren();let imageIndex=0;
  function show(i){imageIndex=i;resetZoom();main.replaceChildren(picture(images[i],p.title,'detail','high'));thumbs.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));}
- images.forEach((src,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','نمایش تصویر '+(i+1));const img=el('img');img.onload=()=>matchPhotoBackground(img);img.alt='تصویر '+(i+1);img.onerror=()=>{b.disabled=true;};deliverPhoto(img,src,'thumb');b.append(img);b.onclick=()=>show(i);thumbs.append(b);});show(0);
+ images.forEach((src,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','نمایش تصویر '+(i+1));const img=el('img');img.onload=()=>matchPhotoBackground(img);img.alt='تصویر '+(i+1);deliverPhoto(img,src,'thumb');b.append(img);b.onclick=()=>show(i);thumbs.append(b);});show(0);
  let start;main.ontouchstart=e=>{start=main.classList.contains('zoom')||e.touches.length!==1?undefined:e.changedTouches[0].clientX;};main.ontouchend=e=>{if(start===undefined||main.classList.contains('zoom'))return;const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>45&&images.length>1)show((imageIndex+(dx>0?1:-1)+images.length)%images.length);start=undefined;};
  }
  for(const v of p.variants){const b=el('button',v.size+' · '+v.color+(v.stock>0?'':' · ناموجود'));b.type='button';b.disabled=v.stock<=0;b.onclick=()=>select(v);buttons.push([b,v]);choices.append(b);}
