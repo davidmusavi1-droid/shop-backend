@@ -62,17 +62,32 @@
     const widthKey = filter.kind === 'pants' ? 'waistWidthCm' : 'chestWidthCm';
     const lengthKey = filter.kind === 'pants' ? 'totalLengthCm' : 'lengthCm';
     return (product.variants || []).filter(v => v.stock > 0 &&
+      (!filter.grades?.length || filter.grades.includes(v.itemGrade || product.qualityGrade)) &&
       (!filter.size || v.size === filter.size) && within(v[widthKey], filter.width) && within(v[lengthKey], filter.length) && Object.entries(filter.extra||{}).every(([key,bounds])=>within(v[key],bounds)));
   }
   function queryFilter(params) {
     const exact=(key,tolerance)=>{const n=number(params.get(key));return n===null?null:Number.isNaN(n)?{min:NaN,max:NaN,valid:false}:{min:Math.max(0.1,n-tolerance),max:n+tolerance,valid:true};};
     const extra={};if(params.get('kind')==='pants')for(const [key,field] of [['rise','riseCm'],['thigh','thighWidthCm'],['hem','hemWidthCm']])extra[field]=exact(key,2)||range(null,null);
-    return {extra,kind:params.get('kind')==='pants'?'pants':'garment',size:params.get('size')||'',width:exact('width',2)||range(params.get('wmin'),params.get('wmax')),length:exact('length',3)||range(params.get('lmin'),params.get('lmax'))};
+    const grades=qualityGrades.map(([g])=>g).filter(g=>params.getAll('grade').includes(g));
+    return {grades,extra,kind:params.get('kind')==='pants'?'pants':'garment',size:params.get('size')||'',width:exact('width',2)||range(params.get('wmin'),params.get('wmax')),length:exact('length',3)||range(params.get('lmin'),params.get('lmax'))};
   }
   const normalize=s=>String(s||'').replace(/ي/g,'ی').replace(/ك/g,'ک').toLocaleLowerCase().trim();
   function filterProducts(products,params) {
     const f=queryFilter(params),q=normalize(params.get('q')),need=params.get('need'),type=params.get('type');
-    return products.filter(p=>p.isActive&&(!params.has('halfzip')||normalize([p.garmentDesign,p.title,...categoriesOf(p)].join(' ')).replace(/\s|‌/g,'').includes('نیمزیپ'))&&(!params.has('kind')||(f.kind==='pants'?p.productType==='شلوار':p.productType!=='شلوار'))&&(!need||((p.customerNeeds||[]).includes(need)||(p.uses||[]).includes(need)||(need==='پاییزه'&&(p.seasons||[]).includes('پاییز'))||(need==='مناسب سرما'&&(p.seasons||[]).includes('زمستان'))))&&(!type||categoriesOf(p).includes(type))&&['season','use','fabric','design','hood'].every(key=>{const values=params.getAll(key);return !values.length||values.every(value=>key==='season'?(p.seasons||[]).includes(value):key==='use'?(p.uses||[]).includes(value):key==='fabric'?fabricsOf(p).includes(value):key==='hood'?String(p.hasHood)===value:p.garmentDesign===value);})&&normalize([p.title,p.brand,p.modelName].join(' ')).includes(q)&&variants(p,f).length);
+    const shown=products.filter(p=>p.isActive&&(!params.has('halfzip')||normalize([p.garmentDesign,p.title,...categoriesOf(p)].join(' ')).replace(/\s|‌/g,'').includes('نیمزیپ'))&&(!params.has('kind')||(f.kind==='pants'?p.productType==='شلوار':p.productType!=='شلوار'))&&(!need||((p.customerNeeds||[]).includes(need)||(p.uses||[]).includes(need)||(need==='پاییزه'&&(p.seasons||[]).includes('پاییز'))||(need==='مناسب سرما'&&(p.seasons||[]).includes('زمستان'))))&&(!type||categoriesOf(p).includes(type))&&['season','use','fabric','design','hood'].every(key=>{const values=params.getAll(key);return !values.length||values.every(value=>key==='season'?(p.seasons||[]).includes(value):key==='use'?(p.uses||[]).includes(value):key==='fabric'?fabricsOf(p).includes(value):key==='hood'?String(p.hasHood)===value:p.garmentDesign===value);})&&normalize([p.title,p.brand,p.modelName].join(' ')).includes(q)&&variants(p,f).length);
+    const sort=params.get('sort')||defaultSort(params);
+    if(sort==='new') return shown.sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+    if(sort!=='price' && sort!=='fit') return shown;
+    const scores=new Map(shown.map(p=>[p,Math.min(...variants(p,f).map(v=>{
+      if(sort==='price')return p.basePrice+v.priceDelta;
+      const pants=f.kind==='pants';
+      const distance=(value,r)=>r.min!==null&&r.max!==null?Math.abs(value-(r.min+r.max)/2):0;
+      return distance(pants?v.waistWidthCm:v.chestWidthCm,f.width)+distance(pants?v.totalLengthCm:v.lengthCm,f.length);
+    }))]));
+    return shown.sort((a,b)=>scores.get(a)-scores.get(b));
+  }
+  function defaultSort(params) {
+    return ['width','length','wmin','wmax','lmin','lmax'].some(k=>params.has(k))?'fit':'showcase';
   }
   function displayKey(url, width) {
     const match = /^https:\/\/images\.motifdress\.com\/motif\/products\/([a-f0-9-]{36}|[a-f0-9]{64})\.(png|jpg|webp)$/.exec(url);
@@ -92,5 +107,5 @@
     const srcset = widths.map(w=>'https://images.motifdress.com/'+displayKey(url,w)+' '+w+'w').join(', ');
     return {sizes,srcset};
   }
-  return { displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
+  return { defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
 });

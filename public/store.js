@@ -94,7 +94,11 @@ function picture(url,title,kind='card',priority='auto'){
 function navigate(url){history.pushState(null,'',url);route();window.scrollTo(0,0);}
 function setParam(key,value,remove=[]){remove.forEach(k=>query.delete(k));value?query.set(key,value):query.delete(key);history.replaceState(null,'','/collection'+(query.size?'?'+query:''));renderCatalog();metadata();}
 function options(id,values){const select=$(id);select.replaceChildren(select.options[0]);for(const v of [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa',{numeric:true}))){const o=el('option',v);o.value=v;select.append(o);}}
-function productCard(p,variants,featured=false,priority="auto"){const prices=variants.map(v=>p.basePrice+v.priceDelta),v=variants[0];const a=el('a',null,'card');a.href='/products/'+encodeURIComponent(p.id)+(variants.length < available(p).length ? '#variant='+encodeURIComponent(v.id) : '');a.append(picture(safeImages([...(p.images||[]),...variants.flatMap(v=>v.itemImages||[])])[0],p.title,'card',priority));if(p.brand)a.append(el('span',p.brand,'tag'));a.append(el('h3',p.title));const grade=v.itemGrade||p.qualityGrade;if(grade)a.append(el('span','گرید '+MotifCatalog.gradeLetter(grade),'tag'));if(!featured)a.append(el('p',(new Set(prices).size>1?'از ':'')+money(Math.min(...prices)),'price'),el('p','سایزهای منطبق و موجود: '+[...new Set(variants.map(v=>v.size))].join(' · '),'sizes'));return a;}
+function productCard(p,variants,featured=false,priority="auto"){const prices=variants.map(v=>p.basePrice+v.priceDelta),v=variants[0];const a=el('a',null,'card');a.href='/products/'+encodeURIComponent(p.id)+(variants.length < available(p).length ? '#variant='+encodeURIComponent(v.id) : '');a.append(picture(safeImages([...(p.images||[]),...variants.flatMap(v=>v.itemImages||[])])[0],p.title,'card',priority));if(p.brand)a.append(el('span',p.brand,'tag'));a.append(el('h3',p.title));const grades=[...new Set(variants.map(x=>x.itemGrade||p.qualityGrade).filter(Boolean))];if(grades.length){
+ const label=el('span','گرید ','tag');
+ grades.forEach((g,i)=>{if(i)label.append('، ');const code=el('bdi',MotifCatalog.gradeLetter(g));code.dir='ltr';label.append(code);});
+ a.append(label);
+}if(!featured)a.append(el('p',(new Set(prices).size>1?'از ':'')+money(Math.min(...prices)),'price'),el('p','سایزهای منطبق و موجود: '+[...new Set(variants.map(v=>v.size))].join(' · '),'sizes'));return a;}
 function socialLinks(root){root.replaceChildren();for(const s of content.socials.filter(s=>s.enabled)){const a=el('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';if(s.platform!=='other'){const img=el('img');img.src='/icons/'+s.platform+'.svg';img.alt='';img.width=20;img.height=20;a.append(img);}a.append(el('span',s.label));root.append(a);}}
 const coverMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 let coverSnapshot,coverTimer,coverPaused=false;
@@ -183,14 +187,35 @@ function renderTypes(){for(const [id,values]of [['fabric',products.flatMap(Motif
 function quickSizes(){const old=$('quickSize').value,pants=$('quickKind').value==='pants';options('quickSize',products.filter(p=>pants?p.productType==='شلوار':p.productType!=='شلوار').flatMap(p=>available(p).map(v=>v.size)));if([...$('quickSize').options].some(o=>o.value===old))$('quickSize').value=old;}
 const help=pants=>pants?'شلوار را با دکمهٔ بسته و بدون کشش روی سطح صاف پهن کن. فاصلهٔ مستقیم دو سر کمر را اندازه بگیر؛ این عدد دور کمر نیست. قد را از بالای کمر تا دمپا بگیر.':'یک لباس مناسب خودت را صاف پهن کن؛ فاصلهٔ زیر بغل تا زیر بغل و قد از سرشانه تا پایین را اندازه بگیر. این‌ها اندازهٔ لباس‌اند، نه دور بدن.';
 function measurementLabels(){const pants=$('measureKind').value==='pants';$('widthLabel').textContent=(pants?'عرض کمر روی سطح صاف':'عرض زیربغل تا زیربغل')+' (سانتی‌متر)';$('lengthLabel').textContent=(pants?'قد شلوار':'قد لباس')+' (سانتی‌متر)';$('measureHelp').textContent=help(pants);const quick=$('quickKind').value==='pants';$('quickWidthLabel').textContent=(quick?'عرض کمر روی سطح صاف':'عرض سینهٔ لباس')+' (سانتی‌متر)';$('quickLengthLabel').textContent=(quick?'قد شلوار':'قد لباس')+' (سانتی‌متر، اختیاری)';$('quickHelp').textContent=help(quick);$('quickExtra').hidden=!quick;}
-function syncControls(){for(const key of ['fabric','design','season','use','hood'])$(key).value=query.get(key)||'';for(const [id,key]of [['search','q'],['productType','type'],['size','size'],['widthMin','wmin'],['widthMax','wmax'],['lengthMin','lmin'],['lengthMax','lmax'],['resultWidth','width'],['resultLength','length'],['resultRise','rise'],['resultThigh','thigh'],['resultHem','hem']])$(id).value=query.get(key)||'';$('measureKind').value=query.get('kind')||'garment';$('resultKind').value=query.get('kind')||'garment';$('resultExtra').hidden=$('resultKind').value!=='pants';$('sort').value=query.get('sort')||'fit';renderNeeds();measurementLabels();}
+function syncGrades(){
+ const selected=currentFilter().grades;
+ for(const b of $('gradeFilter').querySelectorAll('button')){
+   b.setAttribute('aria-pressed',String(b.value?selected.includes(b.value):!selected.length));
+ }
+}
+$('gradeFilter').append(el('span','درجه کیفیت'));
+for(const [grade,title] of [['','همه'],...MotifCatalog.qualityGrades]){
+ const b=el('button',grade?MotifCatalog.gradeLetter(grade):title);
+ b.type='button'; b.value=grade; b.title=title; b.dir=grade?'ltr':'rtl';
+ b.onclick=()=>{
+   const selected=new Set(currentFilter().grades);
+   if(!grade)selected.clear();
+   else if(selected.has(grade))selected.delete(grade);
+   else selected.add(grade);
+   query.delete('grade');
+   for(const g of selected)query.append('grade',g);
+   history.replaceState(null,'','/collection'+(query.size?'?'+query:''));
+   syncGrades();renderCatalog();metadata();
+ };
+ $('gradeFilter').append(b);
+}
+function syncControls(){syncGrades();for(const key of ['fabric','design','season','use','hood'])$(key).value=query.get(key)||'';for(const [id,key]of [['search','q'],['productType','type'],['size','size'],['widthMin','wmin'],['widthMax','wmax'],['lengthMin','lmin'],['lengthMax','lmax'],['resultWidth','width'],['resultLength','length'],['resultRise','rise'],['resultThigh','thigh'],['resultHem','hem']])$(id).value=query.get(key)||'';$('measureKind').value=query.get('kind')||'garment';$('resultKind').value=query.get('kind')||'garment';$('resultExtra').hidden=$('resultKind').value!=='pants';$('sort').value=query.get('sort')||MotifCatalog.defaultSort(query);renderNeeds();measurementLabels();}
 function renderCatalog(){
  if(location.pathname!=='/collection')return;
  if(nearViewport)for(const img of $('products').querySelectorAll('img'))nearViewport.unobserve(img);
  const f=currentFilter(),valid=f.width.valid&&f.length.valid&&Object.values(f.extra).every(b=>b.valid);$('rangeError').hidden=valid;
- const shown=MotifCatalog.filterProducts(products,query);const minPrice=p=>Math.min(...matching(p).map(v=>p.basePrice+v.priceDelta));
- const fit=p=>Math.min(...matching(p).map(v=>{const w=f.kind==='pants'?v.waistWidthCm:v.chestWidthCm,l=f.kind==='pants'?v.totalLengthCm:v.lengthCm;return (f.width.min!==null&&f.width.max!==null?Math.abs(w-(f.width.min+f.width.max)/2):0)+(f.length.min!==null&&f.length.max!==null?Math.abs(l-(f.length.min+f.length.max)/2):0);}));
- if(query.get('sort')==='price')shown.sort((a,b)=>minPrice(a)-minPrice(b));else if((query.get('sort')||'fit')==='fit')shown.sort((a,b)=>fit(a)-fit(b));
+ $('sort').value=query.get('sort')||MotifCatalog.defaultSort(query);
+ const shown=MotifCatalog.filterProducts(products,query);
  $('products').replaceChildren(...shown.map((p,i)=>productCard(p,matching(p),false,i<4?'high':'low')));$('count').textContent=fa(shown.length)+' محصول';$('catalogStatus').hidden=!!shown.length;$('catalogStatus').textContent=loaded?(!valid?'بازهٔ اندازه را اصلاح کن.':products.length?'محصولی با این انتخاب پیدا نشد؛ اندازه‌ها یا فیلترها را تغییر بده.':'فعلاً محصول موجودی در مجموعه نیست.'):'در حال دریافت مجموعه…';
  $('collectionTitle').textContent=(query.has('width')||query.has('length'))?'نزدیک به اندازه‌های تو.':query.get('need')||query.get('type')||'انتخاب‌های MOTIF';
  $('selectedMeasures').textContent=[query.get('width')?'عرض '+query.get('width')+' سانتی‌متر':'',query.get('length')?'قد '+query.get('length')+' سانتی‌متر':'',...['rise','thigh','hem'].map((k,i)=>query.get(k)?['فاق','عرض ران','عرض دمپا'][i]+' '+query.get(k)+' سانتی‌متر':'')].filter(Boolean).join(' · ')||'با اندازهٔ لباس مناسب خودت جست‌وجو کن.';
