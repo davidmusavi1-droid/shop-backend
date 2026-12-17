@@ -43,6 +43,33 @@ function createStorage(env = process.env, makeClient = options => new S3Client(o
   return {
     configured: true,
     canRead: url => Boolean(keyFor(url)),
+    async readDisplay(Key) {
+      if (!Key.startsWith('motif/products/display/v2/')) throw Error('Invalid display key');
+      const signal = AbortSignal.timeout(7000);
+      let body;
+      try {
+        const response = await client.send(new GetObjectCommand({Bucket:config.bucket,Key}),{abortSignal:signal});
+        body = response.Body;
+      } catch (error) {
+        if (error.$metadata?.httpStatusCode !== 403) throw error;
+        const response = await fetch(config.publicUrl+'/'+Key,{signal,redirect:'error'});
+        if (!response.ok) { await response.body?.cancel(); throw error; }
+        body = response.body;
+      }
+      const stop = () => body.destroy?.();
+      signal.addEventListener('abort',stop,{once:true});
+      try {
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of body) {
+          size += chunk.length;
+          if (size > 3000000) throw Error('Display limit exceeded');
+          chunks.push(chunk);
+        }
+        signal.throwIfAborted();
+        return Buffer.concat(chunks,size);
+      } finally { signal.removeEventListener('abort',stop); }
+    },
     async displayExists(Key) {
       try {
         await client.send(new HeadObjectCommand({Bucket:config.bucket,Key}),{abortSignal:AbortSignal.timeout(8000)});
