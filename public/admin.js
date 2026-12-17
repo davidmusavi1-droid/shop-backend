@@ -6,6 +6,93 @@ const $ = (id) => document.getElementById(id),
     if (cls) n.className = cls;
     return n;
   };
+let showcaseDirty=false,showcaseSaving=false;
+async function openShowcase(){
+  const panel=$("showcasePanel"),status=el("p","در حال دریافت محصولات…");
+  status.setAttribute("role","status");
+  panel.replaceChildren(status);
+  const endpoint="/api/site/admin/showcase";
+  let data;
+  try { data=await api(endpoint); }
+  catch(e){status.textContent=e.message;status.after(button("تلاش دوباره",openShowcase));return;}
+  if(!panel.contains(status)||panel.hidden)return;
+  const items=data.products,bar=el("div",null,"showcase-bar"),grid=el("div",null,"showcase-grid");
+  const hint=el("p","کارت را به جای دلخواه بکشید یا شمارهٔ جایگاه را انتخاب کنید. محصولات ثابت همیشه در ابتدای ویترین هستند. محصولات تازه بعد از چیدمان ذخیره‌شده می‌آیند.");
+  const save=button("ذخیرهٔ چیدمان",async()=>{
+    if(!showcaseDirty||showcaseSaving)return;
+    showcaseSaving=true;save.disabled=true;reload.disabled=true;grid.inert=true;
+    status.textContent="در حال ذخیره…";
+    try{
+      const result=await api(endpoint,{method:"POST",body:JSON.stringify({
+        version:data.version,order:items.map(p=>p.id),pinned:items.filter(p=>p.pinned).map(p=>p.id)
+      })});
+      data.version=result.version;showcaseDirty=false;
+      status.textContent="چیدمان ذخیره شد و در مجموعه قابل مشاهده است.";
+    }catch(e){status.textContent=e.message;}
+    finally{showcaseSaving=false;grid.inert=false;save.disabled=!showcaseDirty;reload.disabled=false;}
+  },"btn btn-primary");
+  const reload=button("بازخوانی",()=>{
+    if(showcaseDirty&&!confirm("تغییرات ذخیره‌نشده کنار گذاشته شوند؟"))return;
+    showcaseDirty=false;openShowcase();
+  },"btn btn-outline-secondary");
+  save.disabled=true;
+  const modes=[["edit","ویرایش"],["desktop","پیش‌نمایش دسکتاپ"],["mobile","پیش‌نمایش موبایل"]];
+  let mode="edit",drag=null;
+  const tabs=modes.map(([value,label])=>button(label,()=>{mode=value;renderGrid();},"btn btn-outline-secondary"));
+  bar.append(...tabs,reload,save);
+  status.textContent=items.length?items.length.toLocaleString("fa-IR")+" محصول موجود":"محصول موجودی برای چیدن نیست.";
+  panel.replaceChildren(bar,hint,status,grid);
+  function changed(index){
+    showcaseDirty=true; save.disabled=false;
+    status.textContent="تغییرات ذخیره نشده‌اند.";
+    renderGrid();
+    grid.children[index].querySelector("select").focus();
+  }
+  function move(from,to){
+    if(from===to||from===null||!items[from]||!items[to])return;
+    if(items[from].pinned!==items[to].pinned){
+      status.textContent="برای جابه‌جایی بین دو گروه، ابتدا وضعیت تثبیت را تغییر دهید.";return;
+    }
+    items.splice(to,0,items.splice(from,1)[0]);changed(to);
+  }
+  function renderGrid(){
+    tabs.forEach((b,i)=>b.setAttribute("aria-pressed",String(modes[i][0]===mode)));
+    grid.dataset.mode=mode;hint.hidden=mode!=="edit";
+    grid.replaceChildren();
+    items.forEach((p,i)=>{
+      const card=el("article",null,"showcase-card");
+      const photo=el("div",null,"showcase-photo");
+      if(p.image&&p.image.startsWith("https://")){
+        const img=el("img");img.alt=p.title;img.loading="lazy";img.draggable=false;img.src=p.image;photo.append(img);
+      }
+      card.append(photo,el("strong",p.title));
+      if(mode!=="edit"){
+        if(p.grade)card.append(el("small","گرید "+MotifCatalog.gradeLetter(p.grade)));
+      }else{
+        const pin=button(p.pinned?"آزاد کردن":"ثابت کردن",()=>{
+          items.splice(i,1);
+          const target=items.filter(x=>x.pinned).length;
+          p.pinned=!p.pinned;items.splice(target,0,p);changed(target);
+        },"btn btn-sm btn-outline-secondary");
+        pin.setAttribute("aria-pressed",String(p.pinned));
+        const select=el("select");select.setAttribute("aria-label","جایگاه "+p.title);
+        items.forEach((other,j)=>{
+          if(p.pinned===other.pinned)select.add(new Option("جایگاه "+(j+1).toLocaleString("fa-IR"),j,false,i===j));
+        });
+        select.onchange=()=>move(i,Number(select.value));
+        const controls=el("div",null,"showcase-tools");controls.append(select,pin);card.append(controls);
+        photo.draggable=true;
+        photo.ondragstart=e=>{drag=i;e.dataTransfer.setData("text/plain",String(i));e.dataTransfer.effectAllowed="move";};
+        photo.ondragend=()=>{drag=null;};
+        card.ondragover=e=>{if(drag!==null){e.preventDefault();card.classList.add("drop-here");}};
+        card.ondragleave=()=>card.classList.remove("drop-here");
+        card.ondrop=e=>{e.preventDefault();card.classList.remove("drop-here");move(drag,i);drag=null;};
+      }
+      grid.append(card);
+    });
+  }
+  renderGrid();
+}
 let products = [],
   suspended = false,
   fabricChoices = MotifCatalog.fabrics,
@@ -97,6 +184,7 @@ for (const root of [$("desktopNav"), $("mobileNav")])
   for (const [view, title] of [
     ["dashboard", "داشبورد"],
     ["products", "محصولات"],
+    ["showcase", "چیدمان ویترین"],
     ["create", "ثبت محصول"],
     ["dossiers", "پرونده و تأیید"], ["orders", "سفارش‌ها"], ["shipping", "ارسال و هماهنگی"], ["appearance", "ظاهر و محتوای سایت"], ["settings", "تنظیمات مدیریت"],
   ]) {
@@ -169,6 +257,7 @@ function leave() {
       sessionStorage.removeItem(recoveryKey);
     } catch {}
   }
+  if (showcaseSaving || (showcaseDirty && !confirm("تغییرات چیدمان ذخیره نشده است. خارج می‌شوید؟"))) return false;
   if (!MotifSiteAdmin.close()) return false;
   dirty = false;
   clearTimeout(draftTimer);
@@ -184,6 +273,9 @@ function display(view) {
   ])
     $(id).hidden = view !== v;
   $("sitePanel").hidden = true;
+  showcaseDirty=false;
+  $("showcasePanel").hidden = view !== "showcase";
+  if(view==="showcase") void openShowcase();
   if (view === "settings") {
     void loadCardSettings();
   }
@@ -193,7 +285,7 @@ function display(view) {
   if (view === "dossiers") $("productListSection").hidden = false;
   if(view === "appearance") MotifSiteAdmin.open(products);
   $("pageTitle").textContent = {
-    dashboard: "داشبورد",
+    dashboard: "داشبورد", showcase:"چیدمان ویترین",
     products: "محصولات",
     editor: editing ? "ویرایش محصول" : "ثبت محصول",
     settings: "تنظیمات مدیریت", shipping: "ارسال و هماهنگی", orders: "مرکز سفارش‌ها", dossiers: "پرونده و تأیید محصولات", appearance: "ظاهر و محتوای سایت",
@@ -1171,7 +1263,7 @@ async function showWorkspace(session) {
     return;
   }
   const initialView = location.hash.slice(1);
-  display(["orders","shipping","dossiers","appearance"].includes(initialView) ? initialView : "dashboard");
+  display(["orders","shipping","dossiers","appearance","showcase"].includes(initialView) ? initialView : "dashboard");
   let recovery;
   try {
     recovery = JSON.parse(sessionStorage.getItem(recoveryKey));
@@ -1304,8 +1396,8 @@ $("editor").addEventListener("change", (event) => {
   if (!editing && step === 5) review();
 });
 window.addEventListener("beforeunload", (e) => {
-  if (dirty || busy) {
-    cache();
+  if (dirty || busy || showcaseDirty || showcaseSaving) {
+    if(dirty || busy)cache();
     e.preventDefault();
     e.returnValue = "";
   }
