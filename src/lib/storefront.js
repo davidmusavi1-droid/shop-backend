@@ -20,7 +20,7 @@ function description(p) {
 function responsive(src,kind) {
   const spec = catalog.displaySources(src,kind);
   if (!spec) return '';
-  if (!require('./display-images').ready.has(src)) return ' data-original-only="1"';
+  if (kind==='hero' && !require('./display-images').ready.has(src)) return ' data-original-only="1"';
   return ` sizes="${escape(spec.sizes)}" srcset="${escape(spec.srcset)}"`;
 }
 function mobileHero(src) {
