@@ -66,14 +66,18 @@ async function warm(store, prisma, site) {
   const groups = products.map(p => [...(p.images||[]), ...p.variants.flatMap(v=>v.itemImages||[])]);
   const urls = new Set([...settings.slides.filter(s=>s.enabled).flatMap(s=>[s.image,s.mobileImage]),
     ...groups.map(g=>g[0]), ...settings.covers.flatMap(c=>covers(c).map(x=>x.image)), ...groups.flat()]);
-  let failed = 0;
+  const retry = [];
   for (const url of urls) {
     if (!url || !store.canRead(url)) continue;
     try {
       await ensure(store,url);
       if (ready.size===1 || ready.size%25===0) console.log('Photo variant progress',ready.size);
     }
-    catch { failed++; }
+    catch { retry.push(url); }
+  }
+  let failed = 0;
+  for (const url of retry) {
+    try { await ensure(store,url); } catch { failed++; }
   }
   console.log('Display images ready:',ready.size,'failed:',failed);
 }
