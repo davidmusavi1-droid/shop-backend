@@ -44,4 +44,10 @@ router.get('/fonts/:id',async(req,res,next)=>{
 for(const action of ['draft','publish','restore'])router.post('/admin/'+action,requireAdmin,async(req,res,next)=>{
   res.set('Cache-Control','no-store');try{res.json(await content.change(action,req.body));}catch(err){error(err,res,next);}
 });
+const showcase=require('../lib/showcase');
+for (const method of ['get','post']) router[method]('/admin/showcase',requireAdmin,async(req,res,next)=>{
+  res.set('Cache-Control','no-store');
+  try {res.json(await (method==='get'?showcase.editor(prisma):showcase.save(prisma,req.body)));}
+  catch(err){error(err,res,next);}
+});
 module.exports=router;
