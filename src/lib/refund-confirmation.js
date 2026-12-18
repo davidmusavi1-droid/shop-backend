@@ -17,6 +17,7 @@ async function confirmRefund(db, orderId, input, actor) {
         where: { id: orderId }, include: { payment: true, refundConfirmation: true },
       });
       if (!order) throw fail(404, 'Order not found');
+      if (order.payment?.authority==='TOROBPAY') throw fail(409, 'Use TorobPay for returns');
       if (!order.payment?.isSuccessful || order.payment.amount !== order.totalPrice ||
           input.amountTomans !== order.payment.amount) throw fail(409, 'A verified full payment of the same amount is required');
       const previous = order.refundConfirmation;

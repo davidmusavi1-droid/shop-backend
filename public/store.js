@@ -651,6 +651,8 @@ async function presentPaymentOptions(saved) {
   const version = ++onlinePaymentVersion;
   const choice=$('paymentChoice'), button=$('onlinePayment'), online=$('zibalChoice'), card=$('cardChoice');
   const form=$('cardReceipt'), invoice=$('orderInvoiceLink');
+  const torob=$('torobChoice');
+  if(torob){torob.checked=false;torob.disabled=true;torob.closest('label').hidden=true;}
   activeCardOrder=null;
   choice.hidden=true;form.hidden=true;button.disabled=true;button.onclick=null;
   online.checked=false;card.checked=false;
@@ -675,6 +677,17 @@ async function presentPaymentOptions(saved) {
     if(!order.hasPayment && !(Date.parse(order.expiry)>Date.now())){note('مهلت پرداخت پایان یافته است. وضعیت همین سفارش را پیگیری کنید.');return;}
     const canCard=Boolean(order.account && !order.hasPayment);
     const canOnline=Boolean(mode.live || mode.sandbox || mode.mock);
+    const torobRequest=op=>checkoutWrite('/api/torobpay/'+op+'/'+encodeURIComponent(order.number),{
+      method:'POST',headers:{'Idempotency-Key':order.key}
+    });
+    if(torob && !order.hasPayment && commerceV2){
+      torob.onchange=()=>{form.hidden=true;button.hidden=false;button.disabled=!torob.checked;};
+      torobRequest('eligible').then(r=>r.ok?r.json():null).then(data=>{
+        if(data?.eligible!==true || version!==onlinePaymentVersion || paymentRequestOrder || form.querySelector('button').disabled && card.checked)return;
+        torob.disabled=false;torob.closest('label').hidden=false;choice.hidden=false;
+        if(!canCard&&!canOnline)note('روش پرداخت همین سفارش را انتخاب کنید.');
+      }).catch(()=>{});
+    }
     online.disabled=!canOnline;online.closest('label').hidden=!canOnline;
     card.disabled=!canCard;card.closest('label').hidden=!canCard;
     button.hidden=!canOnline;
@@ -689,7 +702,24 @@ async function presentPaymentOptions(saved) {
     card.onchange=()=>{form.hidden=!card.checked;button.hidden=card.checked;button.disabled=true;};
     online.onchange=()=>{form.hidden=true;button.hidden=false;button.disabled=!online.checked;};
     button.onclick=async()=>{
-      if(button.disabled || !online.checked)return;
+      if(button.disabled)return;
+      if(torob?.checked && !torob.disabled){
+        paymentRequestOrder=order.number;button.disabled=online.disabled=card.disabled=torob.disabled=true;
+        note('در حال اتصال به ترب‌پی…');
+        try {
+          const response=await torobRequest('start');
+          if(response.ok){
+            const target=new URL((await response.json()).url);
+            if(target.protocol==='https:' && /(^|\.)torobpay\.com$/.test(target.hostname)){
+              location.assign(target.href);return;
+            }
+          }
+        } catch {}
+        note('وضعیت پرداخت مشخص نیست. پیش از هر اقدام، همین سفارش را پیگیری کنید.');
+        return;
+      }
+      if(!online.checked)return;
+      if(torob)torob.disabled=true;
       paymentRequestOrder=order.number;button.disabled=true;online.disabled=true;card.disabled=true;
       note('در حال دریافت پاسخ درگاه…');
       try {

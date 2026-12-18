@@ -11,6 +11,7 @@ const attempt = { sequence: true, trackId: true, issuedAt: true, state: true,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: { operation: true, response: true, createdAt: true } } };
 const paymentFields = {
+  torobPay: {select:{state:true,transactionId:true,checkedAt:true,reason:true,adjustment:true}},
   amount: true, isSuccessful: true, refId: true, createdAt: true,
   cardTransfer: { select: { reviewedAt: true, rejected: true, bankTrackingCode: true, receiptDigest: true } },
   zibalAttempt: { select: { state: true, trackId: true } },
@@ -25,7 +26,7 @@ const summary = {
 const detail = { ...summary, checkout: { select: delivery }, shipmentTrackingCode: true,
   invoice: {select: {orderId: true}},
   dispatchMethod: true, carrier: true, shippingSnapshot: { select: { fee: true, details: true } },
-  items: { select: { quantity: true, unitPrice: true,
+  items: { select: { id:true, variantId:true, quantity: true, unitPrice: true,
     product: { select: { id: true, title: true, productCode: true, images: true } },
     variant: { select: { id: true, sku: true, size: true, color: true, itemImages: true } } } },
   events: { orderBy: { id: 'asc' } },
@@ -43,6 +44,14 @@ function paymentView(row) {
   const p = row.payment;
   const paidOrder = activePaid.includes(row.status);
   if (!p) return { state: paidOrder ? 'REVIEW' : 'NONE', method: null };
+  if (p.torobPay) {
+    const t=p.torobPay;
+    const state=p.amount!==row.totalPrice ? 'REVIEW' :
+      t.state==='PAID' && p.isSuccessful && paidOrder ? 'PAID' :
+      t.state==='CLOSED' ? 'CLOSED_UNPAID' : t.state==='REFUNDED' ? 'REFUNDED' :
+      ['PENDING','ISSUING'].includes(t.state) ? 'PENDING' : 'REVIEW';
+    return {state,method:'TOROBPAY',amount:p.amount,successful:p.isSuccessful,torobPay:t};
+  }
   const card = p.cardTransfer;
   const attempts = p.zibalAttempts;
   const online = Boolean(p.zibalAttempt || attempts.length);

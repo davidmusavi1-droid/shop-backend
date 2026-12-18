@@ -65,6 +65,7 @@ if (smartTest || smartStore) {
 app.use('/api/uploads', require('./routes/uploads'));
 app.use('/api/site', require('./routes/site-content'));
 app.use('/api/products', productsRouter);
+require('./routes/torobpay')(app, prisma);
 app.use('/api/admin/oms/orders', require('./middleware/requireAdmin'), require('./routes/oms-orders'));
 app.use('/api/orders', ordersRouter);
 app.use('/api/checkout', require('./routes/checkout'));

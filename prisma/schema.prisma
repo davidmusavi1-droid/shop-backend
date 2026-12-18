@@ -255,6 +255,7 @@ model OrderItem {
 }
 
 model Payment {
+  torobPay TorobPayment?
   id           String   @id @default(uuid())
   orderId      String   @unique
   order        Order    @relation(fields: [orderId], references: [id])
@@ -528,4 +529,18 @@ model RefundConfirmation {
   bankReference String @unique
   confirmedBy String
   confirmedAt DateTime @default(now())
+}
+
+model TorobPayment {
+  paymentId String @id
+  payment Payment @relation(fields:[paymentId],references:[id],onDelete:Restrict)
+  transactionId String @unique
+  token String?
+  state String
+  reason String?
+  actor String?
+  adjustment Json?
+  createdAt DateTime @default(now())
+  checkedAt DateTime @default(now())
+  @@index([state, checkedAt])
 }

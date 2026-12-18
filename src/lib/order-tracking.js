@@ -66,11 +66,11 @@ function createTracking({ prisma, provider, secret, now = Date.now }) {
         where: { id: challenge.orderId },
         select: { id: true, publicNumber: true, refundConfirmation: {select:{confirmedAt:true}}, createdAt: true, status: true, readyAt: true, totalPrice: true, shipmentTrackingCode: true,
           events: { where: { actor: 'RESERVATION_EXPIRY', current: 'CANCELED' }, take: 1, select: { id: true } },
-          payment: { select: { isSuccessful: true, cardTransfer: { select: { rejected: true } } } } },
+          payment: { select: { isSuccessful: true, torobPay:{select:{state:true,adjustment:true}}, cardTransfer: { select: { rejected: true } } } } },
       });
       return order && {
         orderNumber: order.id, publicNumber: order.publicNumber, createdAt: order.createdAt, paymentState: invoiceState(order), status: order.status === 'PROCESSING' && order.readyAt ? 'READY' : order.status, totalPrice: order.totalPrice,
-        shipmentTrackingCode: order.shipmentTrackingCode, paid: order.payment?.isSuccessful === true && !order.refundConfirmation,
+        shipmentTrackingCode: order.shipmentTrackingCode, paid: order.payment?.isSuccessful === true && !order.refundConfirmation && (!order.payment.torobPay || order.payment.torobPay.state==='PAID'),
       };
     },
   };
