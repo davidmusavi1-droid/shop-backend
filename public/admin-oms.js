@@ -37,6 +37,39 @@ window.MotifOMS=(()=>{
   if(o.shipping.terms)root.append(E('p',o.shipping.terms,'muted'));
   if(o.invoiceAvailable)action(root,'مشاهده فاکتور',()=>window.open(base+'/'+encodeURIComponent(id)+'/invoice','_blank','noopener'));
   else root.append(E('p','برای این سفارش قدیمی، فاکتور نسخه جدید ثبت نشده است.','muted'));
+  const t=o.payment.torobPay;
+  if(t){
+    const labels={ADJUSTING:'در انتظار تأیید مرجوعی جزئی',ISSUING:'ایجاد تراکنش',PENDING:'در انتظار پرداخت',CANCELING:'در انتظار تأیید لغو',PAID:'پرداخت موفق',CLOSED:'بسته',REFUNDED:'لغو و بازگشت از طریق ترب‌پی',REVIEW:'نیازمند بررسی در پنل ترب‌پی'};
+    root.append(E('h4','ترب‌پی · '+labels[t.state]),E('p',t.transactionId),E('p',t.reason||''));
+    const request=async body=>{
+      await api(base+'/'+encodeURIComponent(id)+'/torobpay',body);
+      await detail(id);
+    };
+    action(root,'استعلام از ترب‌پی',()=>request({action:'sync'}));
+    if(['PENDING','PAID'].includes(t.state)) action(root,'لغو کامل یا مرجوعی ترب‌پی',async()=>{
+      const returned=['SHIPPED','DELIVERED'].includes(o.stage);
+      if(returned&&!confirm('همه کالاها را پس گرفته‌اید؟ پس از بررسی سلامت، موجودی را دستی ثبت کنید.'))return;
+      const reason=prompt('علت لغو کامل سفارش');
+      if(!reason?.trim()||!confirm('لغو کامل برگشت‌ناپذیر است. بازپرداخت فقط با ترب‌پی انجام می‌شود. ادامه می‌دهید؟'))return;
+      await request({action:'cancel',confirmed:true,returned,reason});
+    });
+    if(t.adjustment && t.state==='PAID')root.append(E('p','مبلغ پس از مرجوعی '+money(t.adjustment.amount/10)));
+    if(t.state==='PAID' && o.stage==='DELIVERED'){
+      const lines=t.adjustment?.lines||[];
+      const remaining=o.items.reduce((n,i)=>n+i.quantity,0)-lines.reduce((n,i)=>n+i.quantity,0);
+      for(const item of o.items){
+        const left=item.quantity-lines.filter(i=>i.id===item.variantId).reduce((n,i)=>n+i.quantity,0);
+        if(left>0 && remaining>1)action(root,'مرجوعی جزئی '+item.variant.sku,async()=>{
+          const quantity=Number(prompt('تعداد دریافت‌شده از مشتری، حداکثر '+Math.min(left,remaining-1),'1'));
+          if(!Number.isInteger(quantity)||quantity<=0||quantity>left||quantity>=remaining)return;
+          const reason=prompt('علت مرجوعی');
+          if(!reason?.trim()||!confirm('کالا را دریافت کرده‌اید و کاهش مبلغ سفارش به میزان '+money(item.unitPrice*quantity)+' را تأیید می‌کنید؟'))return;
+          await request({action:'partial',confirmed:true,returned:true,quantity,itemId:item.id,reason,previous:t.adjustment?.amount??o.totalPrice*10});
+        });
+      }
+    }
+    root.append(E('p','مرجوعی را حداکثر ظرف ۲۴ ساعت ثبت کنید. پس از بررسی کالا موجودی را دستی ثبت کنید. وجه را مستقیم واریز نکنید.'));
+  }
   const card=o.payment.card;
   if(card){root.append(E('p','کد بانکی: '+(card.bankTrackingCode||'ثبت نشده')));
    if(card.hasReceipt)action(root,'دریافت تصویر رسید',async()=>{const r=await MotifAdminSession.request('/api/checkout/card-transfer/orders/'+encodeURIComponent(id)+'/receipt');if(!r.ok)throw Error('دریافت رسید ممکن نیست');const url=URL.createObjectURL(await r.blob());const a=E('a');a.href=url;a.download='receipt.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);});
@@ -44,7 +77,7 @@ window.MotifOMS=(()=>{
     for(const [approved,label]of [[true,'تأیید واریز واقعی'],[false,'رد مدرک و لغو سفارش']]){const b=action(root,label,async()=>{if(!confirm(approved?'واریز واقعی و مبلغ را در حساب بانک تطبیق داده‌اید؟':'با رد مدرک، سفارش لغو و موجودی آزاد می‌شود. از نبود واریز مطمئن هستید؟'))return;await api('/api/checkout/card-transfer/orders/'+encodeURIComponent(id)+'/review',{approved});await detail(id);});b.classList.add(approved?'btn-success':'btn-outline-danger');}
    }
   }
-  const next={PAID:'PROCESSING',PROCESSING:'READY',READY:'SHIPPED',SHIPPED:'DELIVERED'}[o.stage];
+  const next=t && o.payment.state!=='PAID'?null:{PAID:'PROCESSING',PROCESSING:'READY',READY:'SHIPPED',SHIPPED:'DELIVERED'}[o.stage];
   if(next&&o.payment.state==='PAID'){
    const form=E('form',null,'oms-actions');let method,carrier,tracking;
    if(next==='SHIPPED'){

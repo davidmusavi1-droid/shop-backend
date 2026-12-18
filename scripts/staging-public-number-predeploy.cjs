@@ -5,9 +5,9 @@ const path = require('node:path');
 const os = require('node:os');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const SOURCE = '9d16dc01c5c24ecad31057ce39bb3369b70650d9';
+const SOURCE = 'b928c7b28d751a6c032a80d95028a91311b9c4b5';
 const FILES = {
-  "prisma/schema.prisma": "2188cefe167bc6f21c8bed069b3e33fbaa54ee5db4ae828456739e4b795393e8",
+  "prisma/schema.prisma": "f5bba53135425eaf38721c1c180448755d7ec2f02faf9b4982cf7c01904af0c3",
   "prisma/migrations/migration_lock.toml": "1db17a8d051aa136110736752c5e1f8b7ed92b6ea8e803112fbbe2497047c210",
   "prisma/migrations/20261106000000_baseline/migration.sql": "235235a83ba69fd9545d88c2bf62fd83d5845c24a17bb6a5b56e4223f60506dc",
   "prisma/migrations/20261106000100_product_structure/migration.sql": "c5c87b01a0612315fa96aca5a7be3326d0f77ba6a66f48cbf44616c000cfe43f",
@@ -20,6 +20,7 @@ const FILES = {
   "prisma/migrations/20261204090000_checkout_shipping_compatibility/migration.sql": "f77da80c9150686a8fb42847cc72a06f8338ce9d43baf00485b0ba32f5c0b889",
   "prisma/migrations/20261211120000_public_order_numbers/migration.sql": "233b2e0780b1978617f59a5c28c304331ff3fe3a91a6e7dbcf3b44ee23c63f34",
   "prisma/migrations/20261212120000_customer_notification_events/migration.sql": "14ca6714815d9cb106247fd3a2833fddecf96456a5c895ee867f2ae8f96eda63",
+  "prisma/migrations/20261218120000_torobpay/migration.sql": "77ea900be40dfbab901299d78b61907886f7535997969f801d350799ece1e435",
   "scripts/backfill-order-numbers.cjs": "5272871cba52a009af8e534fe4f885d29dff7619c06374bea537f60fea5bfcb5"
 };
 function identityKeys(env, mode) {
@@ -33,7 +34,7 @@ function guard(env, mode='staging') {
   if(env.MOTIF_STAGING_PRIVATE!==(mode==='production'?'false':'true') ||
     mode==='production' && env.NODE_ENV!=='production' ||
     env.ADMIN_ORIGIN!==origin || env.MOTIF_ACCOUNT_ORIGIN!==origin ||
-    env.MOTIF_FIRST_DEPLOY_MIGRATE!=='false' || env.MOTIF_ZIBAL_REQUESTS_DISABLED!=='true' ||
+    env.MOTIF_FIRST_DEPLOY_MIGRATE!=='false' || env.MOTIF_ZIBAL_REQUESTS_DISABLED!=='true' || env.MOTIF_TOROBPAY_ENABLED==='true' ||
     ['MOTIF_ACCOUNT_SMS_ENABLED','MOTIF_TRACKING_SMS_ENABLED','MOTIF_CUSTOMER_SMS_ENABLED'].some(k=>env[k]!=='false') ||
     !expected.host || !expected.port || !expected.name)throw Error('Release guard rejected settings');
   let target;try{target=new URL(env.DATABASE_URL);}catch{throw Error('Release guard rejected database');}
