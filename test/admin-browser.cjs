@@ -231,6 +231,31 @@ const previewDirectory=path.join(require("node:os").tmpdir(),"motif-admin-previe
     await page.setViewportSize({ width: 390, height: 844 });
     for (const [i, type] of ["کاپشن", "شلوار", "سویشرت"].entries()) {
       await nav("ثبت محصول");
+      if (i === 0) {
+        const title = pf("title");
+        for (const q of ["نیمزیپی", "نيم زيپ", "نیم‌زیپ"]) {
+          await title.fill(q);
+          assert(await page.locator("#title-choices").getByText("نیم‌زیپ ورزشی مردانه استوک",{exact:true}).count());
+        }
+        await page.locator("#title-choices").getByText("نیم‌زیپ ورزشی مردانه استوک",{exact:true}).click();
+        await pf("brand").fill("CRIVIT");
+        await pf("modelName").fill("CRIVIT 123");
+        assert.equal(await title.inputValue(),"نیم‌زیپ ورزشی مردانه استوک CRIVIT 123");
+        await title.fill("ویرایش دستی");
+        await pf("brand").fill("MOTIF");
+        await pf("modelName").fill("");
+        assert.equal(await title.inputValue(),"ویرایش دستی");
+        const dialog = page.locator("dialog[open]");
+        await page.getByText("مدیریت بانک",{exact:true}).click();
+        await dialog.getByPlaceholder("عبارت بدون برند و مدل").fill("کاپشن نمونه تست");
+        await dialog.getByText("افزودن عبارت",{exact:true}).click();
+        await dialog.getByText("بستن",{exact:true}).click();
+        await title.fill("نمونه تست");
+        await title.press("ArrowDown");
+        await title.press("Enter");
+        assert.equal(await title.inputValue(),"کاپشن نمونه تست MOTIF");
+        assert.equal(posts,0);
+      }
       await pf("mainCategories").locator(`input[value="${type}"]`).check();
       await pf("productType").selectOption(type);
       await pf("productCode").fill("MOTIF-TEST-" + i);
