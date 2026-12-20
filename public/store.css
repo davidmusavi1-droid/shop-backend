@@ -89,3 +89,5 @@ input::placeholder,.measure-panel .guide,.measure-panel .hint,.notice{color:var(
 #gradeFilter button[aria-pressed=true]{background:#141414;color:white;border-color:#141414}
 #gradeFilter button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media(max-width:480px){#gradeFilter span{width:100%}#gradeFilter button{padding:4px 7px;min-width:38px;flex:1;min-height:44px}}
+
+.section > h2.featured-heading{text-align:left;font-size:clamp(17px,2vw,19px);font-weight:500;margin:0 0 14px}
