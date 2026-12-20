@@ -138,7 +138,7 @@ function productCard(p,variants,featured=false,priority="auto"){const prices=var
 }if(!featured)a.append(el('p',(new Set(prices).size>1?'از ':'')+money(Math.min(...prices)),'price'),el('p','سایزهای منطبق و موجود: '+[...new Set(variants.map(v=>v.size))].join(' · '),'sizes'));return a;}
 function socialLinks(root){root.replaceChildren();for(const s of content.socials.filter(s=>s.enabled)){const a=el('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';if(s.platform!=='other'){const img=el('img');img.src='/icons/'+s.platform+'.svg';img.alt='';img.width=20;img.height=20;a.append(img);}a.append(el('span',s.label));root.append(a);}}
 const coverMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
-let coverSnapshot,coverTimer,coverPaused=false;
+let coverSnapshot,coverTimer;
 function renderCovers(){
  const featured=$('featured');
  const covers=content.covers||MotifSite.defaults.covers;
@@ -162,24 +162,8 @@ function renderCovers(){
    card.append(...photos,el('h3',cover.label));
    return card;
  }));
- let toggle=$('coverRotation');
- if(!toggle&&carousels.length){
-   toggle=el('button',null,'text-button');
-   toggle.id='coverRotation';toggle.type='button';
-   toggle.setAttribute('aria-controls','featured');
-   featured.before(toggle);
-   toggle.onclick=()=>{coverPaused=!coverPaused;syncToggle();};
-   coverMotion.addEventListener('change',()=>syncToggle());
- }
- function syncToggle(){
-   if(!toggle)return;
-   toggle.textContent=coverPaused?'ادامهٔ تعویض کاورها':'توقف تعویض کاورها';
-   toggle.setAttribute('aria-pressed',String(coverPaused));
-   toggle.hidden=!featured.querySelector('.category-cover-photo[aria-hidden=true]')||coverMotion.matches;
- }
- syncToggle();
  if(carousels.length)coverTimer=setInterval(()=>{
-   if(coverPaused||coverMotion.matches||document.hidden||$('homepage').hidden)return;
+   if(coverMotion.matches||document.hidden||$('homepage').hidden)return;
    for(const carousel of carousels){
      const {card,photos,index}=carousel;
      if(card.matches(':hover, :focus-within')||!card.getBoundingClientRect().width)continue;
