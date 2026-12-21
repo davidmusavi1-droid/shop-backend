@@ -467,7 +467,8 @@ legend {
 }
 .image-previews img {
   width: 100%;
-  height: 150px;
+  height: auto;
+  aspect-ratio: 3/4;
   object-fit: contain;
   background: #f6f7f3;
   border-radius: 8px;
@@ -500,7 +501,7 @@ legend {
   gap: 8px;
 }
 .review-gallery img {
-  width: 85px;
+  width: 75px;
   height: 100px;
   object-fit: contain;
   border-radius: 8px;
@@ -860,7 +861,7 @@ fieldset[data-key] .choice-editor label {
 #showcasePanel .showcase-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;direction:rtl}
 #showcasePanel .showcase-grid[data-mode=mobile]{max-width:390px;margin:auto;grid-template-columns:repeat(2,minmax(0,1fr))}
 .showcase-card{min-width:0;display:grid;align-content:start;gap:6px;overflow-wrap:anywhere}
-.showcase-photo{aspect-ratio:4/5;background:white;border-radius:12px;overflow:hidden}
+.showcase-photo{aspect-ratio:3/4;background:white;border-radius:12px;overflow:hidden}
 .showcase-photo img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 .showcase-photo[draggable=true]{cursor:grab}
 .showcase-card.drop-here{outline:2px solid #42816f;outline-offset:3px}
