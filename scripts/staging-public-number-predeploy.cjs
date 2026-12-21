@@ -5,9 +5,10 @@ const path = require('node:path');
 const os = require('node:os');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const SOURCE = 'b928c7b28d751a6c032a80d95028a91311b9c4b5';
+const SOURCE = 'b3e07fe6eb28d265373d7f7663b5ea06995ca79d';
 const FILES = {
-  "prisma/schema.prisma": "f5bba53135425eaf38721c1c180448755d7ec2f02faf9b4982cf7c01904af0c3",
+  "prisma/migrations/20261221191500_price_batches/migration.sql": "60f729656643c7d13e8fc6a8b203a35359e932aa0d970ba6022c5ea85d563b32",
+  "prisma/schema.prisma": "3c5f7f73a39679ea52537284fb259235d2da6fbdb55ca73154ebc833f2fc2082",
   "prisma/migrations/migration_lock.toml": "1db17a8d051aa136110736752c5e1f8b7ed92b6ea8e803112fbbe2497047c210",
   "prisma/migrations/20261106000000_baseline/migration.sql": "235235a83ba69fd9545d88c2bf62fd83d5845c24a17bb6a5b56e4223f60506dc",
   "prisma/migrations/20261106000100_product_structure/migration.sql": "c5c87b01a0612315fa96aca5a7be3326d0f77ba6a66f48cbf44616c000cfe43f",

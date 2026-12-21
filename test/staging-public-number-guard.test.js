@@ -8,7 +8,7 @@ test('predeploy accepts matching staging identity and rejects unsafe variations 
 });
 test('predeploy pins every SQL migration and schema byte to the reviewed package',()=>{
  const fs=require('node:fs'),crypto=require('node:crypto');for(const [file,hash]of Object.entries(FILES))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n')).digest('hex'),hash,file);
- assert.equal(Object.keys(FILES).filter(p=>p.endsWith('/migration.sql')).length,12);
+ assert.equal(Object.keys(FILES).filter(p=>p.endsWith('/migration.sql')).length,13);
 });
 
 test('backfill uses only raw SQL with an old Prisma Client lacking publicNumber metadata',async()=>{
@@ -30,9 +30,9 @@ test('migration preflight accepts only a matching recorded prefix and never base
  const {checkHistory}=require('../scripts/staging-public-number-predeploy.cjs');
  const entries=Object.entries(FILES).filter(([p])=>p.endsWith('/migration.sql')).sort();
  const rows=entries.map(([p,checksum])=>({migration_name:p.split('/')[2],checksum,finished_at:new Date(),rolled_back_at:null}));
- assert.equal(checkHistory(rows.slice(0,10),'staging').pending.length,2);
- assert.equal(checkHistory(rows.slice(0,9),'production').pending.length,3);
- assert.deepEqual(checkHistory(rows.slice(0,11),'production').pending,['20261218120000_torobpay']);
+ assert.equal(checkHistory(rows.slice(0,10),'staging').pending.length,3);
+ assert.equal(checkHistory(rows.slice(0,9),'production').pending.length,4);
+ assert.deepEqual(checkHistory(rows.slice(0,11),'production').pending,['20261218120000_torobpay','20261221191500_price_batches']);
  assert.throws(()=>checkHistory([],'production'));
  assert.throws(()=>checkHistory([rows[1]],'production'));
  assert.throws(()=>checkHistory([{...rows[0],checksum:'invalid'}],'production'));
