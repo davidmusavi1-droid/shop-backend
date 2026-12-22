@@ -44,7 +44,7 @@ function query(body){
       if(![origin,'https://www.'+host].includes(url.origin)||url.username||url.password)return null;
       return /^\/products\/([\w-]+)\/?$/.exec(url.pathname)?.[1]||null;
     }).filter(Boolean);
-    return keys==='page_urls'?{productId:{in:ids}}:{id:{in:ids}};
+    return {id:{in:ids}};
   }
   if(body.sort==='product_id_desc' && ['sort','cursor,sort'].includes(keys)){
     if(keys==='cursor,sort' && (typeof body.cursor!=='string'|| !/^[\w-]{1,200}$/.test(body.cursor))) invalid();
@@ -56,36 +56,41 @@ function query(body){
 }
 const productSelect={id:true,title:true,images:true,productType:true,qualityGrade:true,
   brand:true,createdAt:true,updatedAt:true,basePrice:true};
-function format(v,installments){
-  const p=v.product, price=p.basePrice+v.priceDelta;
-  const availability=v.stock>0 && Number.isSafeInteger(price) && price>0;
+function offer(p){
+  const available=p.variants.filter(v=>v.stock>0 && Number.isSafeInteger(p.basePrice+v.priceDelta) && p.basePrice+v.priceDelta>0);
+  const variant=available.sort((a,b)=>a.priceDelta-b.priceDelta)[0];
+  return {variant,price:variant?p.basePrice+variant.priceDelta:0,availability:!!variant};
+}
+function format(p,installments){
+  const {variant,price,availability}=offer(p);
+  const v=variant||p.variants[0]||{};
   const grade=v.itemGrade||p.qualityGrade;
   const spec={};
   for(const [label,value] of [['سایز',v.size],['رنگ',v.color],['برند',p.brand],['گرید',grade==='A_PLUS'?'A+':grade]])
     if(value)spec[label]=value;
-  const image_links=[...new Set([...p.images,...v.itemImages])].filter(src=>{
+  const image_links=[...new Set([...p.images,...p.variants.flatMap(row=>row.itemImages||[])])].filter(src=>{
     try{
       const url=new URL(src);
       return src.length<=1000 && url.protocol==='https:' && !url.username && !url.password;
     } catch {return false;}
   });
-  return {page_unique:v.id,page_url:pageUrl(p.id),product_group_id:p.id,
+  return {page_unique:p.id,page_url:pageUrl(p.id),product_group_id:p.id,
     title:p.title.slice(0,500),current_price:availability?price:0,availability,
     category_name:p.productType?.slice(0,200),spec,image_links,
     date_added:p.createdAt.toISOString(),date_updated:p.updatedAt.toISOString(),
     ...(installments?{installment_providers:['torobpay']}:{})};
 }
 async function feed(db,body,installments=false){
-  const where={...query(body),product:{isActive:true}};
+  const where={...query(body),isActive:true};
   const cursor=body.sort==='product_id_desc',paged=!!body.page;
-  const orderBy=paged?[{product:{[body.sort==='date_added_desc'?'createdAt':'updatedAt']:'desc'}},{id:'desc'}]:[{id:'desc'}];
-  const options={where,orderBy,select:{id:true,stock:true,priceDelta:true,size:true,color:true,
-    itemGrade:true,itemImages:true,product:{select:productSelect}}};
+  const orderBy=paged?[{[body.sort==='date_added_desc'?'createdAt':'updatedAt']:'desc'},{id:'desc'}]:[{id:'desc'}];
+  const options={where,orderBy,select:{...productSelect,variants:{orderBy:{id:'asc'},
+    select:{id:true,stock:true,priceDelta:true,size:true,color:true,itemGrade:true,itemImages:true}}}};
   if(cursor)options.take=limit+1;
   if(paged)Object.assign(options,{take:limit,skip:(body.page-1)*limit});
   const result=await db.$transaction(async tx=>{
-    const rows=await tx.variant.findMany(options);
-    return {rows,total:paged?await tx.variant.count({where}):rows.length};
+    const rows=await tx.product.findMany(options);
+    return {rows,total:paged?await tx.product.count({where}):rows.length};
   },{isolationLevel:'RepeatableRead'});
   const more=cursor && result.rows.length>limit;
   if(more) result.rows.pop();
@@ -102,4 +107,4 @@ function install(app,db,installments){
     catch(e){res.status(e.invalid?400:503).json({error:e.invalid?'Invalid parameters':'Temporarily unavailable'});}
   });
 }
-module.exports={install,authenticated,query,feed,format,pageUrl,origin,limit};
+module.exports={offer,install,authenticated,query,feed,format,pageUrl,origin,limit};

@@ -10,7 +10,7 @@ function enqueue(env=process.env){
   return configured(env)?{torob:{state:'pending',offset:0,attempts:0,next:0}}:{};
 }
 async function notify(rows,token,send){
-  const items=rows.map(row=>({page_url:pageUrl(row.productId),page_unique:row.id}));
+  const items=rows.map(row=>({page_url:pageUrl(row.productId),page_unique:row.productId}));
   if(!items.length||items.length>limit||rows.some(r=>!r.id||!r.productId))return 400;
   try {
     const response=await send(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(7000),
@@ -56,7 +56,8 @@ async function deliver(db,env=process.env,send=fetch){
   if(!configured(env))return;
   const batch=await claim(db);
   if(!batch)return;
-  const {torob:job,rows}=batch.payload;
+  const {torob:job}=batch.payload;
+  const rows=[...new Map(batch.payload.rows.map(r=>[r.productId,r])).values()];
   const status=await notify(rows.slice(job.offset,job.offset+limit),env.TOROB_PRODUCT_WEBHOOK_TOKEN,send);
   const updated=advance(job,rows.length,status,Date.now());
   updated.sentAt=job.sentAt;

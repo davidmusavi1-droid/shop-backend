@@ -16,6 +16,7 @@ test('compare price and stock, including unambiguous old crawler URLs',()=>{
 });
 test('multiple sizes require a unique match',()=>{
   const p={...product,variants:[v,{...v,id:'b',priceDelta:200}]};
+  assert.deepEqual(compare([p],[{...item,product_id:'p'}]).rows.map(r=>r.state),['same']);
   assert.equal(state({product_id:'old'},p),'ambiguous');
   assert.deepEqual(compare([p],[item,{...item,product_id:'b'}]).rows.map(r=>r.state),['same','price']);
   assert.equal(compare([p],[item,item]).unmatched,2);

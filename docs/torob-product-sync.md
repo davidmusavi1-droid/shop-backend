@@ -2,7 +2,7 @@
 
 Once deployed, POST https://motifdress.com/torob_api/v3/products with JSON and the official signed X-Torob-Token and X-Torob-Token-Version: 1. No browser login or TorobPay secrets are used for feed authentication. A GET is not a valid test. Unsigned POST must return 401. Staging and isolated smart test do not expose the feed.
 
-The existing canonical URL and product_group_id use the product UUID. Each page_unique is the stable variant UUID. URL queries return every variant at that URL. Ask Torob to confirm mapping to existing crawled pages before switching, especially when multiple sizes share a URL. Verify one in-stock and one unavailable listing plus a multi-size item with Torob. Never publish duplicate entries manually. An unavailable item reports current_price 0 per v3. Inactive products disappear. Date ordering follows Product timestamps. Use full or cursor polling to include stock-only updates. No polling inside MOTIF.
+The existing canonical URL and product_group_id use the product UUID. Each page_unique is the product UUID. Return one entry per URL with the cheapest available size and its price. Bulk notifications use the same product ID once per batch. Ask Torob to confirm mapping to existing crawled pages before switching, especially when multiple sizes share a URL. Verify one in-stock and one unavailable listing plus a multi-size item with Torob. Never publish duplicate entries manually. An unavailable item reports current_price 0 per v3. Inactive products disappear. Date ordering follows Product timestamps. Use full or cursor polling to include stock-only updates. No polling inside MOTIF.
 
 ## Outbound notifications
 

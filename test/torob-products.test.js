@@ -32,34 +32,37 @@ test('strict request modes, canonical and foreign URLs',()=>{
     {page_urls:[]},{page_urls:['not-a-url']},{page_uniques:[1]},
     {sort:'product_id_desc',page:1},{sort:'product_id_desc',limit:1},{sort:'product_id_desc',cursor:null}])
     assert.throws(()=>query(body));
-  assert.deepEqual(query({page_urls:['https://motifdress.com/products/abc/?ref=torob','https://other.example/products/b']}),{productId:{in:['abc']}});
+  assert.deepEqual(query({page_urls:['https://motifdress.com/products/abc/?ref=torob','https://other.example/products/b']}),{id:{in:['abc']}});
   assert.deepEqual(query({page_uniques:['v1']}),{id:{in:['v1']}});
 });
 const p={id:'p',title:'بادگیر',basePrice:2150000,qualityGrade:'A_PLUS',createdAt:new Date(),updatedAt:new Date(),
   images:['https://img.example/main.jpg','/local'],brand:'test'};
 const v={id:'a',priceDelta:100000,stock:1,size:'L',itemImages:['https://img.example/back.jpg'],product:p};
-test('variant prices in toman, shared links, separate IDs and stock lifecycle',()=>{
-  const a=format(v,true),b=format({...v,id:'b',stock:0,itemGrade:'B'},false);
+test('shared URL uses parent identity and cheapest purchasable size',()=>{
+  const sold={...v,id:'b',stock:0,itemGrade:'B',priceDelta:-100};
+  const a=format({...p,variants:[sold,{...v,priceDelta:200000},v]},true);
+  const b=format({...p,variants:[sold]},false);
+  assert.equal(a.page_unique,p.id);
   assert.equal(a.current_price,2250000);
   assert.equal(a.page_url,'https://motifdress.com/products/p');
   assert.equal(a.page_url,b.page_url);
-  assert.notEqual(a.page_unique,b.page_unique);
+  assert.equal(a.page_unique,b.page_unique);
   assert.equal(b.availability,false);
   assert.equal(b.current_price,0);
   assert.equal(b.spec['گرید'],'B');
   assert.deepEqual(a.image_links,[p.images[0],v.itemImages[0]]);
   assert.deepEqual(a.installment_providers,['torobpay']);
   assert.equal(b.installment_providers,undefined);
-  assert.equal(format({...v,priceDelta:-2150000}).availability,false);
+  assert.equal(format({...p,variants:[{...v,priceDelta:-2150000}]}).availability,false);
 });
 test('paginated list, cursor and hidden product response',async()=>{
   let options;
-  const db={$transaction:fn=>fn({variant:{
-    findMany:async o=>{options=o;return Array.from({length:o.take||0},(_,i)=>({...v,id:String(200-i)}));},
+  const db={$transaction:fn=>fn({product:{
+    findMany:async o=>{options=o;return Array.from({length:o.take||0},(_,i)=>({...p,variants:[v],id:String(200-i)}));},
     count:async()=>251
   }})};
   const page=await feed(db,{page:2,sort:'date_updated_desc'});
-  assert.equal(options.where.product.isActive,true);
+  assert.equal(options.where.isActive,true);
   assert.equal(options.skip,100);
   assert.equal(page.max_pages,3);
   assert.equal(page.products.length,100);
@@ -84,7 +87,7 @@ test('webhook sends only public references, tracks acceptance and backoff',async
     assert.equal(url,'https://api.torob.com/update/webhook/v1/');
     assert.equal(o.headers.Authorization,'Bearer fake');
     assert.equal(o.redirect,'error');
-    assert.deepEqual(JSON.parse(o.body),{items:[{page_unique:'a',page_url:'https://motifdress.com/products/p'}]});
+    assert.deepEqual(JSON.parse(o.body),{items:[{page_unique:'p',page_url:'https://motifdress.com/products/p'}]});
     return {status:200,json:async()=>({message:'success'})};
   });
   assert.equal(status,200);
@@ -111,17 +114,18 @@ test('isolated PostgreSQL feed and durable webhook with fake transport',{skip:!i
         variants:{create:[{size:'L',color:'blue',sku:id,stock:1,priceDelta:10}]}},include:{variants:true}});
       const local={$transaction:f=>f(tx)};
       const item=product.variants[0];
-      const result=await feed(local,{page_uniques:[item.id]});
+      const result=await feed(local,{page_uniques:[product.id]});
+      assert.equal(result.products[0].page_unique,product.id);
       assert.equal(result.products[0].current_price,1010);
       await feed(local,{page:1,sort:'date_added_desc'});
       await tx.product.update({where:{id:product.id},data:{isActive:false}});
-      assert.equal((await feed(local,{page_uniques:[item.id]})).total,0);
+      assert.equal((await feed(local,{page_uniques:[product.id]})).total,0);
       await tx.variant.delete({where:{id:item.id}});
       await tx.product.delete({where:{id:product.id}});
     });
-    await db.priceBatch.create({data:{id,actor:'fixture',payload:{...enqueue(env),rows:[{id,productId:id}]}}});
+    await db.priceBatch.create({data:{id,actor:'fixture',payload:{...enqueue(env),rows:[{id,productId:id},{id:"another",productId:id}]}}});
     let sent=0;
-    const fake=async()=>{sent++;return {status:200,json:async()=>({message:'success'})};};
+    const fake=async(url,o)=>{sent+=JSON.parse(o.body).items.length;return {status:200,json:async()=>({message:'success'})};};
     await Promise.all([deliver(db,env,fake),deliver(db,env,fake)]);
     assert.equal(sent,1);
     assert.equal((await db.priceBatch.findUnique({where:{id}})).payload.torob.state,'accepted');

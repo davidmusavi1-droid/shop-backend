@@ -1,6 +1,6 @@
 'use strict';
 const {setTimeout:delay}=require('node:timers/promises');
-const {origin,pageUrl}=require('./torob-products');
+const {origin,pageUrl,offer}=require('./torob-products');
 const {catalog}=require('./price-batch');
 const base='https://api.torob.com/shop-api/v1/';
 const problem=(message,priceStatus=502)=>Object.assign(new Error(message),{priceStatus});
@@ -25,12 +25,14 @@ function compare(products,remote){
   const rows=[];
   for(const p of products){
     const same=urls.get(pageUrl(p.id))||[];
-    for(const v of p.variants){
+    const main=same.length===1 && same[0].product_id===p.id;
+    const best=offer(p);
+    for(const v of main?[best.variant||p.variants[0]||{}]:p.variants){
       const exact=same.filter(x=>x.product_id===v.id);
       // The old crawler can supply an ID unrelated to our variant UUID.
-      const item=exact.length===1?exact[0]:same.length===1&&p.variants.length===1?same[0]:null;
+      const item=main?same[0]:exact.length===1?exact[0]:same.length===1&&p.variants.length===1?same[0]:null;
       if(item)used.add(item);
-      const price=p.basePrice+v.priceDelta,available=v.stock>0&&price>0;
+      const price=main?best.price:p.basePrice+v.priceDelta,available=v.stock>0&&price>0;
       const state=!item?(same.length?'ambiguous':'missing'):
         item.availability!==available?'stock':
         available&&item.price!==price?'price':
