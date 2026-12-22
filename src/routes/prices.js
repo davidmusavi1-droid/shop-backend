@@ -22,7 +22,8 @@ module.exports=db=>{
     });
     const reversed=await db.priceBatch.findMany({where:{undoOf:{in:batches.map(b=>b.id)}},select:{undoOf:true}});
     return {more:batches.length>20,items:batches.slice(0,20).map(({id,createdAt,undoOf,payload})=>({
-      id,createdAt,undoOf,undone:reversed.some(r=>r.undoOf===id),rows:payload.rows,rule:payload.rule
+      id,createdAt,undoOf,undone:reversed.some(r=>r.undoOf===id),rows:payload.rows,rule:payload.rule,
+      torob:payload.torob?.state||'off'
     }))};
   }));
   for(const action of ['preview','apply']) router.post('/'+action,handle(req=>{

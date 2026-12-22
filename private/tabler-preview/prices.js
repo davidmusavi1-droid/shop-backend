@@ -87,7 +87,9 @@
     for(const batch of data.items) {
       const d=make('details','');
       const title=batch.undoOf?'بازگردانی':describe(batch.rule)+(batch.undone?' · بازگردانده شد':'');
-      d.append(make('summary',new Date(batch.createdAt).toLocaleString('fa-IR')+' · '+title+' · '+money(batch.rows.length)+' ردیف'));
+      const sync={off:'ارسال فوری به ترب غیرفعال بود',pending:'در انتظار ارسال به ترب',
+        accepted:'درخواست در صف ترب پذیرفته شد',failed:'ارسال به ترب ناموفق بود'};
+      d.append(make('summary',new Date(batch.createdAt).toLocaleString('fa-IR')+' · '+title+' · '+money(batch.rows.length)+' ردیف · '+(sync[batch.torob]||'وضعیت ترب نامشخص')));
       d.ontoggle=()=>{
         if(!d.open || d.children.length>1)return;
         d.append(comparison(batch.rows));
