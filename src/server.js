@@ -65,7 +65,12 @@ if (smartTest || smartStore) {
 app.use('/api/uploads', require('./routes/uploads'));
 app.use('/api/site', require('./routes/site-content'));
 app.use('/api/products', productsRouter);
-require('./routes/torobpay')(app, prisma);
+const installmentGateway=require('./lib/torob-client').gateway();
+require('./routes/torobpay')(app, prisma, installmentGateway);
+if(!smartTest && process.env.MOTIF_STAGING_PRIVATE!=='true'){
+  require('./lib/torob-products').install(app,prisma,Boolean(installmentGateway));
+  require('./lib/torob-webhook').start(prisma);
+}
 app.use('/api/admin/prices', require('./middleware/requireAdmin'), require('./routes/prices')(prisma));
 app.use('/api/admin/oms/orders', require('./middleware/requireAdmin'), require('./routes/oms-orders'));
 app.use('/api/orders', ordersRouter);

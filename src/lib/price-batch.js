@@ -49,7 +49,7 @@ function plan(products, ids, rule, restore) {
       if(!chosen.has(v.id)) return price;
       found++;
       const next=old ? old.before.basePrice+old.before.variants[i].priceDelta : calculate(price,rule);
-      if(price!==next) rows.push({id:v.id,title:p.title,sku:v.sku,price,next});
+      if(price!==next) rows.push({id:v.id,productId:p.id,title:p.title,sku:v.sku,price,next});
       return next;
     });
     if(!prices.some((n,i)=>n!==p.basePrice+p.variants[i].priceDelta)) continue;
@@ -109,7 +109,7 @@ async function execute(tx, body, actor) {
   for(const p of await catalog(tx,proposal.rows.map(r=>r.id))) {
     proposal.targets.find(t=>t.before.id===p.id).version=hash(p);
   }
-  await tx.priceBatch.create({data:{id,actor,undoOf,payload:{...proposal,rule}}});
+  await tx.priceBatch.create({data:{id,actor,undoOf,payload:{...proposal,rule,...require('./torob-webhook').enqueue()}}});
   return {id,count:proposal.rows.length};
 }
 module.exports={catalog,execute,plan,calculate,hash,check};
