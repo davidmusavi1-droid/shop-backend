@@ -544,3 +544,13 @@ model TorobPayment {
   checkedAt DateTime @default(now())
   @@index([state, checkedAt])
 }
+
+model PriceBatch {
+  id String @id
+  actor String
+  createdAt DateTime @default(now())
+  undoOf String? @unique
+  payload Json
+
+  @@index([createdAt])
+}

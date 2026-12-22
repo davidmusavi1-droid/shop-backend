@@ -79,6 +79,11 @@
     if(top){const back=document.createElement('button');back.type='button';back.className='btn';back.textContent='بازگشت به داشبورد';back.onclick=()=>window.MotifAdminNavigate('dashboard');top.append(back);}
     window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['orders','shipping','dossiers','appearance'].includes(v))window.MotifAdminNavigate(v);});
     document.querySelector('.mobile-menu')?.addEventListener('click',fillDrawer);
+    const prices=document.createElement('a');
+    prices.href='/tabler-preview/prices.html';
+    prices.className='nav-button nav-link';
+    prices.textContent='مدیریت قیمت‌ها';
+    document.getElementById('desktopNav')?.append(prices);
     fillDrawer();render();editor();
     const dossier=document.querySelector('.layout #main');
     if(dossier){

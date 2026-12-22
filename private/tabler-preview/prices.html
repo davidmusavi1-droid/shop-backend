@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مدیریت قیمت‌ها | MOTIF</title>
+<link rel="stylesheet" href="tabler.css">
+<script src="theme.js"></script>
+<style>
+body{font-family:Tahoma,sans-serif;line-height:1.9}
+main{width:min(1140px,95%);margin:2rem auto}
+header,.tools{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;justify-content:space-between}
+section,dialog{padding:1.3rem;margin-top:1rem}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:.8rem;align-items:end}
+.table-responsive{max-height:49vh;margin:1rem 0}
+thead{position:sticky;top:0;z-index:1;background:var(--tblr-bg-surface,#fff)}
+th,td{white-space:nowrap}td:first-child{white-space:normal;min-width:13rem}
+input[type=checkbox]{accent-color:#126754;width:17px;height:17px;vertical-align:middle;margin-left:.6rem}
+dialog{margin:auto;width:min(720px,96%);border:none;border-radius:16px;color:inherit;background:var(--tblr-bg-surface,#fff)}
+dialog::backdrop{background:#10213499}
+details{padding:.8rem 0;border-bottom:1px solid #8883}
+summary{cursor:pointer}#message:empty,#warning:empty,[hidden]{display:none!important}
+</style>
+<script defer src="prices.js"></script>
+</head>
+<body><main>
+<header><div><small>MOTIF / محصولات</small><h1>مدیریت قیمت‌ها</h1></div>
+<div class="tools"><button class="btn" id="refresh">تازه‌سازی</button><a class="btn" href="/tabler-preview/">بازگشت به پنل</a></div></header>
+<p id="message" class="alert mt-3" role="status"></p>
+<section class="card">
+<div class="tools"><h2>انتخاب کالاها</h2><span>همه مبالغ به تومان است</span></div>
+<div class="filters" id="filters">
+<label>عنوان یا کد کالا<input class="form-control" id="search"></label>
+<label>دسته‌بندی<select class="form-select" id="category"></select></label>
+<label>گرید<select class="form-select" id="grade"></select></label>
+<label>موجودی<select class="form-select" id="stock"><option value="yes">موجود</option><option value="no">ناموجود</option><option value="">همه</option></select></label>
+<label>از قیمت<input class="form-control" id="min" inputmode="numeric"></label>
+<label>تا قیمت<input class="form-control" id="max" inputmode="numeric"></label>
+</div>
+<details><summary>برندها · بدون انتخاب، همه برندها نمایش داده می‌شوند</summary><div class="d-flex gap-3 flex-wrap" id="brands"></div></details>
+<div class="tools mt-3"><label><input type="checkbox" id="all">انتخاب همه نتایج مجاز</label><strong id="count"></strong></div>
+<div id="list"></div>
+<small>فقط محصولات فعال نمایش داده می‌شوند. تغییر فیلتر انتخاب‌ها را پاک می‌کند. برای هر عملیات حداکثر ۵۰۰ ردیف انتخاب کنید.</small>
+</section>
+<section class="card"><h2>تنظیم تغییر قیمت</h2>
+<div class="filters">
+<label>جهت<select id="direction" class="form-select"><option value="-1">کاهش</option><option value="1">افزایش</option></select></label>
+<label>روش<select id="kind" class="form-select"><option value="percent">درصدی</option><option value="fixed">مبلغ ثابت</option></select></label>
+<label>مقدار<input class="form-control" id="amount" inputmode="decimal"></label>
+<label>گرد کردن به نزدیک‌ترین<select class="form-select" id="step"><option value="1">تومان</option><option value="10000">۱۰ هزار</option><option value="50000">۵۰ هزار</option><option value="100000">۱۰۰ هزار</option></select></label>
+<button id="preview" class="btn btn-primary" disabled>پیش‌نمایش</button>
+</div></section>
+<section class="card"><h2>تاریخچه تغییرات</h2><div id="history"></div><button class="btn mt-2" id="more" hidden>موارد قبلی</button></section>
+</main>
+<dialog id="review" aria-labelledby="heading"><h2 id="heading"></h2><div id="changes"></div>
+<p>قیمت سایت تغییر می‌کند. تأیید قبلی پرونده‌های مرتبط لغو می‌شود و کالاهای فعال در سایت می‌مانند. بازگردانی فقط در صورت ثابت ماندن اطلاعات کالا امکان دارد.</p>
+<p id="warning" role="alert" class="text-danger"></p>
+<div class="tools"><button class="btn" id="cancel">انصراف</button><button class="btn btn-primary" id="apply">تأیید و ثبت</button></div>
+</dialog></body></html>
