@@ -13,6 +13,8 @@ module.exports=db=>{
       next(e);
     }
   };
+  const report=require('../lib/torob-shop').shopReader(db);
+  router.post('/torob-report',handle(()=>report()));
   router.get('/',handle(()=>catalog(db)));
   router.get('/history',handle(async req=>{
     const cursor=req.query.cursor;

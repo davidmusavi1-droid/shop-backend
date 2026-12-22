@@ -49,6 +49,11 @@ summary{cursor:pointer}#message:empty,#warning:empty,[hidden]{display:none!impor
 <label>گرد کردن به نزدیک‌ترین<select class="form-select" id="step"><option value="1">تومان</option><option value="10000">۱۰ هزار</option><option value="50000">۵۰ هزار</option><option value="100000">۱۰۰ هزار</option></select></label>
 <button id="preview" class="btn btn-primary" disabled>پیش‌نمایش</button>
 </div></section>
+<section class="card">
+<div class="tools"><h2>مقایسه با ترب</h2><button class="btn btn-outline-primary" id="torobCheck">بررسی قیمت و موجودی</button></div>
+<small>همه کالاهای فعال سایت بررسی می‌شوند. استعلام، قیمت و موجودی را تغییر نمی‌دهد.</small>
+<div id="torobResult" role="status"></div>
+</section>
 <section class="card"><h2>تاریخچه تغییرات</h2><div id="history"></div><button class="btn mt-2" id="more" hidden>موارد قبلی</button></section>
 </main>
 <dialog id="review" aria-labelledby="heading"><h2 id="heading"></h2><div id="changes"></div>

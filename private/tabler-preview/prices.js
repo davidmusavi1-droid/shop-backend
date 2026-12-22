@@ -102,7 +102,32 @@
     }
     $('more').hidden=!data.more;
   }
+  const reportBox=$('torobResult');
+  $('torobCheck').onclick=()=>run(async()=>{
+    reportBox.textContent='در حال دریافت اطلاعات ترب…';
+    let report;
+    try{report=await api(endpoint+'/torob-report',{});}
+    catch(e){reportBox.textContent=e.message;return;}
+    const {rows,stats,unmatched,checkedAt}=report;
+    const labels={price:'اختلاف قیمت',stock:'اختلاف موجودی',review:'بررسی وضعیت ترب',
+      missing:'در پاسخ ترب نبود',ambiguous:'سایز نامشخص',same:'یکسان',unavailable:'هر دو ناموجود'};
+    const mismatch=rows.filter(r=>['price','stock'].includes(r.state)).length;
+    const review=rows.filter(r=>['missing','ambiguous','review'].includes(r.state)).length;
+    const checked=new Date(checkedAt).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'});
+    reportBox.replaceChildren(make('p',checked+' · '+money(rows.length)+' ردیف سایت · '+money(mismatch)+
+      ' اختلاف · '+money(review)+' نیازمند بررسی · '+money(unmatched)+' ردیف ترب بدون تطبیق قطعی'));
+    reportBox.append(make('p',stats?'امروز به وقت تهران · '+money(stats.count)+' کلیک · '+
+      money(stats.sessions)+' سشن جدید · '+money(stats.cost)+' تومان هزینه کلیک':'آمار کلیک امروز در دسترس نیست.'));
+    const order=Object.keys(labels);
+    rows.sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state));
+    reportBox.append(table(['محصول','کد','سایت (تومان)','ترب (تومان)','نتیجه','آخرین تغییر ترب'],
+      rows.map(r=>[r.title,r.sku,r.available?money(r.price):'ناموجود',
+        r.remoteStock===null?'—':r.remoteStock?money(r.remotePrice):'ناموجود',
+        labels[r.state]+(r.status?' · '+r.status:''),
+        r.updated?new Date(r.updated).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'}):'—'])));
+  });
   async function refresh() {
+    reportBox.replaceChildren();
     load([]);$('history').replaceChildren();$('more').hidden=true;
     csrf=(await api('/api/admin/session')).csrf;
     load(await api(endpoint));
