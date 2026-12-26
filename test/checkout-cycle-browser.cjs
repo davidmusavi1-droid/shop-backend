@@ -66,7 +66,7 @@ async function main(){
   const adminHeaders={Origin:origin,'X-Admin-CSRF':csrf};
   const p=await fixture(),page=await guest.newPage();
   page.on('request',req=>assert(!new URL(req.url()).pathname.startsWith('/api/admin/'),'Guest checkout must not request admin APIs'));page.setDefaultTimeout(10000);
-  await page.goto(origin+'/products/'+p.id);await page.getByRole('button',{name:'افزودن به سبد',exact:true}).click();
+  await page.goto(origin+'/products/'+p.id);await page.getByRole('button',{name:'افزودن به سبد خرید',exact:true}).click();
   await page.locator('a[href="/cart"]').first().click();
   const form=page.locator('#guestCheckout');await form.waitFor();
   for(const [name,value] of Object.entries(recipient)){
