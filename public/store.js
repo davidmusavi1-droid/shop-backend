@@ -363,8 +363,7 @@ function renderDetail(p,preferredId){
    const svg=new DOMParser().parseFromString(drawing,'image/svg+xml').documentElement;
    fit.append(title,document.importNode(svg,true));
  }else{
-   const keys=MotifCatalog.fitKind(p)?measurements.slice(0,2):measurements;
-   for(const [key,label] of keys)if(Number.isFinite(v[key])&&v[key]>0)fact(fit,label,fa(v[key])+' سانتی‌متر');
+   for(const [key,label] of measurements)if(Number.isFinite(v[key])&&v[key]>0)fact(fit,label,fa(v[key])+' سانتی‌متر');
    if(!fit.childElementCount)fact(fit,'اندازه‌های واقعی','هنوز ثبت نشده');
  }
  facts.append(fit);

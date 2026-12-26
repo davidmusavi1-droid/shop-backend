@@ -51,7 +51,7 @@ function attributes(p){return [['دسته‌بندی اصلی',catalog.categorie
 function renderProduct(p, settings=site.defaults) {
   const rows = p.variants.map(v => {
     const drawing = catalog.fitDrawing(p,v);
-    const sizes = (catalog.fitKind(p) ? measures.slice(0,2) : measures).filter(([key]) => Number.isFinite(v[key]) && v[key] > 0)
+    const sizes = measures.filter(([key]) => Number.isFinite(v[key]) && v[key] > 0)
       .map(([key,label]) => `${label}: ${v[key].toLocaleString('fa-IR')} سانتی‌متر`).join('؛ ');
     return `<li><strong>${escape(v.size)} · ${escape(v.color)}</strong>${drawing ? `<div class="item-fit">اندازه‌های لباس (سانتی‌متر)${drawing}</div>` : `<p>${escape(sizes || 'اندازه ثبت نشده')}</p>`}<p class="catalog-price">${escape(money(p.basePrice + v.priceDelta))} · ${v.stock > 0 ? 'موجود' : 'ناموجود'}</p>${gradeGuide(v.itemGrade || p.qualityGrade)}${conditionDetails(p,v)}</li>`;
   }).join('');
