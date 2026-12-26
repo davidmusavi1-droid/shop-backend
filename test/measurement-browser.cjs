@@ -40,6 +40,38 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await page.screenshot({path:require('node:path').join(require('node:os').tmpdir(), 'motif-fit-finder-mobile.png'),fullPage:true});await page.locator('#quickForm button').click();await page.locator('#products .card').waitFor();assert.equal(await page.locator('#products .card').count(),1);assert.match(page.url(),/rise=30/);assert.match(page.url(),/size=L/);
  await page.locator('#editMeasurements').click();assert.equal(await page.inputValue('#resultRise'),'30');await page.fill('#resultRise','۴۰');await page.locator('#exactForm button').click();assert.equal(await page.locator('#products .card').count(),0);
  await page.goto('http://motif.test/');await page.locator('#quickToggle').click();await page.fill('#quickWidth','۵۶');await page.locator('#quickToggle').click();await page.locator('#quickToggle').click();assert.equal(await page.inputValue('#quickWidth'),'۵۶');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ const sample = product('sample','بادگیر',[],[
+   {...v('one',59),lengthCm:69,sleeveFromNeckCm:77},
+   {...v('two',62),size:'XL',lengthCm:75},
+   {...v('partial',57),size:'M'}
+ ]);
+ products.push(sample);
+ const diagram=page.locator('#detail .fit-drawing');
+ for(const width of [320,390,430,768,1280]){
+   await page.setViewportSize({width,height:844});
+   await page.goto('http://motif.test/products/sample');
+   await diagram.waitFor({timeout:5000});
+   assert.equal(await diagram.getAttribute('data-garment'),'jacket');
+   assert.equal(await diagram.getAttribute('aria-label'),'عرض سینه ۵۹ سانتی‌متر، قد لباس ۶۹ سانتی‌متر');
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   assert(await page.locator('.item-fit').evaluate(e=>e.offsetHeight<=230));
+   assert(await diagram.evaluate(svg=>Array.from(svg.querySelectorAll('text')).every(t=>{
+     const r=t.getBoundingClientRect(), box=svg.getBoundingClientRect();
+     return r.left>=box.left && r.right<=box.right && r.width>0;
+   })));
+   await page.locator('.choices button').nth(1).click();
+   assert.match(await diagram.getAttribute('aria-label'),/۶۲.*۷۵/);
+   await page.locator('.choices button').nth(2).click();
+   assert.equal(await diagram.count(),0);
+   assert.match(await page.locator('.item-fit').innerText(),/۵۷/);
+ }
+ sample.title='نیم‌زیپ ورزشی';
+ sample.variants=sample.variants.slice(0,1);
+ sample.variants[0].stock=0;
+ await page.reload();
+ await page.locator('#detail').waitFor();
+ assert.equal(await diagram.getAttribute('data-garment'),'halfzip');
+ assert(await page.locator('#detail .buy button').isDisabled());
  assert.deepEqual(errors,[]);console.log('PASS: exact needs, Persian ranges, matched price/variant, unknown/legacy exclusion, bounds, reset, mobile. Mock API.');
  }finally{await browser.close();}
 })();

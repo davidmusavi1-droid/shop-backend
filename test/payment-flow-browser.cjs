@@ -66,7 +66,7 @@ const product = { id: 'p1', title: 'بادگیر واقعی', brand: 'MOTIF', is
       if (recovered) {
         await page.getByRole('link', { name: 'ادامه خرید و پرداخت سفارش رزروشده', exact: true }).click();
       } else {
-        await page.getByRole('button', { name: 'افزودن به سبد', exact: true }).click();
+        await page.getByRole('button', { name: 'افزودن به سبد خرید', exact: true }).click();
         await page.locator('a[href="/cart"]').click();
         await page.locator('#guestCheckout').waitFor({ state: 'visible' });
         for (const [name, value] of Object.entries({ fullName: 'Synthetic owner', phone: '09000000000', city: 'تهران', postalCode: '0000000000', address: 'Synthetic fixture address' })) {
