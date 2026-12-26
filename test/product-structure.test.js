@@ -39,8 +39,8 @@ test('independent filters intersect and upper-body matching ignores sleeve',()=>
  for(const q of ['season=تابستان','hood=false','fabric=کتان'])assert.equal(catalog.filterProducts([p],new URLSearchParams(q)).length,0);
 });
 test('SSR keeps defect media out of primary gallery and full guide collapsed',()=>{
- const p={...base,id:'p1',isActive:true,qualityGrade:'B',defect:'small hole <script>',defectImages:['https://img.test/defect'],images:['https://img.test/front'],variants:[{...base.variants[0],priceDelta:0,sleeveFromNeckCm:73}]};const html=view.renderProduct(p);
- assert(html.includes('<p>گرید B</p><details class="quality-guide">'));assert(html.includes('جزئیات وضعیت محصول'));assert(html.includes('small hole &lt;script&gt;'));assert(html.includes('۷۳ سانتی‌متر'));assert(!html.includes('class="quality-guide" open'));
+ const p={...base,id:'p1',isActive:true,qualityGrade:'B',defect:'small hole <script>',defectImages:['https://img.test/defect'],images:['https://img.test/front'],variants:[{...base.variants[0],priceDelta:0,chestWidthCm:59,lengthCm:69,sleeveFromNeckCm:73}]};const html=view.renderProduct(p);
+ assert(html.includes('<p>گرید B</p><details class="quality-guide">'));assert(html.includes('جزئیات وضعیت محصول'));assert(html.includes('small hole &lt;script&gt;'));assert(!html.includes('۷۳ سانتی‌متر'));assert(html.includes('عرض سینه ۵۹ سانتی‌متر، قد لباس ۶۹ سانتی‌متر'));assert(!html.includes('class="quality-guide" open'));
  const primary=html.slice(html.indexOf('<div class="detail">'),html.indexOf('<h1>'));assert(!primary.includes('https://img.test/defect'));
 });
 

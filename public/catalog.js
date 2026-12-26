@@ -107,5 +107,63 @@
     const srcset = widths.map(w=>'https://images.motifdress.com/'+displayKey(url,w)+' '+w+'w').join(', ');
     return {sizes,srcset};
   }
-  return { defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
+  // Static garment paths. Only validated numeric measurements enter the SVG.
+  const outlines = {
+    jacket: `<g stroke="#444846" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" fill="none"><g><path fill="#f7f7f5" d="M0 11 Q-25 10 -42 16 L-49 52 Q-92 64 -113 83 Q-139 103 -151 154 Q-157 171 -155 180 Q-164 194 -168 233 Q-171 248 -169 255 Q-178 279 -178 312 L-173 319 L-174 332 L-133 338 L-130 323 Q-120 314 -120 291 L-110 241 Q-106 227 -108 218 L-100 176 Q-98 208 -101 222 Q-105 248 -102 263 Q-105 290 -100 315 L-96 328 Q-63 333 0 333"/>
+<path fill="#e5e6e3" d="M-42 16 Q-25 25 0 25V49Q-25 42 -42 16"/>
+<path d="M-42 16 Q-36 39 0 49M-49 52 Q-35 75 0 78 M-113 83Q-95 110 -100 176 M-173 319L-130 323 M-100 315Q-70 320 0 320"/>
+<g stroke="#a4a6a3" stroke-width="1.05"><path d="M-107 98Q-65 114 -4 114 M-100 188 Q-60 194 -4 194 M-101 222Q-52 229 -4 229 M-102 263 Q-62 271 -4 271 M-140 124Q-126 136 -101 142 M-155 180Q-137 191 -104 194 M-169 255 Q-145 265 -113 264 M-169 303L-157 314 M-125 300L-135 317M-99 292L-92 311 M-47 49Q-22 67 -3 67" />
+<path d="M-91 287L-59 231 L-52 235L-84 291Z" fill="white" stroke="#464948"/></g></g><g transform="scale(-1 1)"><path fill="#f7f7f5" d="M0 11 Q-25 10 -42 16 L-49 52 Q-92 64 -113 83 Q-139 103 -151 154 Q-157 171 -155 180 Q-164 194 -168 233 Q-171 248 -169 255 Q-178 279 -178 312 L-173 319 L-174 332 L-133 338 L-130 323 Q-120 314 -120 291 L-110 241 Q-106 227 -108 218 L-100 176 Q-98 208 -101 222 Q-105 248 -102 263 Q-105 290 -100 315 L-96 328 Q-63 333 0 333"/>
+<path fill="#e5e6e3" d="M-42 16 Q-25 25 0 25V49Q-25 42 -42 16"/>
+<path d="M-42 16 Q-36 39 0 49M-49 52 Q-35 75 0 78 M-113 83Q-95 110 -100 176 M-173 319L-130 323 M-100 315Q-70 320 0 320"/>
+<g stroke="#a4a6a3" stroke-width="1.05"><path d="M-107 98Q-65 114 -4 114 M-100 188 Q-60 194 -4 194 M-101 222Q-52 229 -4 229 M-102 263 Q-62 271 -4 271 M-140 124Q-126 136 -101 142 M-155 180Q-137 191 -104 194 M-169 255 Q-145 265 -113 264 M-169 303L-157 314 M-125 300L-135 317M-99 292L-92 311 M-47 49Q-22 67 -3 67" />
+<path d="M-91 287L-59 231 L-52 235L-84 291Z" fill="white" stroke="#464948"/></g></g>
+<path fill="#fff" d="M-3 49H3V333H-3Z"/><path stroke-width="1" stroke-dasharray="1 2" d="M0 50V330"/>
+<rect x="-4" y="49" width="8" height="8" rx="1" fill="#494c4a"/><path d="M0 56v14" stroke-width="3"/>
+<path stroke="#b4b7b4" stroke-dasharray="2 4" stroke-width="1" d="M54 52H241 M105 332H241"/>
+<g stroke="#364944" stroke-width="2.1"><path d="M-98 175H98M-98 170v10 M98 170v10 M241 52V332M236 52h10M236 332h10"/></g></g>`,
+    halfzip: `<g stroke="#444846" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" fill="none"><g><path fill="#fbfbfa" d="M0 18 Q-27 18 -40 22 L-43 52 Q-68 63 -110 82 Q-132 95 -149 160 Q-170 236 -175 282 Q-178 303 -169 310 L-172 332 L-135 338 L-130 315 Q-123 310 -119 291 L-98 173 Q-95 206 -96 224 L-99 287 Q-100 302 -92 309 L-92 332 H0"/>
+<path fill="#e1e3e0" d="M-40 22Q-18 28 0 27V43Q-24 41 -40 22"/>
+<path d="M-40 22Q-31 40 0 43 M-43 52 Q-23 68 0 68 M-110 82 Q-95 112 -98 173 M-169 310L-130 315 M-92 309 Q-54 306 0 307"/>
+<g stroke="#a4a6a3" stroke-width="1"><path d="M-114 85 Q-99 117 -102 169 M-93 302 Q-48 299 0 300 M-168 304L-131 310 M-170 284 L-156 307 M-126 289 L-138 310M-91 283L-82 300 M-43 47 Q-20 62 0 62"/>
+<path d="M-88 311v19"/><path d="M-83 311v19"/><path d="M-78 311v19"/><path d="M-73 311v19"/><path d="M-68 311v19"/><path d="M-63 311v19"/><path d="M-58 311v19"/><path d="M-53 311v19"/><path d="M-48 311v19"/><path d="M-43 311v19"/><path d="M-38 311v19"/><path d="M-33 311v19"/><path d="M-28 311v19"/><path d="M-23 311v19"/><path d="M-18 311v19"/><path d="M-13 311v19"/><path d="M-8 311v19"/><path d="M-3 311v19"/>
+<path d="M-166 313l-3 17"/><path d="M-161 313.7l-3 17"/><path d="M-156 314.4l-3 17"/><path d="M-151 315.1l-3 17"/><path d="M-146 315.8l-3 17"/><path d="M-141 316.5l-3 17"/><path d="M-136 317.2l-3 17"/></g></g><g transform="scale(-1 1)"><path fill="#fbfbfa" d="M0 18 Q-27 18 -40 22 L-43 52 Q-68 63 -110 82 Q-132 95 -149 160 Q-170 236 -175 282 Q-178 303 -169 310 L-172 332 L-135 338 L-130 315 Q-123 310 -119 291 L-98 173 Q-95 206 -96 224 L-99 287 Q-100 302 -92 309 L-92 332 H0"/>
+<path fill="#e1e3e0" d="M-40 22Q-18 28 0 27V43Q-24 41 -40 22"/>
+<path d="M-40 22Q-31 40 0 43 M-43 52 Q-23 68 0 68 M-110 82 Q-95 112 -98 173 M-169 310L-130 315 M-92 309 Q-54 306 0 307"/>
+<g stroke="#a4a6a3" stroke-width="1"><path d="M-114 85 Q-99 117 -102 169 M-93 302 Q-48 299 0 300 M-168 304L-131 310 M-170 284 L-156 307 M-126 289 L-138 310M-91 283L-82 300 M-43 47 Q-20 62 0 62"/>
+<path d="M-88 311v19"/><path d="M-83 311v19"/><path d="M-78 311v19"/><path d="M-73 311v19"/><path d="M-68 311v19"/><path d="M-63 311v19"/><path d="M-58 311v19"/><path d="M-53 311v19"/><path d="M-48 311v19"/><path d="M-43 311v19"/><path d="M-38 311v19"/><path d="M-33 311v19"/><path d="M-28 311v19"/><path d="M-23 311v19"/><path d="M-18 311v19"/><path d="M-13 311v19"/><path d="M-8 311v19"/><path d="M-3 311v19"/>
+<path d="M-166 313l-3 17"/><path d="M-161 313.7l-3 17"/><path d="M-156 314.4l-3 17"/><path d="M-151 315.1l-3 17"/><path d="M-146 315.8l-3 17"/><path d="M-141 316.5l-3 17"/><path d="M-136 317.2l-3 17"/></g></g>
+<path fill="#fff" d="M-3 43H3V139H-3Z"/><path stroke-width="1" stroke-dasharray="1 2" d="M0 50V137"/>
+<rect x="-4" y="43" width="8" height="8" rx="1" fill="#494c4a"/><path d="M0 50v14" stroke-width="3"/>
+<path stroke="#b4b7b4" stroke-dasharray="2 4" stroke-width="1" d="M54 52H241 M105 332H241"/>
+<g stroke="#364944" stroke-width="2.1"><path d="M-98 175H98M-98 170v10 M98 170v10 M241 52V332M236 52h10M236 332h10"/></g></g>`
+  };
+  function fitKind(p) {
+    const categories = [p.productType, ...categoriesOf(p)].map(normalize);
+    if (categories.includes('شلوار')) return '';
+    const words = normalize([p.garmentDesign, p.title, ...categories].join(' '));
+    if (/نیم[\s‌-]*زیپ|(?:half|quarter)[ -]*zip/.test(words)) return 'halfzip';
+    return /کاپشن|بادگیر/.test(words) ? 'jacket' : '';
+  }
+  function fitDrawing(p,v) {
+    const kind = fitKind(p);
+    const {chestWidthCm: chest,lengthCm: length} = v;
+    if (!kind || ![chest,length].every(n=>Number.isFinite(n) && n>0)) return '';
+    const w=chest.toLocaleString('fa-IR'), h=length.toLocaleString('fa-IR');
+    return `<svg xmlns="http://www.w3.org/2000/svg" class="fit-drawing" data-garment="${kind}"
+      role="img" aria-label="عرض سینه ${w} سانتی‌متر، قد لباس ${h} سانتی‌متر" viewBox="0 0 270 176">
+      <g transform="translate(107 7)">
+        <g transform="scale(.47)">${outlines[kind]}</g>
+        <rect x="-32" y="62" width="64" height="43" rx="4" fill="${kind==='jacket'?'#f7f7f5':'#fbfbfa'}"/>
+        <rect x="101" y="66" width="24" height="48" fill="var(--paper,white)"/>
+        <g text-anchor="middle" fill="#222622" font-size="12">
+          <text x="0" y="81" font-size="17" font-weight="600">${w}</text>
+          <text x="0" y="99">عرض سینه</text>
+          <text x="113" y="87" font-size="17" font-weight="600" fill="currentColor">${h}</text>
+          <text x="113" y="106" fill="currentColor">قد لباس</text>
+        </g>
+      </g>
+    </svg>`;
+  }
+  return { fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
 });
