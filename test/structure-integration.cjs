@@ -23,7 +23,7 @@ const edit=p=>({...p,variants:p.variants.map(v=>({...v,expectedStock:v.stock}))}
  r=await api('PATCH',{...edit(p),isActive:true},p.id);assert.equal(r.status,400);
  r=await api('PATCH',{...edit(p),isActive:true,defectImages:['https://img.example/defect.webp','https://img.example/defect2.webp']},p.id);assert.equal(r.status,200);p=r.body;
  assert.equal(p.variants[0].id,variantId);assert.deepEqual(p.images,data.images);
- const detailed=await (await fetch(base+'/products/'+p.id)).text();assert(detailed.includes('جزئیات وضعیت محصول'));assert(detailed.includes('طول آستین از کنار گردن'));assert(detailed.includes('small hole'));
+ const detailed=await (await fetch(base+'/products/'+p.id)).text();assert(detailed.includes('جزئیات وضعیت محصول'));assert(!detailed.includes('طول آستین از کنار گردن'));assert(detailed.includes('۵۹ سانتی‌متر'));assert(detailed.includes('۶۹ سانتی‌متر'));assert(detailed.includes('small hole'));
  r=await api('PATCH',{...edit(p),variants:p.variants.map(v=>({...v,expectedStock:v.stock,itemDefect:'tear'}))},p.id);assert.equal(r.status,400);
  r=await api('PATCH',{...edit(p),variants:p.variants.map(v=>({...v,expectedStock:v.stock,itemDefect:'tear',itemDefectImages:['https://img.example/variant-defect.webp']}))},p.id);assert.equal(r.status,200);p=r.body;
  r=await api('PATCH',{...edit(p),defectImages:[]},p.id);assert.equal(r.status,400);
