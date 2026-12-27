@@ -150,7 +150,7 @@
       {label:'پوشاک کاربردی',target:{kind:'need',value:'مناسب کار'}},
       {label:'انتخاب‌های وینتیج',target:{kind:'need',value:'وینتیج'}}
     ],
-    covers: [{"label":"بادگیرها","image":"","alt":"بادگیر MOTIF بر تن مدل","target":{"kind":"type","value":"بادگیر"}},{"label":"نیم‌زیپ‌های پاییزه","image":"","alt":"نیم‌زیپ پاییزه MOTIF بر تن مدل","target":{"kind":"halfzip","value":""}},{"label":"مناسب کار","image":"","alt":"پوشاک مناسب کار در فضای کارگاه","target":{"kind":"need","value":"مناسب کار"}},{"label":"کاپشن سبک","image":"","alt":"کاپشن سبک","target":{"kind":"type","value":"کاپشن"}}],
+    covers: [{"label":"بادگیرها","image":"","alt":"بادگیر MOTIF بر تن مدل","target":{"kind":"type","value":"بادگیر"}},{"label":"نیم‌زیپ‌ها","image":"","alt":"نیم‌زیپ پاییزه MOTIF بر تن مدل","target":{"kind":"type","value":"نیم زیپ"}},{"label":"مناسب کار","image":"","alt":"پوشاک مناسب کار در فضای کارگاه","target":{"kind":"need","value":"مناسب کار"}},{"label":"کاپشن سبک","image":"","alt":"کاپشن سبک","target":{"kind":"type","value":"کاپشن"}}],
     socials: []
   };
   function fail(message) { throw Object.assign(new Error(message), {statusCode:400}); }
@@ -172,7 +172,9 @@
     return value?{kind:t.kind,value}:{kind:'newest',value:''};
   }
   function targetHref(t) {
-    if(t.kind==='halfzip')return '/collection?halfzip=1&season='+encodeURIComponent('پاییز');
+    // Published hero slides and previous drafts may still use the legacy target.
+    if(t.kind==='halfzip') t={kind:'type',value:'نیم زیپ'};
+    if(t.kind==='type' && t.value==='نیم زیپ') return '/collection?type='+encodeURIComponent(t.value);
     if (t.kind==='product') return '/products/'+encodeURIComponent(t.value);
     const q=new URLSearchParams();
     if (t.kind==='need') q.set('need',t.value);
@@ -195,12 +197,14 @@
   function draftFocus(value) { return Number.isFinite(value)&&value>=0&&value<=100?value:50; }
   // Three-cover settings predate the jacket slot. Keep all existing customizations.
   function coversOf(covers = defaults.covers) {
-    return Array.isArray(covers) && covers.length === 3
-      ? [...covers, defaults.covers[3]] : covers;
+    if (!Array.isArray(covers)) return covers;
+    const items = covers.length === 3 ? [...covers, defaults.covers[3]] : covers;
+    return items.map(c => c?.target?.kind === 'halfzip'
+      ? {...c, label:coverLabel(c), target:{kind:'type',value:'نیم زیپ'}} : c);
   }
-  function coverLabel(cover, index) {
-    return index === 1 && cover.target?.kind === 'halfzip' && cover.label === 'نیم‌زیپای پاییزه'
-      ? defaults.covers[1].label : cover.label;
+  function coverLabel(cover) {
+    return cover.target?.kind === 'halfzip' && ['نیم‌زیپای پاییزه','نیم‌زیپ‌های پاییزه','نیم‌زیپ پاییزه'].includes(cover.label)
+      ? 'نیم‌زیپ‌ها' : cover.label;
   }
   const coverIntervalMs = 4000;
   function coverGallery(value, strict = false) {
