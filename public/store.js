@@ -419,7 +419,17 @@ function displayInstallments(box,total,stock){
  if(box.hidden)return;
  const summary=el('summary');
  const brand=el('strong','ترب‌پی');
- const mark=el('img');mark.src='/torobpay-mark.svg';mark.alt='';mark.width=24;mark.height=24;
+ const mark=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ mark.setAttribute('viewBox','0 0 32 32');
+ mark.setAttribute('width','24');
+ mark.setAttribute('height','24');
+ mark.setAttribute('aria-hidden','true');
+ const glyph=document.createElementNS(mark.namespaceURI,'path');
+ glyph.setAttribute('fill','#9ce76a');
+ glyph.setAttribute('stroke','#003d01');
+ glyph.setAttribute('stroke-width','2');
+ glyph.setAttribute('d','M9.06 9.06a7 7 0 0 1 13.88 0 7 7 0 0 1 0 13.88 7 7 0 0 1-13.88 0 7 7 0 0 1 0-13.88Z');
+ mark.append(glyph);
  brand.prepend(mark);
  const info=el('span','i','credit-info');info.setAttribute('aria-hidden','true');
  summary.append(brand,el('span','۴ قسط حدوداً '+money(Math.round(total/4))+'ی'),info);
