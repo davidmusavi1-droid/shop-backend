@@ -62,7 +62,7 @@ input::placeholder,.measure-panel .guide,.measure-panel .hint,.notice{color:var(
 .shipping-guide-section li{margin-block:.4rem;overflow-wrap:anywhere}
 .shipping-details{display:grid;gap:.7rem;min-width:0}.shipping-details .shipping-line p{margin:0}.shipping-guide-link{display:inline-block;justify-self:start}.shipping-details [hidden]{display:none}
 
-#freeShippingProgress{display:none!important}.account-order{background:var(--soft);padding:1.25rem;border-radius:16px;margin:1rem 0;overflow-wrap:anywhere}#customerLogin{border:0;border-radius:16px;max-width:420px;width:calc(100% - 3rem);background:var(--paper);color:var(--ink);font:inherit;padding:1.25rem}#customerLogin::backdrop{background:#0008}#customerLogin form{display:grid;gap:1rem;margin:1rem 0}#customerLogin input{width:100%;box-sizing:border-box}#paymentChoice{padding:1.25rem;background:var(--soft);border-radius:16px}#paymentChoice label{display:block;padding:.75rem}#paymentChoice input[type=radio]{width:auto;margin-inline-end:.5rem}.category-covers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
+.account-order{background:var(--soft);padding:1.25rem;border-radius:16px;margin:1rem 0;overflow-wrap:anywhere}#customerLogin{border:0;border-radius:16px;max-width:420px;width:calc(100% - 3rem);background:var(--paper);color:var(--ink);font:inherit;padding:1.25rem}#customerLogin::backdrop{background:#0008}#customerLogin form{display:grid;gap:1rem;margin:1rem 0}#customerLogin input{width:100%;box-sizing:border-box}#paymentChoice{padding:1.25rem;background:var(--soft);border-radius:16px}#paymentChoice label{display:block;padding:.75rem}#paymentChoice input[type=radio]{width:auto;margin-inline-end:.5rem}.category-covers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
 @media(min-width:601px) and (max-width:900px){.category-covers{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .category-cover{position:relative;display:block;aspect-ratio:4/5;border-radius:18px;overflow:hidden;background:var(--soft);color:var(--ink)}.category-cover img{width:100%;height:100%;object-fit:cover}.category-cover h3{position:absolute;inset:auto 0 0;margin:0;padding:2rem 1rem 1rem;background:linear-gradient(transparent,#000b);color:white}.category-cover:not(:has(img)) h3{background:transparent;color:var(--ink)}@media(max-width:600px){.category-covers{grid-template-columns:1fr}.category-cover{aspect-ratio:5/4}}
 
@@ -225,3 +225,23 @@ input::placeholder,.measure-panel .guide,.measure-panel .hint,.notice{color:var(
  #product>.back{margin-bottom:-10px}
  .fit-layout{padding:4px 0}
 }
+
+.service-note{display:flex;align-items:flex-start;gap:12px;padding:10px 0;line-height:1.9;font-size:13px}
+.service-note svg{flex:none;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-top:3px}
+.service-note p,.credit-estimate p{margin:2px 0;color:var(--sub-paper,var(--sub));font-size:13px}
+.service-links{display:flex;gap:18px;font-size:12px;padding:10px 0 16px}
+.product-info .credit-estimate{padding:0;border-bottom:0;border-top:1px solid #8883}
+.product-info .credit-estimate>summary{justify-content:flex-start;gap:10px;font-size:13px;line-height:1.9;padding:10px 0;min-height:48px}
+.product-info .credit-estimate>summary:after{display:none}
+.credit-estimate strong{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.credit-info{font:600 12px/16px Georgia,serif;text-align:center;border:1px solid #888;border-radius:50%;width:18px;flex:none;margin-inline-start:auto}
+.credit-estimate[open] .credit-info{background:var(--ink);color:var(--paper)}
+.credit-estimate p{padding:0 0 14px;line-height:2}
+#guestCheckout .free-shipping{grid-column:1/-1;border:0;padding:0 0 14px;margin:6px 0 14px;font-size:13px}
+.free-shipping .shipping-line{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.free-shipping .shipping-line p{margin:0}
+#freeShippingPercent{margin-inline-start:auto;font-weight:600}
+#freeShippingMeter{appearance:none;height:4px;background:#8883;color:var(--ink);border:0;border-radius:4px;overflow:hidden}
+#freeShippingMeter::-webkit-progress-bar{background:transparent}
+#freeShippingMeter::-webkit-progress-value{background:currentColor}
+#freeShippingMeter::-moz-progress-bar{background:currentColor}
