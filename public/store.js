@@ -371,14 +371,59 @@ function renderSimilar(section,p,v){
 function deliveryDetails(){
  const delivery=el('details',null,'delivery-options');
  delivery.append(el('summary','شرایط ارسال و پرداخت'));
- for(const [text,href,label] of [
-   ['ارسال با پست یا پیک کرج. هزینه و زمان تحویل به مقصد سفارش بستگی دارد.','/shipping-guide','راهنمای ارسال'],
-   ['پرداخت آنلاین، کارت‌به‌کارت یا خرید اقساطی با ترب‌پی، مطابق گزینه‌های فعال هنگام ثبت سفارش.','/payment-guide','راهنمای پرداخت']
- ]){
-   const link=el('a',label);link.href=href;
-   delivery.append(el('p',text),link);
+ function line(icon,title,description){
+   const item=el('div',null,'service-note');
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+   const use=document.createElementNS(svg.namespaceURI,'use');
+   use.setAttribute('href','/shipping-icons.svg#'+icon);
+   svg.setAttribute('aria-hidden','true');
+   svg.append(use);
+   const body=el('div'),copy=el('p',description);
+   body.append(el('strong',title),copy);
+   item.append(svg,body);
+   delivery.append(item);
+   return copy;
  }
+ const postal=line('truck','پست پیشتاز','سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست');
+ line('bike','ارسال فوری','تهران و کرج، با هماهنگی و تأیید پشتیبانی امکان تحویل در همان روز وجود دارد.');
+ const free=line('gift','ارسال رایگان','شرایط هر روش را در راهنمای ارسال ببینید.');
+ line('wallet','روش‌های پرداخت','پرداخت آنلاین، کارت‌به‌کارت یا خرید اقساطی با ترب‌پی، بسته به روش‌های فعال سفارش.');
+ const links=el('div',null,'service-links');
+ for(const [label,path] of [['راهنمای ارسال','/shipping-guide'],['راهنمای پرداخت','/payment-guide']]){
+   const link=el('a',label);link.href=path;links.append(link);
+ }
+ delivery.append(links);
+ delivery.addEventListener('toggle',async()=>{
+   if(!delivery.open)return;
+   try{
+     const response=await fetch('/api/checkout/shipping-policy',{cache:'no-store'});
+     if(!response.ok)return;
+     const policy=await response.json();
+     const {postalFee,postalFreeThreshold:post,karajFreeThreshold:karaj,tehranFreeThreshold:tehran}=policy;
+     if(Number.isInteger(postalFee)&&post>0)postal.textContent='سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست. هزینه پیش از رسیدن به حد نصاب '+money(postalFee)+' است.';
+     const groups=new Map();
+     for(const [name,n] of [['پست پیشتاز',post],['ارسال فوری کرج',karaj],['ارسال فوری تهران',tehran]]){
+       if(!Number.isInteger(n)||n<0)continue;
+       if(!groups.has(n))groups.set(n,[]);
+       groups.get(n).push(name);
+     }
+     if(groups.size)free.textContent=Array.from(groups,([n,names])=>names.join(' و ')+(n?' برای خرید از '+money(n)+' به بالا.':' برای همهٔ سفارش‌ها.')).join(' ');
+   }catch{/* Keep the guide links available offline. */}
+ });
  return delivery;
+}
+
+function displayInstallments(box,total,stock){
+ box.replaceChildren();
+ box.hidden=!(stock>0 && Number.isSafeInteger(total) && total>=4);
+ if(box.hidden)return;
+ const summary=el('summary');
+ const brand=el('strong','ترب‌پی');
+ const mark=el('img');mark.src='/torobpay-mark.svg';mark.alt='';mark.width=24;mark.height=24;
+ brand.prepend(mark);
+ const info=el('span','i','credit-info');info.setAttribute('aria-hidden','true');
+ summary.append(brand,el('span','۴ قسط حدوداً '+money(Math.round(total/4))+'ی'),info);
+ box.append(summary,el('p','این برآورد فقط برای قیمت همین کالا و بدون هزینهٔ ارسال است. امکان خرید و مبلغ نهایی اقساط به اعتبار شما و تأیید ترب‌پی هنگام پرداخت بستگی دارد.'));
 }
 
 function renderDetail(p,preferredId){
@@ -402,9 +447,14 @@ function renderDetail(p,preferredId){
  row.append(price,stock);
  facts.setAttribute('aria-live','polite');
  const order=el('div',null,'item-order'),similar=el('section',null,'size-suggestions');
- info.append(choices,matchNote,facts,order,similar);
+ const credit=el('details',null,'credit-estimate');
+ credit.hidden=true;
+ info.append(choices,matchNote,facts,order,credit,similar);
  const buttons=[],buy=el('button',soldOut?'ناموجود':'افزودن به سبد خرید','primary full'),status=el('p',null,'notice');status.hidden=true;let selected;
- function select(v){selected=v;resetZoom();status.hidden=true;const f=currentFilter(),active=!!f.size||[f.width.min,f.width.max,f.length.min,f.length.max].some(n=>n!==null);matchNote.textContent=!soldOut&&active&&!matching(p).some(item=>item.id===v.id)?'این آیتم با فیلتر اندازهٔ انتخابی شما منطبق نیست.':'';buttons.forEach(([b,item])=>b.setAttribute('aria-pressed',String(item.id===v.id)));price.textContent=money(p.basePrice+v.priceDelta);facts.replaceChildren();
+ function select(v){selected=v;resetZoom();status.hidden=true;const f=currentFilter(),active=!!f.size||[f.width.min,f.width.max,f.length.min,f.length.max].some(n=>n!==null);matchNote.textContent=!soldOut&&active&&!matching(p).some(item=>item.id===v.id)?'این آیتم با فیلتر اندازهٔ انتخابی شما منطبق نیست.':'';buttons.forEach(([b,item])=>b.setAttribute('aria-pressed',String(item.id===v.id)));const total=p.basePrice+v.priceDelta;
+ price.textContent=money(total);
+ displayInstallments(credit,total,v.stock);
+ facts.replaceChildren();
  const specs=el('div',null,'item-specs');
  if(v.color){
    const color=el('span',v.color);
@@ -988,14 +1038,15 @@ function updateShippingEstimate(quote) {
  const tehran=normal(f.province.value)==='تهران'&&normal(f.city.value)==='تهران';
  const method=courier?(karaj?'ارسال فوری کرج':'ارسال فوری تهران'):'پست پیشتاز';
  const threshold=quote?.freeShippingThreshold??(courier?(karaj?policy.karajFreeThreshold:policy.tehranFreeThreshold):policy.postalFreeThreshold);
- const postalAlwaysFree=!courier&&threshold===0;
+ const alwaysFree=threshold===0;
  const panel=$('freeShippingProgress');
-  panel.hidden=commerceV2||!cartNetGoodsTotal||!Number.isInteger(threshold)||(courier&&!karaj&&!tehran);
+  panel.hidden=!cartNetGoodsTotal||!Number.isInteger(threshold)||threshold<0||(courier&&!karaj&&!tehran);
  if(!panel.hidden){
   const meter=$('freeShippingMeter');
   const remaining=quote?.remainingForFreeShipping??Math.max(0,threshold-cartNetGoodsTotal);
-  meter.max=postalAlwaysFree?1:threshold;meter.value=postalAlwaysFree?1:threshold-remaining;
-  $('freeShippingText').textContent=postalAlwaysFree?method+' · ارسال رایگان برای همه سفارش‌ها':remaining?method+' · '+money(remaining)+' تا ارسال رایگان':method+' · مشمول ارسال رایگان';
+  $('freeShippingPercent').textContent=fa(alwaysFree?100:Math.min(100,Math.floor(100*(threshold-remaining)/threshold)))+'٪';
+  meter.max=alwaysFree?1:threshold;meter.value=alwaysFree?1:threshold-remaining;
+  $('freeShippingText').textContent=alwaysFree?method+' · ارسال رایگان برای همه سفارش‌ها':remaining?method+' · '+'تا ارسال رایگان '+money(remaining)+' باقی مانده است':method+' · سفارش شما مشمول ارسال رایگان شد';
  }
  const eta=quote?.eta||(courier?'':normal(f.province.value)==='البرز'?policy.postalLocalEta:policy.postalEta);
  $('shippingEta').textContent=eta?'زمان تقریبی: '+eta:'';
