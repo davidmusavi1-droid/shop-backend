@@ -242,7 +242,7 @@ function renderCatalog(){
  $('selectedMeasures').textContent=[query.get('width')?'عرض '+query.get('width')+' سانتی‌متر':'',query.get('length')?'قد '+query.get('length')+' سانتی‌متر':'',...['rise','thigh','hem'].map((k,i)=>query.get(k)?['فاق','عرض ران','عرض دمپا'][i]+' '+query.get(k)+' سانتی‌متر':'')].filter(Boolean).join(' · ')||'با اندازهٔ لباس مناسب خودت جست‌وجو کن.';
 }
 async function loadCatalog(){
- $('retry').hidden=true;try{const r=await fetch('/api/products',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();if(!Array.isArray(data))throw Error();products=data.filter(p=>p.isActive&&available(p).length);loaded=true;renderTypes();renderContent();syncControls();renderCatalog();if(location.pathname==='/collection')metadata();if(location.pathname==='/cart')renderCart();}
+ $('retry').hidden=true;try{const r=await fetch('/api/products',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();if(!Array.isArray(data))throw Error();products=data.filter(p=>p.isActive&&available(p).length);$('detail').querySelector('.size-suggestions')?.dispatchEvent(new Event('catalogready'));loaded=true;renderTypes();renderContent();syncControls();renderCatalog();if(location.pathname==='/collection')metadata();if(location.pathname==='/cart')renderCart();}
  catch{products=[];loaded=true;$('products').replaceChildren();$('catalogStatus').hidden=false;$('catalogStatus').textContent='دریافت محصولات ناموفق بود. دوباره تلاش کنید.';$('retry').hidden=false;$('featuredStatus').textContent='دریافت محصولات ناموفق بود؛ دوباره تلاش کن.';const b=el('button','تلاش دوباره','button');b.onclick=loadCatalog;$('featuredStatus').append(b);}
 }
 const grades=MotifCatalog.gradeLetter;
@@ -322,6 +322,65 @@ function enablePhotoZoom(main,button) {
   };
   return ()=>setZoom(false);
 }
+function colorSwatch(name) {
+ const colors = {
+  'سفید':'#fff','شیری':'#fff8e7','کرم':'#efdfbf','استخوانی':'#e9e5db','بژ':'#d7c4a4','خاکی':'#b4a07d',
+  'مشکی':'#171717','سیاه':'#171717','ذغالی':'#3b3e40','زغالی':'#3b3e40','دودی':'#54595f','طوسی':'#999da1','توسی':'#999da1','خاکستری':'#8c9196','نقرهای':'#c3c6cb',
+  'سرمهای':'#172849','سورمهای':'#172849','نفتی':'#164456','آبی':'#347bc3','آسمانی':'#97caed','کاربنی':'#2045a0','فیروزهای':'#31b6b0','لاجوردی':'#264f99',
+  'سبز':'#34714a','یشمی':'#185f51','زیتونی':'#747944','ارتشی':'#545c39','فسفری':'#c1fa3f','پستهای':'#adbe81','سدری':'#899968',
+  'زرشکی':'#821d38','قرمز':'#c52c36','سرخ':'#b72631','صورتی':'#efa2b6','گلبهی':'#ffa68d','بنفش':'#79449e','یاسی':'#c7ade0','ارغوانی':'#96366c',
+  'قهوهای':'#704831','نسکافهای':'#ae8567','شتری':'#b68a58','عسلی':'#c28642','آجری':'#ad4934','نارنجی':'#ec7626','زرد':'#f1cc39','خردلی':'#c69825','طلایی':'#d0a840'
+ };
+ const normalize=s=>s.replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c-\u200f]/g,'');
+ const parts=name.split(/[/،,+–-]|\sو\s/).map(normalize);
+ const values=parts.map(key=>{
+   if(colors[key])return colors[key];
+   const base=colors[key.replace(/روشن|تیره|ملانژ/g,'')];
+   if(!base)return null;
+   if(/روشن|تیره/.test(key))return 'color-mix(in srgb, '+base+' 68%, '+(key.includes('روشن')?'white':'black')+')';
+   return base;
+ });
+ if(values.some(x=>!x))return '';
+ return values.length===1?values[0]:'linear-gradient(135deg,'+values.map((c,i)=>c+' '+100*i/values.length+'% '+100*(i+1)/values.length+'%').join(',')+')';
+}
+
+function renderSimilar(section,p,v){
+ section.replaceChildren();
+ const width=v.chestWidthCm;
+ if(!Number.isFinite(width)||width<=0||p.productType==='شلوار')return;
+ const matches=[];
+ for(const item of products){
+   if(item.id===p.id||item.productType==='شلوار')continue;
+   const difference=x=>Math.abs(x.chestWidthCm-width);
+   const closest=available(item).filter(x=>Number.isFinite(x.chestWidthCm)&&x.chestWidthCm>0&&difference(x)<=4)
+     .sort((a,b)=>difference(a)-difference(b))[0];
+   if(closest)matches.push({item,closest,distance:difference(closest)});
+ }
+ if(!matches.length)return;
+ const list=el('div',null,'size-cards');
+ for(const {item,closest} of matches.sort((a,b)=>a.distance-b.distance).slice(0,6)){
+   const link=el('a');
+   link.href='/products/'+encodeURIComponent(item.id)+'?variant='+encodeURIComponent(closest.id);
+   const src=safeImages([...(closest.itemImages||[]),...(item.images||[])])[0];
+   link.append(picture(src,item.title),el('span',item.title),el('small','عرض سینه '+fa(closest.chestWidthCm)+' سانتی‌متر'));
+   list.append(link);
+ }
+ section.append(el('h2','نزدیک به سایز شما'),el('p','عرض سینه از '+fa(width-4)+' تا '+fa(width+4)+' سانتی‌متر'),list);
+}
+
+function deliveryDetails(){
+ const delivery=el('details',null,'delivery-options');
+ delivery.append(el('summary','شرایط ارسال و پرداخت'));
+ for(const [text,href,label] of [
+   ['ارسال با پست یا پیک کرج. هزینه و زمان تحویل به مقصد سفارش بستگی دارد.','/shipping-guide','راهنمای ارسال'],
+   ['پرداخت آنلاین، کارت‌به‌کارت یا خرید اقساطی با ترب‌پی، مطابق گزینه‌های فعال هنگام ثبت سفارش.','/payment-guide','راهنمای پرداخت']
+ ]){
+   const link=el('a',label);link.href=href;
+   delivery.append(el('p',text),link);
+ }
+ return delivery;
+}
+
 function renderDetail(p,preferredId){
  const stocked=available(p),soldOut=!stocked.length;
  const root=$('detail');root.replaceChildren();const gallery=el('div'),main=el('div',null,'main-photo'),thumbs=el('div',null,'thumbs'),zoom=el('button','بزرگ‌نمایی','text-button');zoom.type='button';zoom.setAttribute('aria-pressed','false');const resetZoom=enablePhotoZoom(main,zoom);gallery.append(main,thumbs,zoom);
@@ -331,27 +390,29 @@ function renderDetail(p,preferredId){
  const name=p.brand && p.title.toLowerCase().endsWith(' '+p.brand.toLowerCase())
    ? p.title.slice(0,-p.brand.length).trim() : p.title;
  const heading=el('h1',name);
- if(name!==p.title)heading.append(' ',el('span',p.brand,'visually-hidden-brand'));
+ if(p.brand && !name.toLowerCase().includes(p.brand.toLowerCase()))heading.append(' ',el('bdi',p.brand,'visually-hidden-brand'));
  if(p.brand)info.append(brand);
  info.append(heading);
  const choices=el('div',null,'choices'),facts=el('div',null,'facts');
  choices.hidden=p.variants.length<2;
  const matchNote=el('p',null,'match-note'),price=el('p',null,'price'),stock=el('span',null,'item-stock');
  const row=el('div',null,'price-row'),extra=el('details',null,'product-extra');
- extra.append(el('summary','جنس و جزئیات محصول'));
+ extra.append(el('summary','جزئیات محصول'));
  row.setAttribute('aria-live','polite');
  row.append(price,stock);
  facts.setAttribute('aria-live','polite');
- info.append(choices,matchNote,facts,row);
+ const order=el('div',null,'item-order'),similar=el('section',null,'size-suggestions');
+ info.append(choices,matchNote,facts,order,similar);
  const buttons=[],buy=el('button',soldOut?'ناموجود':'افزودن به سبد خرید','primary full'),status=el('p',null,'notice');status.hidden=true;let selected;
  function select(v){selected=v;resetZoom();status.hidden=true;const f=currentFilter(),active=!!f.size||[f.width.min,f.width.max,f.length.min,f.length.max].some(n=>n!==null);matchNote.textContent=!soldOut&&active&&!matching(p).some(item=>item.id===v.id)?'این آیتم با فیلتر اندازهٔ انتخابی شما منطبق نیست.':'';buttons.forEach(([b,item])=>b.setAttribute('aria-pressed',String(item.id===v.id)));price.textContent=money(p.basePrice+v.priceDelta);facts.replaceChildren();
  const specs=el('div',null,'item-specs');
  if(v.color){
    const color=el('span',v.color);
-   if(v.color==='استخوانی')color.className='ivory';
+   const swatch=colorSwatch(v.color);
+   if(swatch){color.className='swatch';color.style.setProperty('--swatch',swatch);}
    specs.append(color);
  }
- if(v.size)specs.append(el('span','سایز '),el('bdi',v.size));
+ if(v.size)specs.append(el('span','سایز لیبل '),el('bdi',v.size));
  specs.append(el('span','گرید '),el('bdi',grades(v.itemGrade||p.qualityGrade)||'ثبت نشده'));
  facts.append(specs);
  stock.textContent=v.stock>0?(v.stock===1?'فقط یک عدد موجود است':fa(v.stock)+' عدد موجود'):'ناموجود';
@@ -366,20 +427,26 @@ function renderDetail(p,preferredId){
    for(const [key,label] of measurements)if(Number.isFinite(v[key])&&v[key]>0)fact(fit,label,fa(v[key])+' سانتی‌متر');
    if(!fit.childElementCount)fact(fit,'اندازه‌های واقعی','هنوز ثبت نشده');
  }
- facts.append(fit);
- extra.replaceChildren(el('summary','جنس و جزئیات محصول'));
+ const menus=el('div',null,'item-menus');
+ menus.append(extra,deliveryDetails());
+ const layout=el('div',null,'fit-layout');
+ layout.append(fit,menus);
+ facts.append(layout);
+ renderSimilar(similar,p,v);
+ extra.replaceChildren(el('summary','جزئیات محصول'));
  if(p.modelName)fact(extra,'مدل',p.modelName);
  if(p.description)extra.append(el('p',p.description,'copy'));
- const quality=el('details',null,'quality-guide');quality.append(el('summary','وضعیت و گرید کیفیت'));for(const [g,title,text]of MotifCatalog.qualityGrades)quality.append(el('h4',MotifCatalog.gradeLetter(g)+' — '+title),el('p',text));
- const condition=el('section',null,'condition-details');condition.append(el('h3','جزئیات وضعیت محصول'));for(const text of [...new Set([p.condition,v.itemCondition,p.defect,v.itemDefect].filter(Boolean))])condition.append(el('p',text,'copy'));const defectGallery=el('div',null,'defect-gallery');for(const src of safeImages([...(p.defectImages||[]),...(v.itemDefectImages||[])])){const link=el('a');link.href=src;link.target='_blank';link.rel='noopener noreferrer';link.append(picture(src,'جزئیات ایراد '+p.title,'original'));defectGallery.append(link);}condition.append(defectGallery);quality.querySelector('summary').after(condition);
+ const quality=el('details',null,'quality-guide');const hint=el('summary','؟');
+ hint.setAttribute('aria-label','راهنمای گرید کیفیت');
+ quality.append(hint,el('h3','راهنمای گرید کیفیت'));for(const [g,title,text]of MotifCatalog.qualityGrades)quality.append(el('h4',MotifCatalog.gradeLetter(g)+' — '+title),el('p',text));
+ const condition=el('section',null,'condition-details');condition.append(el('h3','جزئیات وضعیت محصول'));for(const text of [...new Set([p.condition,v.itemCondition,p.defect,v.itemDefect].filter(Boolean))])condition.append(el('p',text,'copy'));const defectGallery=el('div',null,'defect-gallery');for(const src of safeImages([...(p.defectImages||[]),...(v.itemDefectImages||[])])){const link=el('a');link.href=src;link.target='_blank';link.rel='noopener noreferrer';link.append(picture(src,'جزئیات ایراد '+p.title,'original'));defectGallery.append(link);}condition.append(defectGallery);if(condition.childElementCount>2||defectGallery.childElementCount)extra.append(condition);
  if(p.defect||v.itemDefect||defectGallery.childElementCount){
    const notice=el('button','مشاهدهٔ ایراد ثبت‌شده','text-button');
    notice.type='button';
-   notice.onclick=()=>{quality.open=true;quality.querySelector('summary').focus();};
+   notice.onclick=()=>{extra.open=true;extra.querySelector('summary').focus();};
    facts.append(notice);
  }
- info.querySelector('.quality-guide')?.remove();
- extra.before(quality);
+ specs.append(quality);
  for(const [label,value]of [['دسته‌بندی اصلی',MotifCatalog.categoriesOf(p).join('، ')],['جنس پارچه',MotifCatalog.fabricsOf(p).join('، ')],['مدل و طراحی',p.garmentDesign],['کلاه',p.hasHood==null?'نامشخص':p.hasHood?'دارد':'ندارد'],['فصل',(p.seasons||[]).join('، ')],['کاربرد',(p.uses||[]).join('، ')],['فناوری مستند',p.technologyVerified?p.fabricTechnology:null],['توضیح جنس',p.fabricNote]])fact(extra,label,value);
 
  const images=safeImages([...(v.itemImages||[]),...(p.images||[])]);thumbs.replaceChildren();let imageIndex=0;
@@ -392,7 +459,8 @@ function renderDetail(p,preferredId){
  const buyArea=el('div',null,'buy');
  buyArea.append(buy,status);
  if(!soldOut)buyArea.append(el('p','افزودن به سبد، کالا را رزرو نمی‌کند.','hint'));
- info.append(buyArea,extra);
+ order.append(row,buyArea);
+ similar.addEventListener('catalogready',()=>{if(selected)renderSimilar(similar,p,selected);});
  const initial=stocked.find(v=>v.id===preferredId)||matching(p)[0]||stocked[0]||p.variants[0];
  if(initial)select(initial);
  else main.append(picture(safeImages(p.images||[])[0],p.title,'detail','high'));
@@ -456,6 +524,8 @@ function metadata(p) {
  const nav = $('productBreadcrumb');
  nav.replaceChildren();
  const trail = MotifCatalog.breadcrumbs(p);
+ const back=document.querySelector('#product>.back');
+ if(returnUrl==='/collection'&&trail.length>2)back.href=trail[1][1];
  trail.forEach(([name, href], i) => {
    if (i) nav.append(' / ');
    const item = el(i === trail.length - 1 ? 'span' : 'a', name);
