@@ -13,7 +13,7 @@
   const categoryTitle = type => type ? type+' | MOTIF' : 'انتخاب‌های MOTIF | جست‌وجوی اندازه';
   const collectionCategory = (products, params) => {
     const type = params.get('type');
-    return type && (productTypes.includes(type) || products.some(p => categoriesOf(p).includes(type))) ? type : '';
+    return type && (type === 'نیم زیپ' || productTypes.includes(type) || products.some(p => categoriesOf(p).includes(type))) ? type : '';
   };
   function breadcrumbs(p) {
     return [['خانه','/'],...(categoriesOf(p).includes(p.productType) ? [[p.productType,categoryPath(p.productType)]] : []),[p.title,'/products/'+encodeURIComponent(p.id)]];

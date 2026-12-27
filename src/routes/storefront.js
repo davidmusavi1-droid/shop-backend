@@ -29,7 +29,13 @@ router.get('/products/:id',async(req,res)=>{
   }catch(err){console.error('Product rendering failed');res.status(503).type('html').send(view.errorPage('دریافت محصول موقتاً ممکن نیست'));}
 });
 router.get('/collection',async(req,res)=>{
-  res.set('Cache-Control','no-store');try{const [products,settings]=await Promise.all([prisma.product.findMany(query),content.published()]);res.type('html').send(view.renderCollection(await require('../lib/showcase').ordered(prisma,products),new URL(req.originalUrl, view.ORIGIN).searchParams,settings));}
+  const params = new URL(req.originalUrl, view.ORIGIN).searchParams;
+  // Retire only the two former landing URLs. Keep explicit multi-filter searches intact.
+  if (params.get('halfzip') === '1' && (params.size === 1 ||
+      (params.size === 2 && params.get('season') === 'پاییز'))) {
+    return res.redirect(301, require('../../public/catalog').categoryPath('نیم زیپ'));
+  }
+  res.set('Cache-Control','no-store');try{const [products,settings]=await Promise.all([prisma.product.findMany(query),content.published()]);res.type('html').send(view.renderCollection(await require('../lib/showcase').ordered(prisma,products),params,settings));}
   catch{res.status(503).type('html').send(view.errorPage('دریافت مجموعه موقتاً ممکن نیست'));}
 });
 for(const name of ['cart','contact','account','tracking'])router.get('/'+name,async(req,res)=>{res.set('Cache-Control','no-store');try{res.type('html').send(view.renderUtility(name,await content.published()));}catch{res.status(503).type('html').send(view.errorPage('صفحه موقتاً در دسترس نیست'));}});
