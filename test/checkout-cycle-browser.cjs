@@ -72,7 +72,8 @@ async function main(){
   for(const [name,value] of Object.entries(recipient)){
     const field=form.locator('[name='+name+']');if(name==='province')await field.selectOption(value);else await field.fill(value);
   }
-  assert(await page.locator('#freeShippingProgress').isHidden());
+  assert(await form.locator('#freeShippingProgress').isVisible());
+  assert.match(await form.locator('#freeShippingText').innerText(),/ارسال رایگان/);
   const method=form.getByLabel('روش ارسال',{exact:true});
   async function checkCourier(allowed){
     const option=method.locator('option[value=COORDINATED_COURIER]');
