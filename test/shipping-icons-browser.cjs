@@ -54,15 +54,18 @@ const server=http.createServer((req,res)=>{
   await page.goto(origin+'/cart');await page.locator('#guestCheckout').waitFor();
   await page.selectOption('[name="province"]','البرز');await page.fill('[name="city"]','کرج');
   await page.locator('.method-truck').waitFor();assert.equal(await page.locator('.method-bike').isVisible(),false);
-  assert.equal(await page.locator('#freeShippingProgress').isVisible(),false);
+  assert(await page.locator('#guestCheckout #freeShippingProgress').isVisible());
+  assert.equal(await page.locator('#freeShippingPercent').textContent(),'۱۰۰٪');
   await page.selectOption('[aria-label="روش ارسال"]','COORDINATED_COURIER');
   await page.locator('.method-bike').waitFor();assert.equal(await page.locator('.method-truck').isVisible(),false);
-  assert.equal(await page.locator('#freeShippingProgress').isVisible(),false);
+  assert(await page.locator('#guestCheckout #freeShippingProgress').isVisible());
+  assert.equal(await page.locator('#freeShippingPercent').textContent(),'۱۰۰٪');
   assert.match(await page.locator('#cartTotal').innerText(),/۵٬۰۰۰٬۰۰۰/);
   assert.equal(await page.getByLabel('روز ارسال فوری').inputValue(),todayAvailable?'today':'tomorrow');
   await page.selectOption('[name="province"]','تهران');await page.fill('[name="city"]','تهران');
   await page.selectOption('[aria-label="روش ارسال"]','COORDINATED_COURIER');
-  assert.equal(await page.locator('#freeShippingProgress').isVisible(),false);
+  assert(await page.locator('#guestCheckout #freeShippingProgress').isVisible());
+  assert.equal(await page.locator('#freeShippingPercent').textContent(),'۷۱٪');
   await page.fill('[name="city"]','پردیس');
   await page.locator('.method-truck').waitFor();
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -75,6 +78,6 @@ const server=http.createServer((req,res)=>{
  const context=await browser.newContext({javaScriptEnabled:false}),page=await context.newPage();
  await page.goto(origin+'/shipping-guide');assert.equal(await page.locator('.customer-guide svg').count(),9);
  assert.deepEqual(await page.locator('.customer-guide .guide-copy').allTextContents(),guideParagraphs(sections('shipping-guide',policy,false)));
- await context.close();console.log('PASS: 320/390/1280 RTL guides, exact Persian copy, hidden shipping progress, method icons, accessibility attributes, keyboard focus, no-JS guide. Synthetic GET-only fixture.');
+ await context.close();console.log('PASS: 320/390/1280 RTL guides, exact Persian copy, method-specific shipping progress, method icons, accessibility attributes, keyboard focus, no-JS guide. Synthetic GET-only fixture.');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

@@ -24,7 +24,8 @@ async function main(){
   await page.goto(origin+'/');await page.locator('#featured .category-cover').first().waitFor();assert.equal(await page.locator('#featured .category-cover').count(),3);
   await page.evaluate(p=>localStorage.setItem('motif-cart',JSON.stringify([{productId:p.id,variantId:p.variants[0].id,quantity:1}])),product);
   await page.goto(origin+'/cart');await page.locator('#guestCheckout').waitFor({state:'visible'});
-  assert.equal(await page.locator('#order-tracking').isVisible(),false);assert.equal(await page.locator('#freeShippingProgress').isVisible(),false);
+  assert.equal(await page.locator('#order-tracking').isVisible(),false);assert(await page.locator('#guestCheckout #freeShippingProgress').isVisible());
+  assert.match(await page.locator('#freeShippingText').innerText(),/۳٬۸۰۰٬۰۰۰/);
   const form=page.locator('#guestCheckout');
   await form.locator('[name=fullName]').fill('مشتری آزمایشی');await form.locator('[name=phone]').fill(customerPhone);
   await form.locator('[name=province]').selectOption('البرز');assert((await page.locator('#checkoutCities option').count())>5);
@@ -83,7 +84,8 @@ async function main(){
   assert((await guestForm.locator('#checkoutCities option').count())>5);await guestForm.locator('[name=city]').fill('کرج');
   await guestPage.locator('#quoteShipping').click();await guestPage.locator('#checkoutAmounts').waitFor({state:'visible'});
   assert.match(await guestPage.locator('#checkoutPayable').textContent(),/۱٬۲۹۵٬۰۰۰/);
-  assert.equal(await guestPage.locator('#freeShippingProgress').isVisible(),false);
+  assert(await guestPage.locator('#guestCheckout #freeShippingProgress').isVisible());
+  assert.match(await guestPage.locator('#freeShippingText').innerText(),/۳٬۸۰۰٬۰۰۰/);
   assert.equal(await guestPage.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await guestPage.locator('#postpaidAgreement input').check();await guestForm.locator(':scope > button.primary').click();
   await guestPage.locator('#paymentChoice').waitFor({state:'visible'});assert.equal(await guestPage.locator('#customerLogin').isVisible(),false);
