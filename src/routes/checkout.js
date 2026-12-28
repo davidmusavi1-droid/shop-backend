@@ -32,7 +32,7 @@ function handle(action) {
     } catch (error) {
       const status = error.statusCode || 500;
       if (status === 500) console.error('Checkout failed', error.code || 'UNKNOWN');
-      res.status(status).json({ error: status === 500 ? 'خطای موقت ثبت سفارش' : error.message });
+      res.status(status).json({ ...(error.conditionChanged ? {conditionChanged:true} : {}), error: status === 500 ? 'خطای موقت ثبت سفارش' : error.message });
     }
   };
 }

@@ -53,7 +53,7 @@ router.post('/courier/:id/accept',handle(async(req,res)=>{
  const row=await prisma.courierRequest.findUnique({where:{id:req.params.id}});
  courier.authorize(row,req.get('X-Courier-Token'));
  if(req.body?.accepted!==true)throw p.fail(400,'مبلغ قطعی را تأیید کنید');
- const input=checkout.checkoutInput({...row.payload,shippingMethod:'COORDINATED_COURIER',courierAcceptance:{requestId:row.id,token:req.get('X-Courier-Token'),revision:req.body.revision,shippingFee:req.body.shippingFee,totalPrice:req.body.totalPrice}},req.get('Idempotency-Key'));
+ const input=checkout.checkoutInput({...row.payload,conditionAcceptance:req.body.conditionAcceptance,shippingMethod:'COORDINATED_COURIER',courierAcceptance:{requestId:row.id,token:req.get('X-Courier-Token'),revision:req.body.revision,shippingFee:req.body.shippingFee,totalPrice:req.body.totalPrice}},req.get('Idempotency-Key'));
  if(require('../lib/commerce-v2').enabled()){
   const {phone}=await require('../lib/customer-account').requireCustomer(req,prisma);input.accountPhone=phone;
   input.requestHash=p.hash([input.requestHash,phone]);

@@ -41,6 +41,7 @@ function sync(){
 select.onchange=()=>{invalidateShipping();sync();if(!window.MotifCommerceV2&&select.value==='COORDINATED_COURIER')void refreshSettings();};
 window.addEventListener('motif-commerce-ready',sync);
 form.addEventListener('input',event=>{
+ if(event.target.closest('#conditionReviews'))return;
  if(!box.contains(event.target)&&event.target!==select&&result.childElementCount){result.replaceChildren();sync();}
 });
 form.addEventListener('input',sync);form.addEventListener('change',sync);
@@ -77,20 +78,22 @@ check.onclick=async()=>{
  const agreement=E('input');agreement.type='checkbox';agreement.required=true;
  const agreementLabel=E('label','شرایط ارسال و مبلغ کالا را تأیید می‌کنم.');agreementLabel.prepend(agreement);
  const accept=E('button','تأیید شرایط ارسال و مبلغ کالا');accept.type='button';accept.className='primary';accept.disabled=true;
- agreement.addEventListener('change',()=>{accept.disabled=!agreement.checked||Date.parse(q.expiresAt)<=Date.now();});
+ const syncAccept=()=>{accept.disabled=!agreement.checked||!conditionsReady()||Date.parse(q.expiresAt)<=Date.now();};
+ agreement.addEventListener('change',syncAccept);
+ document.getElementById('conditionReviews').onchange=syncAccept;
  result.append(agreementLabel,accept);
  accept.onclick=async()=>{
- if(!agreement.checked||Date.parse(q.expiresAt)<=Date.now())return;
+ if(!agreement.checked||!conditionsReady()||Date.parse(q.expiresAt)<=Date.now())return;
  accept.disabled=true;
  try{
- const body=JSON.stringify({accepted:true,revision:offer.revision,shippingFee:q.shippingFee,totalPrice:q.totalPrice});
+ const body=JSON.stringify({...conditionPayload(),accepted:true,revision:offer.revision,shippingFee:q.shippingFee,totalPrice:q.totalPrice});
  const state=await MotifCheckoutState.request(body+saved.id,sessionStorage);
  const order=await api('/courier/'+encodeURIComponent(saved.id)+'/accept',{method:'POST',headers:{'Idempotency-Key':state.key},body});
  const paidOrder={number:order.orderNumber,key:state.key,total:order.totalPrice,expiry:order.expiresAt};
  sessionStorage.setItem('motif-card-order',JSON.stringify(paidOrder));void presentPaymentOptions(paidOrder);
  const ordered=new Map(offer.items.map(x=>[x.variantId,x.quantity]));cart=cart.map(x=>({...x,quantity:x.quantity-(ordered.get(x.variantId)||0)})).filter(x=>x.quantity>0);saveCart();
  status.textContent='شماره سفارش '+order.orderNumber+' · مبلغ '+money(order.totalPrice);result.replaceChildren();MotifCheckoutState.complete(sessionStorage);
- }catch(e){status.textContent=e.message;accept.disabled=false;}
+ }catch(e){status.textContent=e.message;syncAccept();}
  };
  }catch(e){status.textContent=e.message;}finally{check.disabled=false;}
 };

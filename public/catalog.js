@@ -35,6 +35,18 @@
     ['B','استفاده‌شده، قابل قبول','آثار قابل مشاهده استفاده، مانند تغییرات جزئی در ظاهر یا بافت'],
     ['C','دارای ایراد','دارای ایراد مشخص، مانند لکه، ساییدگی یا آسیب پارچه']
   ];
+  const conditionStatement='از وضعیت این محصول آگاه هستم و انتخابم را تأیید می‌کنم.';
+  function conditionReview(product,variant,quantity){
+    const grade=variant.itemGrade || product.qualityGrade;
+    if(grade!=='B' && grade!=='C') return null;
+    const unique=values=>[...new Set(values.filter(Boolean))];
+    return {
+      variantId:variant.id, quantity, grade,
+      description:grade==='B'?'دارای آثار استفاده':'دارای ایراد مشخص',
+      defects:unique([product.defect,variant.itemDefect]),
+      photos:unique([...(product.defectImages||[]),...(variant.itemDefectImages||[])])
+    };
+  }
   const gradeLetter = g => g === 'A_PLUS' ? 'A+' : g || '';
   function priceNumber(value) {
     const s=String(value??'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[,٬\s]/g,'');
@@ -193,5 +205,5 @@
       ...(image.length ? {image} : {}), ...(p.productCode ? {sku:p.productCode} : {}),
       ...(p.description ? {description:p.description} : {})};
   }
-  return { categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
+  return { conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
 });

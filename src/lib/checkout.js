@@ -3,6 +3,20 @@ const destinationShipping = require('./destination-shipping');
 const courier = require('./coordinated-courier');
 const postpaid = require('./postpaid-shipping');
 
+const { isDeepStrictEqual } = require('node:util');
+const { conditionReview, conditionStatement } = require('../../public/catalog');
+
+function checkConditions(expected, submitted) {
+  if (!expected.length && submitted === undefined) return null;
+  const acceptance = { accepted: true, statement: conditionStatement, items: expected };
+  if (!expected.length || !isDeepStrictEqual(submitted, acceptance)) {
+    const err = fail(409, 'وضعیت کالاها را دوباره بررسی و تأیید کنید.');
+    err.conditionChanged = true;
+    throw err;
+  }
+  return { ...acceptance, acceptedAt: new Date().toISOString() };
+}
+
 const MAX_AMOUNT = 2147483647;
 const RESERVATION_MS = 30 * 60 * 1000;
 const SHIPPING_ID = 'default';
@@ -57,6 +71,7 @@ function checkoutInput(body, requestKey) {
   if(a && body.shippingMethod!=='COORDINATED_COURIER') throw fail(400,'روش ارسال با پیشنهاد یکسان نیست');
   if(body.shippingMethod) agreement.shippingMethod=body.shippingMethod;
   if(a) agreement.courierAcceptance={requestId:a.requestId,token:a.token,revision:a.revision,shippingFee:a.shippingFee,totalPrice:a.totalPrice};
+  if (body.conditionAcceptance !== undefined) agreement.conditionAcceptance = body.conditionAcceptance;
   const requestHash = createHash('sha256').update(JSON.stringify({ customer, items, ...agreement })).digest('hex');
   return { customer, items, ...agreement, requestKey: requestKey.toLowerCase(), requestHash };
 }
@@ -128,10 +143,12 @@ async function reserve(prisma, input) {
           } },
         },
       });
-      const items = [];
+      const items = [], reviews = [];
       for (const item of input.items) {
         const variant = await tx.variant.findUnique({ where: { id: item.variantId }, include: { product: true } });
         if (!variant) throw fail(404, 'کالا پیدا نشد');
+        const review = conditionReview(variant.product, variant, item.quantity);
+        if (review) reviews.push(review);
         const reserved = await tx.variant.updateMany({
           where: { id: variant.id, stock: { gte: item.quantity }, product: { isActive: true } },
           data: { stock: { decrement: item.quantity } },
@@ -139,6 +156,7 @@ async function reserve(prisma, input) {
         if (reserved.count !== 1) throw fail(409, 'موجودی کافی نیست');
         items.push({ ...item, productId: variant.productId, unitPrice: variant.product.basePrice + variant.priceDelta });
       }
+      const conditionAcceptance = checkConditions(reviews, input.conditionAcceptance);
       let shippingQuote;
       if (destinationShipping.required() || postpaid.required() || input.courierAcceptance) {
         shippingQuote = input.courierAcceptance ? await courier.acceptedQuote(tx,input,items) : postpaid.required() ? await postpaid.quote(tx,input.customer,items,input.shippingMethod) : await destinationShipping.quote(tx, input.customer, items);
@@ -146,13 +164,14 @@ async function reserve(prisma, input) {
         shipping.fee = shippingQuote.shippingFee;
       }
       const totalPrice = orderTotal(shipping.fee, items);
-      if (require('./commerce-v2').enabled()) {
+      if (require('./commerce-v2').enabled() || conditionAcceptance) {
         const invoiceItems=[];
         for(const item of items){
           const v=await tx.variant.findUnique({where:{id:item.variantId},include:{product:true}});
           invoiceItems.push({title:v.product.title,code:v.product.productCode||v.sku,size:v.size,color:v.color,quantity:item.quantity,unitPrice:item.unitPrice});
         }
         await tx.orderInvoice.create({data:{orderId:order.id,snapshot:{recipient:input.customer,items:invoiceItems,
+          ...(conditionAcceptance ? { conditionAcceptance } : {}),
           goodsTotal:totalPrice-shipping.fee,totalPrice,shipping:{fee:shipping.fee,method:shippingQuote?.details?.method||'POST_PISHTAZ',
             chargeMode:shippingQuote?.shippingChargeMode||'PREPAID',terms:shippingQuote?.terms||''}}}});
       }

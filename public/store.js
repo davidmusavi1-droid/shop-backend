@@ -544,6 +544,58 @@ function renderDetail(p,preferredId){
  if(!soldOut)buy.onclick=()=>{const line=cart.find(x=>x.variantId===selected.id),quantity=(line?.quantity||0)+1;status.hidden=false;if(quantity>selected.stock){status.textContent='بیش از موجودی این آیتم نمی‌توانی به سبد اضافه کنی.';return;}if(line)line.quantity=quantity;else cart.push({productId:p.id,variantId:selected.id,quantity});saveCart();status.textContent='به سبد خرید اضافه شد.';};
  root.append(gallery,info);
 }
+let conditionEntries=[], submittingOrder=false;
+function renderConditionReviews(lines,productsById){
+  const list=$('conditionList');
+  list.replaceChildren();
+  conditionEntries=[];
+  for(const line of lines){
+    const product=productsById.get(line.productId);
+    const variant=product?.variants.find(v=>v.id===line.variantId);
+    if(!variant)continue;
+    const review=MotifCatalog.conditionReview(product,variant,line.quantity);
+    if(!review)continue;
+    const section=el('div',null,'condition-item'), info=el('div',null,'condition-info'), copy=el('div');
+    const src=safeImages([...(variant.itemImages||[]),...(product.images||[])])[0];
+    if(src)info.append(picture(src,product.title,'thumb'));
+    const title=el('strong',product.title);
+    title.id='conditionTitle'+conditionEntries.length;
+    const grade=el('div','گرید ');
+    grade.append(el('bdi',review.grade),' · '+review.description);
+    copy.append(title,grade);
+    for(const text of review.defects)copy.append(el('div',text));
+    const details=el('a','مشاهدهٔ جزئیات محصول');
+    details.href='/products/'+encodeURIComponent(product.id)+'?variant='+encodeURIComponent(variant.id);
+    details.target='_blank';details.rel='noopener';
+    copy.append(details);info.append(copy);
+    const label=el('label'),check=el('input');
+    // Keep shipping quotes available before the final confirmation.
+    check.type='checkbox';check.autocomplete='off';
+    check.setAttribute('aria-required','true');check.setAttribute('aria-describedby',title.id);
+    label.append(check,el('span',MotifCatalog.conditionStatement));
+    section.append(info,label);list.append(section);
+    conditionEntries.push({review,check});
+  }
+  $('conditionReviews').hidden=!conditionEntries.length;
+}
+function conditionsReady(){return conditionEntries.every(({check})=>check.checked);}
+function conditionPayload(){
+  if(!conditionsReady())throw Error('لطفاً وضعیت محصولات را تأیید کنید.');
+  if(!conditionEntries.length)return {};
+  const items=conditionEntries.map(entry=>entry.review).sort((a,b)=>a.variantId<b.variantId?-1:a.variantId>b.variantId?1:0);
+  return {conditionAcceptance:{accepted:true,statement:MotifCatalog.conditionStatement,items}};
+}
+function updateCheckoutButton(){
+  const shippingReady=!destinationCheckout||!!shippingQuote&&(!postpaidCheckout||$('postpaidAgreement').querySelector('input').checked);
+  $('guestCheckout').querySelector(':scope > button.primary').disabled=submittingOrder||!shippingReady||!conditionsReady();
+  if(shippingReady){
+    $('checkoutPaymentHint').hidden=conditionsReady();
+    $('checkoutPaymentHint').textContent='برای پرداخت، وضعیت هر محصول را تأیید کنید.';
+  }else if(shippingQuote && postpaidCheckout){
+    $('checkoutPaymentHint').hidden=false;
+    $('checkoutPaymentHint').textContent='برای پرداخت، نشانی و شرایط ارسال را تأیید کنید.';
+  }
+}
 async function renderCart(){if(shippingQuote && shippingQuote.body!==shippingPayload())invalidateShipping();const ticket=++requestId;$('cartItems').textContent='در حال بررسی قیمت و موجودی…';$('guestCheckout').hidden=true;let total=0;let confirmed=0;const rows=[];
  const belongsToRecovered = recoveredPilotOrder && cart.every(line=>recoveredPilotOrder.items.some(item=>item.variantId===line.variantId && line.quantity<=item.quantity));
  if(recoveredPilotOrder && belongsToRecovered){
@@ -571,6 +623,7 @@ async function renderCart(){if(shippingQuote && shippingQuote.body!==shippingPay
  if(ticket!==requestId||location.pathname!=='/cart')return;$('cartItems').replaceChildren(...(rows.length?rows:[el('p','سبد انتخاب‌ها خالی است.')]));$('cartTotal').textContent='جمع اقلام قابل تأیید: '+money(total);
  cartNetGoodsTotal=confirmed>0&&confirmed===cartLines.length?total:0;
  updateShippingEstimate();
+ renderConditionReviews(cartLines,productsById);
  if(cartNetGoodsTotal>0) await showCheckout(ticket,total);
  if(recoveredPilotOrder) await presentPaymentOptions(recoveredPilotOrder);
  if(!cartLines.length)try{const pending=JSON.parse(sessionStorage.getItem('motif-card-order'));if(pending?.number){$('cartItems').textContent='سفارش ثبت شده است؛ ادامه پرداخت موجودی را دوباره کم نمی‌کند.';$('cartTotal').textContent='مبلغ سفارش ثبت‌شده: '+money(pending.total);$('checkoutMessage').textContent='شماره سفارش '+(pending.publicNumber||pending.number);}}catch{}
@@ -668,11 +721,8 @@ function invalidateShipping() {
   $('checkoutPaymentHint').textContent = 'برای پرداخت، ابتدا هزینه ارسال را محاسبه کنید.';
 }
 $('guestCheckout').addEventListener('input', event => {
-  if ($('postpaidAgreement').contains(event.target)) {
-    if(postpaidCheckout) {
-      $('guestCheckout').querySelector(':scope > button.primary').disabled=!shippingQuote||!event.target.checked;
-      $('checkoutPaymentHint').hidden = event.target.checked;
-    }
+  if ($('conditionReviews').contains(event.target)||$('postpaidAgreement').contains(event.target)) {
+    updateCheckoutButton();
     return;
   }
   if(!event.target.closest('#courierCoordination')&&event.target.getAttribute('aria-label')!=='روش ارسال') invalidateShipping();
@@ -709,7 +759,7 @@ $('quoteShipping').onclick = async () => {
     $('checkoutPaymentHint').textContent = 'برای پرداخت، نشانی و شرایط ارسال را تأیید کنید.';
     $('checkoutPaymentHint').hidden = !postpaidCheckout;
     updateShippingEstimate(q);
-    const submit=form.querySelector(':scope > button.primary');submit.disabled=postpaidCheckout;
+    updateCheckoutButton();
   } catch(error) { invalidateShipping();$('checkoutShipping').textContent=error.message; } finally { button.disabled=false; }
 };
 async function checkoutWrite(url, options) {
@@ -776,6 +826,7 @@ async function showCheckout(ticket, total) {
       }
     }
     $('guestCheckout').hidden = false;
+    updateCheckoutButton();
   } catch {}
 }
 
@@ -784,7 +835,7 @@ $('guestCheckout').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const button = form.querySelector(':scope > button.primary');
-  if (button.disabled) return;
+  if (button.disabled || submittingOrder || !conditionsReady()) return;
   const items = cart.map(({ variantId, quantity }) => ({ variantId, quantity }));
   let body=commerceV2?shippingPayload():JSON.stringify({items,customer:Object.fromEntries(new FormData(form))});
   if(destinationCheckout){
@@ -792,6 +843,8 @@ $('guestCheckout').addEventListener('submit', async event => {
     if(postpaidCheckout&&!$('postpaidAgreement').querySelector('input').checked)return;
     body=JSON.stringify({...JSON.parse(body),shippingAcceptance:{tariffId:shippingQuote.tariffId,shippingFee:shippingQuote.shippingFee,totalPrice:shippingQuote.totalPrice,...(shippingQuote.shippingChargeMode?{shippingChargeMode:shippingQuote.shippingChargeMode,policyRevision:shippingQuote.policyRevision,termsAccepted:$('postpaidAgreement').querySelector('input').checked}:{})}});
   }
+  if(conditionEntries.length)body=JSON.stringify({...JSON.parse(body),...conditionPayload()});
+  submittingOrder=true;
   button.disabled = true;
   try {
     if (commerceV2) await window.MotifCustomer.current().catch(() => null);
@@ -800,6 +853,7 @@ $('guestCheckout').addEventListener('submit', async event => {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': checkoutRequest.key }, body,
     });
     const order = await response.json();
+    if (!response.ok && order.conditionChanged) await renderCart();
     if (!response.ok) throw new Error(order.error || 'ثبت سفارش ممکن نیست.');
     const ordered = new Map(items.map(item => [item.variantId, item.quantity]));
     cart = cart.map(item => ({
@@ -818,7 +872,8 @@ $('guestCheckout').addEventListener('submit', async event => {
     if (destinationCheckout) invalidateShipping();
     $('checkoutMessage').textContent = error.message;
   } finally {
-    button.disabled = destinationCheckout && (!shippingQuote || (postpaidCheckout&&!$('postpaidAgreement').querySelector('input').checked));
+    submittingOrder=false;
+    updateCheckoutButton();
   }
 });
 
