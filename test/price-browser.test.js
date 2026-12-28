@@ -6,6 +6,7 @@ test('RTL pricing filters, preview and explicit submission in Chrome',{
   skip:process.env.GITHUB_ACTIONS!=='true' || !fs.existsSync('/usr/bin/google-chrome')
 },async t=>{
   const app=require('express')();
+  app.get('/catalog.js',(req,res)=>res.sendFile(require.resolve('../public/catalog')));
   app.use('/tabler-preview',require('../src/lib/tabler-preview').router());
   const server=app.listen(0,'127.0.0.1');
   t.after(()=>server.close());
@@ -25,6 +26,7 @@ test('RTL pricing filters, preview and explicit submission in Chrome',{
     const body=req.postDataJSON();
     assert.deepEqual(body.ids,['a']);
     assert.equal(body.rule.amount,1000);
+    assert.equal(body.rule.showDiscount,true);
     assert.equal(req.headers()['x-admin-csrf'],'test');
     if(path.endsWith('/preview'))return json({token:'test',rows:[{title:'بادگیر',sku:'a',price:2150000,next:1935000}]});
     assert.equal(body.token,'test');
@@ -35,9 +37,12 @@ test('RTL pricing filters, preview and explicit submission in Chrome',{
   await page.selectOption('#grade','B');
   await page.check('#all');
   await page.fill('#amount','۱۰');
+  assert.equal(await page.isChecked('#showDiscount'),false);
+  await page.check('#showDiscount');
   await page.click('#preview');
   await page.waitForSelector('dialog[open]');
   assert.match(await page.innerText('#changes'),/۱٬۹۳۵٬۰۰۰/);
+  assert.match(await page.innerText('#changes'),/۱۰٪/);
   assert.equal(submissions,0);
   await page.click('#apply');
   await page.waitForSelector('#message.alert-success');
