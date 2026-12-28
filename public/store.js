@@ -389,10 +389,11 @@ function deliveryDetails(){
    delivery.append(item);
    return copy;
  }
- const postal=line('truck','پست پیشتاز','سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست');
- line('bike','ارسال فوری','تهران و کرج، با هماهنگی و تأیید پشتیبانی امکان تحویل در همان روز وجود دارد.');
+ const transit='سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست.';
+ const postal=line('truck','پست پیشتاز',transit);
+ line('bike','ارسال فوری','تحویل همان روز در تهران و کرج با تأیید پشتیبانی.');
  const free=line('gift','ارسال رایگان','شرایط هر روش را در راهنمای ارسال ببینید.');
- line('wallet','روش‌های پرداخت','پرداخت آنلاین، کارت‌به‌کارت یا خرید اقساطی با ترب‌پی، بسته به روش‌های فعال سفارش.');
+ line('wallet','روش‌های پرداخت','آنلاین، کارت‌به‌کارت یا اقساطی با ترب‌پی. گزینه‌های فعال را هنگام ثبت سفارش می‌بینید.');
  const links=el('div',null,'service-links');
  for(const [label,path] of [['راهنمای ارسال','/shipping-guide'],['راهنمای پرداخت','/payment-guide']]){
    const link=el('a',label);link.href=path;links.append(link);
@@ -405,14 +406,16 @@ function deliveryDetails(){
      if(!response.ok)return;
      const policy=await response.json();
      const {postalFee,postalFreeThreshold:post,karajFreeThreshold:karaj,tehranFreeThreshold:tehran}=policy;
-     if(Number.isInteger(postalFee)&&post>0)postal.textContent='سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست. هزینه پیش از رسیدن به حد نصاب '+money(postalFee)+' است.';
+     if(Number.isSafeInteger(postalFee)&&postalFee>=0&&Number.isSafeInteger(post)&&post>0){
+       postal.replaceChildren(transit,el('br'),'هزینه برای خرید زیر '+money(post)+'، '+money(postalFee)+'.');
+     }
      const groups=new Map();
      for(const [name,n] of [['پست پیشتاز',post],['ارسال فوری کرج',karaj],['ارسال فوری تهران',tehran]]){
        if(!Number.isInteger(n)||n<0)continue;
        if(!groups.has(n))groups.set(n,[]);
        groups.get(n).push(name);
      }
-     if(groups.size)free.textContent=Array.from(groups,([n,names])=>names.join(' و ')+(n?' برای خرید از '+money(n)+' به بالا.':' برای همهٔ سفارش‌ها.')).join(' ');
+     if(groups.size)free.textContent=Array.from(groups,([n,names])=>(n?'از '+money(n)+' به بالا، ':'برای همهٔ سفارش‌ها، ')+names.join(' و ')+'.').join(' ');
    }catch{/* Keep the guide links available offline. */}
  });
  return delivery;
@@ -501,7 +504,20 @@ function renderDetail(p,preferredId){
  extra.replaceChildren(el('summary','جزئیات محصول'));
  if(p.modelName)fact(extra,'مدل',p.modelName);
  if(p.description)extra.append(el('p',p.description,'copy'));
- const quality=el('details',null,'quality-guide');const hint=el('summary','؟');
+ const quality=el('details',null,'quality-guide');const hint=el('summary');
+ const question=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ question.setAttribute('viewBox','0 0 12 12');
+ question.setAttribute('width','12');
+ question.setAttribute('height','12');
+ question.setAttribute('aria-hidden','true');
+ const mark=document.createElementNS(question.namespaceURI,'path');
+ mark.setAttribute('d','M8.5 4a2.5 2.25 0 1 0-5 0C3.5 6 6 5.75 6 7.6M6 10v.15');
+ mark.setAttribute('fill','none');
+ mark.setAttribute('stroke','currentColor');
+ mark.setAttribute('stroke-width','1.25');
+ mark.setAttribute('stroke-linecap','round');
+ question.append(mark);
+ hint.append(question);
  hint.setAttribute('aria-label','راهنمای گرید کیفیت');
  quality.append(hint,el('h3','راهنمای گرید کیفیت'));for(const [g,title,text]of MotifCatalog.qualityGrades)quality.append(el('h4',MotifCatalog.gradeLetter(g)+' — '+title),el('p',text));
  const condition=el('section',null,'condition-details');condition.append(el('h3','جزئیات وضعیت محصول'));for(const text of [...new Set([p.condition,v.itemCondition,p.defect,v.itemDefect].filter(Boolean))])condition.append(el('p',text,'copy'));const defectGallery=el('div',null,'defect-gallery');for(const src of safeImages([...(p.defectImages||[]),...(v.itemDefectImages||[])])){const link=el('a');link.href=src;link.target='_blank';link.rel='noopener noreferrer';link.append(picture(src,'جزئیات ایراد '+p.title,'original'));defectGallery.append(link);}condition.append(defectGallery);if(condition.childElementCount>2||defectGallery.childElementCount)extra.append(condition);
