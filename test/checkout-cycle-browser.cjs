@@ -98,7 +98,7 @@ async function main(){
   await page.locator('#quoteShipping').click();await page.locator('#postpaidAgreement input').check();
   const checkoutResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/checkout/orders'));
   await form.locator(':scope > button.primary').click();const placed=await(await checkoutResponse).json();
-  assert.equal(placed.totalPrice,195000);assert.equal(placed.shippingFee,95000);
+  assert.equal(placed.totalPrice,350000);assert.equal(placed.shippingFee,250000);
   assert(Math.abs(Date.parse(placed.expiresAt)-Date.now()-1800000)<15000);
   await page.locator('#cardChoice').waitFor();
   const saved=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('motif-card-order')));
@@ -140,7 +140,7 @@ async function main(){
   await ops.getByText(/مرحله: تحویل موفق/).waitFor();
   assert.equal((await post(admin,proof.replace('/receipt','/review'),{approved:true},adminHeaders)).status(),200);
   assert.equal(await stock(p),0);
-  const invoice=await(await guest.request.get(origin+'/invoices/'+id)).text();assert.match(invoice,/پرداخت تأییدشده/);assert.match(invoice,/۱۹۵٬۰۰۰/);
+  const invoice=await(await guest.request.get(origin+'/invoices/'+id)).text();assert.match(invoice,/پرداخت تأییدشده/);assert.match(invoice,/۳۵۰٬۰۰۰/);
   const detail=await(await admin.request.get(origin+api)).json();assert.equal(detail.stage,'DELIVERED');
   assert(detail.history.some(e=>e.actor==='ADMIN'));assert(detail.history.some(e=>e.trackingCode==='12345678'));
   Object.assign(process.env,{MOTIF_TRACKING_PROVIDER:'mock',MOTIF_TRACKING_MOCK_PHONE:recipient.phone,MOTIF_TRACKING_OTP_SECRET:randomUUID()});
@@ -154,7 +154,7 @@ async function main(){
   assert.equal(tracked.shipmentTrackingCode,'12345678');assert.equal(tracked.invoiceAvailable,true);
   assert.equal((await other.request.get(origin+'/invoices/'+id)).status(),200);
   assert.equal((await post(other,'/api/checkout/tracking/verify',proofData)).status(),400);
-  console.log('PASS guest UI 100000+95000; disabled online, guest reload, protected receipt, independent review, invoice, Tabler fulfilment and history');
+  console.log('PASS guest UI 100000+250000; disabled online, guest reload, protected receipt, independent review, invoice, Tabler fulfilment and history');
 
   const single=await fixture(), body=await inputFor(single), k1=randomUUID(),k2=randomUUID();
   const replacement=await fixture();

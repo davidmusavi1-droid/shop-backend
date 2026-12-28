@@ -46,7 +46,7 @@ router.get('/shipping', handle(async (req, res) => {
     const policy = shippingPolicy.publicView(await shippingPolicy.read(prisma));
     return res.json({mode:'merchant-postal',commerceV2,shippingFee:policy.postalFee,ready:true,
       provinces:shipping.provinces,cities:commerceV2?require('../../public/iran-cities.json'):{},
-      terms:commerceV2?'هزینه پست برای خرید کمتر از پنج میلیون تومان ۹۵٬۰۰۰ تومان است و از پنج میلیون تومان رایگان است.':postpaid.terms,
+      terms:commerceV2?shippingPolicy.postalTerms(policy):postpaid.terms,
       public:publicCheckout(),trackingAvailable:liveTrackingReady(),policy});
   }
   if (shipping.required()) {
