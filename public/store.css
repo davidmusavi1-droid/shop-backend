@@ -264,6 +264,24 @@ input::placeholder,.measure-panel .guide,.measure-panel .hint,.notice{color:var(
 #conditionReviews:not([hidden])+button.primary:disabled{background:#dedede;color:#606060;opacity:1}
 
 .photo:has(> .discount-badge){position:relative}
-.photo > .discount-badge{position:absolute;top:10px;left:10px;z-index:1;pointer-events:none;background:#b31926;color:white;padding:4px 9px;border-radius:3px;font:inherit;font-size:13px;font-weight:700;line-height:1.55;white-space:nowrap;direction:rtl}
+.photo > .discount-badge{
+  --badge-size:52px;position:absolute;bottom:10px;right:10px;z-index:1;pointer-events:none;
+  width:var(--badge-size);height:var(--badge-size);box-sizing:border-box;isolation:isolate;
+  display:grid;place-content:center;color:#fff;text-align:center;direction:ltr;white-space:pre;
+  font:700 calc(var(--badge-size)*.34)/1.04 Arial,sans-serif;letter-spacing:-.03em;
+}
+.discount-badge::before,.discount-badge::after{
+  content:"";position:absolute;z-index:-1;inset:1%;border-radius:32%;
+  transform:rotate(22deg);background:#ff969e;
+}
+.discount-badge::after{transform:rotate(-17deg);background:#f96670;inset:4%}
+.photo > .badge-red{background:radial-gradient(circle,#e53c48 0 59%,transparent 61%)}
+.photo > .badge-red::after{background:radial-gradient(circle,#df3341 0 64%,#f85e69 66%)}
+.photo > .badge-green{background:radial-gradient(circle,#81970c 0 57%,transparent 59%)}
+.badge-green::before,.badge-green::after{background:none;border:1px solid #80950c;inset:2%;border-radius:36%}
+.photo > .badge-decimal{font-size:calc(var(--badge-size)*.265)}
+.photo > .badge-mixed::first-line{font-size:calc(var(--badge-size)*.18)}
+.photo > .badge-mixed{display:block;padding-top:calc(var(--badge-size)*.155)}
 .zoom .discount-badge{display:none}
-@media(max-width:700px){.photo > .discount-badge,.size-cards .photo > .discount-badge{top:5px;left:5px;padding:3px 6px;font-size:11px}}
+@media(max-width:700px){.photo > .discount-badge{--badge-size:40px;bottom:5px;right:5px}}
+.size-cards .photo > .discount-badge{--badge-size:34px;bottom:3px;right:3px}

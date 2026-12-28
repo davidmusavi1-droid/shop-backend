@@ -20,8 +20,8 @@ dialog::backdrop{background:#10213499}
 details{padding:.8rem 0;border-bottom:1px solid #8883}
 summary{cursor:pointer}#message:empty,#warning:empty,[hidden]{display:none!important}
 </style>
-<script defer src="/catalog.js?v=discount1"></script>
-<script defer src="prices.js?v=discount1"></script>
+<script defer src="/catalog.js?v=badge-style2"></script>
+<script defer src="prices.js?v=badge-style2"></script>
 </head>
 <body><main>
 <header><div><small>MOTIF / محصولات</small><h1>مدیریت قیمت‌ها</h1></div>
@@ -52,6 +52,11 @@ summary{cursor:pointer}#message:empty,#warning:empty,[hidden]{display:none!impor
 </div>
 <div id="badgeOption" class="mt-3">
 <label><input type="checkbox" id="showDiscount"> نمایش درصد تخفیف روی عکس محصول</label>
+<label>طرح برچسب
+<select id="badgeStyle" class="form-select">
+<option value="red">قرمز لایه‌ای</option>
+<option value="green">سبز حلقه‌ای</option>
+</select></label>
 <small class="d-block">درصد از قیمت قبل و قیمت نهایی پس از گرد کردن محاسبه می‌شود. در فهرست هم می‌توانید نمایش برچسب را بدون تغییر قیمت تنظیم کنید.</small>
 </div></section>
 <section class="card">

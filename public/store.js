@@ -132,8 +132,12 @@ function navigate(url){history.pushState(null,'',url);route();window.scrollTo(0,
 function setParam(key,value,remove=[]){remove.forEach(k=>query.delete(k));value?query.set(key,value):query.delete(key);history.replaceState(null,'','/collection'+(query.size?'?'+query:''));renderCatalog();metadata();}
 function options(id,values){const select=$(id);select.replaceChildren(select.options[0]);for(const v of [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa',{numeric:true}))){const o=el('option',v);o.value=v;select.append(o);}}
 function discountedPhoto(photo,product,variants){
- const label=MotifCatalog.discountLabel(product,variants);
- if(label && photo.querySelector('img'))photo.append(el('b',label,'discount-badge'));
+ const badge=MotifCatalog.discountBadge(product,variants);
+ if(badge && photo.querySelector('img')){
+   const mark=el('b',badge.text,badge.classes);
+   mark.setAttribute('aria-label',badge.label);
+   photo.append(mark);
+ }
  return photo;
 }
 function productCard(p,variants,featured=false,priority="auto"){const prices=variants.map(v=>p.basePrice+v.priceDelta),v=variants[0];const a=el('a',null,'card');a.href='/products/'+encodeURIComponent(p.id)+(variants.length < available(p).length ? '#variant='+encodeURIComponent(v.id) : '');a.append(discountedPhoto(picture(safeImages([...(p.images||[]),...variants.flatMap(v=>v.itemImages||[])])[0],p.title,'card',priority),p,variants));if(p.brand)a.append(el('span',p.brand,'tag'));a.append(el('h3',p.title));const grades=[...new Set(variants.map(x=>x.itemGrade||p.qualityGrade).filter(Boolean))];if(grades.length){

@@ -27,6 +27,7 @@ test('RTL pricing filters, preview and explicit submission in Chrome',{
     assert.deepEqual(body.ids,['a']);
     assert.equal(body.rule.amount,1000);
     assert.equal(body.rule.showDiscount,true);
+    assert.equal(body.rule.style,'green');
     assert.equal(req.headers()['x-admin-csrf'],'test');
     if(path.endsWith('/preview'))return json({token:'test',rows:[{title:'بادگیر',sku:'a',price:2150000,next:1935000}]});
     assert.equal(body.token,'test');
@@ -39,6 +40,7 @@ test('RTL pricing filters, preview and explicit submission in Chrome',{
   await page.fill('#amount','۱۰');
   assert.equal(await page.isChecked('#showDiscount'),false);
   await page.check('#showDiscount');
+  await page.selectOption('#badgeStyle','green');
   await page.click('#preview');
   await page.waitForSelector('dialog[open]');
   assert.match(await page.innerText('#changes'),/۱٬۹۳۵٬۰۰۰/);

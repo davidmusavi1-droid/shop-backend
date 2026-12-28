@@ -40,18 +40,25 @@
   function badgeButton(r){
     const data=r.priceLabel;
     if(!data)return '—';
-    const b=make('button','');
-    b.type='button';b.className='btn btn-sm';
-    function paint(){
-      b.textContent=(data.visible?'پنهان کردن ':'نمایش ')+money(rate(data))+'٪';
-      b.setAttribute('aria-label',b.textContent+' برای '+r.sku);
-    }
+    const choice=make('select','');
+    choice.className='form-select form-select-sm';
+    choice.setAttribute('aria-label','برچسب تخفیف برای '+r.sku);
+    choice.add(new Option('پنهان','off'));
+    for(const opt of $('badgeStyle').options)choice.add(new Option(opt.text+' · '+rate(data)+'%',opt.value));
+    const paint=()=>{choice.value=data.visible?(data.style||'red'):'off';};
     paint();
-    b.onclick=()=>run(async()=>{
-      const result=await api(endpoint+'/label',{id:r.id,price:data.price,next:data.next,visible:!data.visible});
-      data.visible=result.visible;paint();
-    });
-    return b;
+    choice.onchange=()=>{
+      if(busy)return paint();
+      const style=choice.value;
+      choice.disabled=true;
+      run(async()=>{
+        const visible=style!=='off';
+        await api(endpoint+'/label',{id:r.id,price:data.price,next:data.next,visible,...(visible?{style}:{})});
+        data.visible=visible;
+        if(visible)data.style=style;
+      }).finally(()=>{paint();choice.disabled=false;});
+    };
+    return choice;
   }
   const boxes=()=>[...$('list').querySelectorAll('input:enabled')];
   const selected=()=>boxes().filter(c=>c.checked).map(c=>c.value);
@@ -97,7 +104,7 @@
   }
   const describe=rule=>(rule.direction===1?'افزایش ':'کاهش ')+
     (rule.kind==='fixed'?money(rule.amount)+' تومان':money(rule.amount/100)+'٪')+
-    (rule.step>1?' · گرد به '+money(rule.step):'')+(rule.showDiscount?' · نمایش برچسب تخفیف':'');
+    (rule.step>1?' · گرد به '+money(rule.step):'')+(rule.showDiscount?' · نمایش برچسب '+(rule.style==='green'?'سبز حلقه‌ای':'قرمز لایه‌ای'):'');
   async function history(more=false) {
     const data=await api(endpoint+'/history'+(more?'?cursor='+encodeURIComponent(cursor):''));
     if(!more) $('history').replaceChildren(data.items.length?'':'هنوز تغییری ثبت نشده است.');
@@ -180,7 +187,7 @@
     if(!(kind==='fixed'?/^\d+$/:/^\d+(\.\d{1,2})?$/).test(value) || Number(value)<=0)
       throw Error('مقدار مثبت وارد کنید. درصد حداکثر دو رقم اعشار دارد.');
     await preview({ids:selected(),rule:{kind,amount:Math.round(Number(value)*(kind==='fixed'?1:100)),
-      showDiscount:$('showDiscount').checked,direction:Number($('direction').value),step:Number($('step').value)}});
+      style:$('badgeStyle').value,showDiscount:$('showDiscount').checked,direction:Number($('direction').value),step:Number($('step').value)}});
   });
   $('review').oncancel=e=>{if(busy)e.preventDefault();};
   $('cancel').onclick=()=>$('review').close();

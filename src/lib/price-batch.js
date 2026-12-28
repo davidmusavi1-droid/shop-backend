@@ -90,6 +90,8 @@ async function execute(tx, body, actor) {
     if(body.rule?.showDiscount===true){
       check(direction===-1);
       rule.showDiscount=true;
+      check(body.rule.style===undefined||['red','green'].includes(body.rule.style));
+      if(body.rule.style)rule.style=body.rule.style;
     }
   }
   check(Array.isArray(ids) && ids.length>0 && ids.length<=500 && ids.every(x=>typeof x==='string' && x.length<=100));
@@ -114,7 +116,7 @@ async function execute(tx, body, actor) {
   for(const p of await catalog(tx,proposal.rows.map(r=>r.id))) {
     proposal.targets.find(t=>t.before.id===p.id).version=hash(p);
   }
-  await require('./discounts').record(tx,proposal.rows,rule.showDiscount===true,undoRows);
+  await require('./discounts').record(tx,proposal.rows,rule.showDiscount===true,undoRows,rule.style);
   await tx.priceBatch.create({data:{id,actor,undoOf,payload:{...proposal,rule,...require('./torob-webhook').enqueue()}}});
   return {id,count:proposal.rows.length};
 }
