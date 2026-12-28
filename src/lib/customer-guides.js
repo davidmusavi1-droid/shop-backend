@@ -1,4 +1,4 @@
-const {publicView}=require('./shipping-policy');
+const {publicView,postalTerms}=require('./shipping-policy');
 const {defaults:deliveryDefaults}=require('./parcel-shipping');
 function sections(kind,policy,trackingReady,courierCutoff=deliveryDefaults.courierCutoff){
  const v2=require('./commerce-v2').enabled();
@@ -9,7 +9,7 @@ function sections(kind,policy,trackingReady,courierCutoff=deliveryDefaults.couri
  introduction:'در MOTIF شرایط ارسال، هزینه‌ها و زمان تقریبی تحویل را پیش از ثبت سفارش به شما اطلاع می‌دهیم تا بتوانید با اطمینان خرید کنید.',
  groups:[
   {title:'ارسال با پست پیشتاز',icon:'truck',paragraphs:[
-   v2?'پست پیشتاز برای خرید زیر پنج میلیون تومان ۹۵ هزار تومان است و به فاکتور اضافه می‌شود؛ از پنج میلیون تومان رایگان است.':'پست پیشتاز در سراسر ایران برای همه سفارش‌ها رایگان است. هنگام تحویل مرسوله به پست در مبدأ، MOTIF کرایه را می‌پردازد.'
+   v2?postalTerms(p):'پست پیشتاز در سراسر ایران برای همه سفارش‌ها رایگان است. هنگام تحویل مرسوله به پست در مبدأ، MOTIF کرایه را می‌پردازد.'
   ],times:['استان البرز: '+p.postalLocalEta,'سایر استان‌ها: '+p.postalEta]},
   {title:'ارسال فوری در تهران و کرج',icon:'bike',paragraphs:[
    v2?'ارسال فوری در شهر کرج از پنج میلیون تومان رایگان است. برای خرید کمتر در کرج و هر مبلغ در شهر تهران، کرایه با هماهنگی فروشگاه هنگام تحویل پرداخت می‌شود.':'ارسال فوری در شهر کرج از '+amount(p.karajFreeThreshold)+' و در شهر تهران از '+amount(p.tehranFreeThreshold)+' رایگان است. هزینه ارسال این سفارش‌ها را MOTIF پرداخت می‌کند.',

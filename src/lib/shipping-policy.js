@@ -1,5 +1,9 @@
 const {randomUUID}=require('node:crypto');
 const {fail,integer}=require('./parcel-shipping');
+const postalFee=250000;
+function postalTerms(policy){
+ return 'هزینهٔ پست پیشتاز برای خرید کمتر از '+policy.postalFreeThreshold.toLocaleString('fa-IR')+' تومان، '+policy.postalFee.toLocaleString('fa-IR')+' تومان است. برای خرید '+policy.postalFreeThreshold.toLocaleString('fa-IR')+' تومان و بیشتر، ارسال پستی رایگان است.';
+}
 const thresholds=Object.freeze({
  postalFreeThreshold:0,
  karajFreeThreshold:5000000,
@@ -21,7 +25,7 @@ async function read(db){
  const saved=row?.settings||{},value={revision:'free-shipping-v1:'+(saved.revision||'initial'),...defaults,...thresholds};
  for(const key of etaKeys)if(typeof saved[key]==='string'&&saved[key].trim().length>=3&&saved[key].length<=250)value[key]=saved[key];
  for(const key of amountKeys)if(Number.isInteger(saved[key])&&saved[key]>0&&saved[key]<=2147483647)value[key]=saved[key];
- if(require('./commerce-v2').enabled())Object.assign(value,{postalFreeThreshold:5000000,postalFee:95000,karajFreeThreshold:5000000,tehranFreeThreshold:null,revision:'commerce-v2-postpaid-tehran:'+value.revision});
+ if(require('./commerce-v2').enabled())Object.assign(value,{postalFreeThreshold:5000000,postalFee,karajFreeThreshold:5000000,tehranFreeThreshold:null,revision:'commerce-v2-postpaid-tehran:'+postalFee+':'+value.revision});
  return value;
 }
 function validate(b){
@@ -66,11 +70,11 @@ function calculate(policy,method,customer,goodsTotal){
  let terms=freeShipping
   ? (courier?'کرایه ارسال فوری بر عهده MOTIF است. امکان ارسال و زمان تحویل با هماهنگی تأیید می‌شود.':'ارسال پست پیشتاز رایگان است. MOTIF کرایه را در مبدأ می‌پردازد.')
   : 'کرایه ارسال فوری با توافق مشتری تعیین و هنگام تحویل پرداخت می‌شود؛ این کرایه جدا از مبلغ کالا و پرداخت آنلاین است.';
- const shippingFee=v2&&!courier&&!freeShipping?95000:0;
- if(shippingFee)terms='هزینه پست پیشتاز ۹۵٬۰۰۰ تومان است و همراه مبلغ کالا دریافت می‌شود.';
+ const shippingFee=v2&&!courier&&!freeShipping?postalFee:0;
+ if(shippingFee)terms='هزینه پست پیشتاز '+shippingFee.toLocaleString('fa-IR')+' تومان است و همراه مبلغ کالا دریافت می‌شود.';
  return {policyRevision:policy.revision,shippingFee,goodsTotal,totalPrice:goodsTotal+shippingFee,shippingChargeMode:shippingFee?'PREPAID':freeShipping?merchantPays:recipientPays,
   freeShipping,freeShippingThreshold,remainingForFreeShipping,shippingDueAtDelivery:freeShipping||shippingFee>0?0:null,terms,
  eta:courier?(karaj?policy.karajEta:policy.tehranEta):normal(customer.province)==='البرز'?policy.postalLocalEta:policy.postalEta};
 }
 function publicView(policy){return {revision:policy.revision,postalFreeThreshold:policy.postalFreeThreshold,postalFee:policy.postalFee||0,...Object.fromEntries(etaKeys.map(key=>[key,policy[key]])),...Object.fromEntries(amountKeys.map(key=>[key,policy[key]===undefined?thresholds[key]:policy[key]]))};}
-module.exports={defaults,thresholds,recipientPays,merchantPays,read,validate,save,calculate,publicView};
+module.exports={postalTerms,defaults,thresholds,recipientPays,merchantPays,read,validate,save,calculate,publicView};
