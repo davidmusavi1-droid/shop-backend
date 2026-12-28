@@ -20,7 +20,8 @@ dialog::backdrop{background:#10213499}
 details{padding:.8rem 0;border-bottom:1px solid #8883}
 summary{cursor:pointer}#message:empty,#warning:empty,[hidden]{display:none!important}
 </style>
-<script defer src="prices.js"></script>
+<script defer src="/catalog.js?v=discount1"></script>
+<script defer src="prices.js?v=discount1"></script>
 </head>
 <body><main>
 <header><div><small>MOTIF / محصولات</small><h1>مدیریت قیمت‌ها</h1></div>
@@ -48,6 +49,10 @@ summary{cursor:pointer}#message:empty,#warning:empty,[hidden]{display:none!impor
 <label>مقدار<input class="form-control" id="amount" inputmode="decimal"></label>
 <label>گرد کردن به نزدیک‌ترین<select class="form-select" id="step"><option value="1">تومان</option><option value="10000">۱۰ هزار</option><option value="50000">۵۰ هزار</option><option value="100000">۱۰۰ هزار</option></select></label>
 <button id="preview" class="btn btn-primary" disabled>پیش‌نمایش</button>
+</div>
+<div id="badgeOption" class="mt-3">
+<label><input type="checkbox" id="showDiscount"> نمایش درصد تخفیف روی عکس محصول</label>
+<small class="d-block">درصد از قیمت قبل و قیمت نهایی پس از گرد کردن محاسبه می‌شود. در فهرست هم می‌توانید نمایش برچسب را بدون تغییر قیمت تنظیم کنید.</small>
 </div></section>
 <section class="card">
 <div class="tools"><h2>مقایسه با ترب</h2><button class="btn btn-outline-primary" id="torobCheck">بررسی قیمت و موجودی</button></div>

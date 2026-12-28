@@ -76,16 +76,21 @@ async function execute(tx, body, actor) {
       return {id,count:prior.payload.rows.length};
     }
   }
-  let ids=body.ids, rule, restore;
+  let ids=body.ids, rule, restore, undoRows;
   if(undoOf) {
     const original=await tx.priceBatch.findUnique({where:{id:undoOf}});
     fresh(original && !original.undoOf && !await tx.priceBatch.findUnique({where:{undoOf}}));
     ids=original.payload.rows.map(r=>r.id);
     restore=original.payload.targets;
+    undoRows=original.payload.rows;
     rule={undoOf};
   } else {
     const {kind,direction,amount,step}=body.rule||{};
     rule={kind,direction,amount,step};
+    if(body.rule?.showDiscount===true){
+      check(direction===-1);
+      rule.showDiscount=true;
+    }
   }
   check(Array.isArray(ids) && ids.length>0 && ids.length<=500 && ids.every(x=>typeof x==='string' && x.length<=100));
   const products=await catalog(tx,ids);
@@ -109,6 +114,7 @@ async function execute(tx, body, actor) {
   for(const p of await catalog(tx,proposal.rows.map(r=>r.id))) {
     proposal.targets.find(t=>t.before.id===p.id).version=hash(p);
   }
+  await require('./discounts').record(tx,proposal.rows,rule.showDiscount===true,undoRows);
   await tx.priceBatch.create({data:{id,actor,undoOf,payload:{...proposal,rule,...require('./torob-webhook').enqueue()}}});
   return {id,count:proposal.rows.length};
 }

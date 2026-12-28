@@ -131,7 +131,12 @@ function picture(url,title,kind='card',priority='auto'){
 function navigate(url){history.pushState(null,'',url);route();window.scrollTo(0,0);}
 function setParam(key,value,remove=[]){remove.forEach(k=>query.delete(k));value?query.set(key,value):query.delete(key);history.replaceState(null,'','/collection'+(query.size?'?'+query:''));renderCatalog();metadata();}
 function options(id,values){const select=$(id);select.replaceChildren(select.options[0]);for(const v of [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa',{numeric:true}))){const o=el('option',v);o.value=v;select.append(o);}}
-function productCard(p,variants,featured=false,priority="auto"){const prices=variants.map(v=>p.basePrice+v.priceDelta),v=variants[0];const a=el('a',null,'card');a.href='/products/'+encodeURIComponent(p.id)+(variants.length < available(p).length ? '#variant='+encodeURIComponent(v.id) : '');a.append(picture(safeImages([...(p.images||[]),...variants.flatMap(v=>v.itemImages||[])])[0],p.title,'card',priority));if(p.brand)a.append(el('span',p.brand,'tag'));a.append(el('h3',p.title));const grades=[...new Set(variants.map(x=>x.itemGrade||p.qualityGrade).filter(Boolean))];if(grades.length){
+function discountedPhoto(photo,product,variants){
+ const label=MotifCatalog.discountLabel(product,variants);
+ if(label && photo.querySelector('img'))photo.append(el('b',label,'discount-badge'));
+ return photo;
+}
+function productCard(p,variants,featured=false,priority="auto"){const prices=variants.map(v=>p.basePrice+v.priceDelta),v=variants[0];const a=el('a',null,'card');a.href='/products/'+encodeURIComponent(p.id)+(variants.length < available(p).length ? '#variant='+encodeURIComponent(v.id) : '');a.append(discountedPhoto(picture(safeImages([...(p.images||[]),...variants.flatMap(v=>v.itemImages||[])])[0],p.title,'card',priority),p,variants));if(p.brand)a.append(el('span',p.brand,'tag'));a.append(el('h3',p.title));const grades=[...new Set(variants.map(x=>x.itemGrade||p.qualityGrade).filter(Boolean))];if(grades.length){
  const label=el('span','گرید ','tag');
  grades.forEach((g,i)=>{if(i)label.append('، ');const code=el('bdi',MotifCatalog.gradeLetter(g));code.dir='ltr';label.append(code);});
  a.append(label);
@@ -367,7 +372,7 @@ function renderSimilar(section,p,v){
    const link=el('a');
    link.href='/products/'+encodeURIComponent(item.id)+'?variant='+encodeURIComponent(closest.id);
    const src=safeImages([...(closest.itemImages||[]),...(item.images||[])])[0];
-   link.append(picture(src,item.title),el('span',item.title),el('small','عرض سینه '+fa(closest.chestWidthCm)+' سانتی‌متر'));
+   link.append(discountedPhoto(picture(src,item.title),item,[closest]),el('span',item.title),el('small','عرض سینه '+fa(closest.chestWidthCm)+' سانتی‌متر'));
    list.append(link);
  }
  section.append(el('h2','نزدیک به سایز شما'),el('p','عرض سینه از '+fa(width-4)+' تا '+fa(width+4)+' سانتی‌متر'),list);
@@ -523,7 +528,7 @@ function renderDetail(p,preferredId){
  for(const [label,value]of [['دسته‌بندی اصلی',MotifCatalog.categoriesOf(p).join('، ')],['جنس پارچه',MotifCatalog.fabricsOf(p).join('، ')],['مدل و طراحی',p.garmentDesign],['کلاه',p.hasHood==null?'نامشخص':p.hasHood?'دارد':'ندارد'],['فصل',(p.seasons||[]).join('، ')],['کاربرد',(p.uses||[]).join('، ')],['فناوری مستند',p.technologyVerified?p.fabricTechnology:null],['توضیح جنس',p.fabricNote]])fact(extra,label,value);
 
  const images=safeImages([...(v.itemImages||[]),...(p.images||[])]);thumbs.replaceChildren();let imageIndex=0;
- function show(i){imageIndex=i;resetZoom();main.replaceChildren(picture(images[i],p.title,'detail','high'));thumbs.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));}
+ function show(i){imageIndex=i;resetZoom();const photo=picture(images[i],p.title,'detail','high');main.replaceChildren(i===0?discountedPhoto(photo,p,[v]):photo);thumbs.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));}
  images.forEach((src,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','نمایش تصویر '+(i+1));const img=el('img');img.onload=()=>matchPhotoBackground(img);img.alt='تصویر '+(i+1);deliverPhoto(img,src,'thumb');b.append(img);b.onclick=()=>show(i);thumbs.append(b);});show(0);
  let start;main.ontouchstart=e=>{start=main.classList.contains('zoom')||e.touches.length!==1?undefined:e.changedTouches[0].clientX;};main.ontouchend=e=>{if(start===undefined||main.classList.contains('zoom'))return;const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>45&&images.length>1)show((imageIndex+(dx>0?1:-1)+images.length)%images.length);start=undefined;};
  }

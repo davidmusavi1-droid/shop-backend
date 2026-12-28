@@ -38,7 +38,7 @@ test('pending order blocks the entire batch',()=>{
 });
 test('preview is read only, changed stock fails, replay cannot apply twice',async()=>{
   let stock=1,writes=0,saved;
-  const tx={
+  const tx={siteContent:{findUnique:async()=>null,upsert:async()=>{}},
     product:{findMany:async()=>[{...product,updatedAt:new Date(0),orderItems:[],variants:product.variants.map(v=>({...v,stock}))}],
       updateMany:async()=>{writes++;return {count:1};}},
     variant:{update:async()=>{}},smartDossier:{updateMany:async()=>{}},
@@ -71,18 +71,49 @@ test('PostgreSQL apply, replay and undo inside rolled back fixture',{skip:!isola
         ]}
       },include:{variants:true}});
       const v=p.variants.find(x=>x.size==='S');
-      const body={id:randomUUID(),rule,ids:[v.id]};
+      const body={id:randomUUID(),rule:{...rule,showDiscount:true},ids:[v.id]};
       const call=input=>execute(tx,input,'tester');
       body.token=(await call(body)).token;
       await call(body);await call(body);
       const read=async()=> (await tx.product.findUnique({where:{id:p.id}})).basePrice;
       assert.equal(await read(),1950000);
+      const decorated=async()=> (await require('../src/lib/discounts').attach(tx,[await tx.product.findUnique({where:{id:p.id},include:{variants:true}})]))[0].variants.find(x=>x.id===v.id);
+      assert.equal((await decorated()).beforeDiscount,2150000);
       const undo={id:randomUUID(),undoOf:body.id};
       undo.token=(await call(undo)).token;
       await call(undo);
       assert.equal(await read(),2150000);
+      assert.equal((await decorated()).beforeDiscount,undefined);
       await assert.rejects(call({...undo,id:randomUUID()}),{priceStatus:409});
       throw rollback;
     },{isolationLevel:'Serializable',timeout:15000}),e=>e===rollback);
   } finally { await db.$disconnect(); }
+});
+
+test('labels reflect rounded prices, active stock, toggle and undo',async()=>{
+  const {discountRate,discountLabel}=require('../public/catalog');
+  const {record,attach,toggle}=require('../src/lib/discounts');
+  let saved;
+  const tx={siteContent:{findUnique:async()=>structuredClone(saved),upsert:async({create})=>{saved=structuredClone(create);}}};
+  const row={id:'a',price:2150000,next:1950000};
+  assert.equal(discountRate(row.price,row.next),9.3);
+  assert.equal(discountRate(row.next,row.price),0);
+  const read=async(basePrice=row.next,stock=1)=>(await attach(tx,[{basePrice,variants:[{id:'a',stock,priceDelta:0}]}]))[0];
+  const label=p=>discountLabel(p,p.variants);
+  await record(tx,[row],false);
+  assert.equal(label(await read()),'');
+  await toggle(tx,{...row,visible:true});
+  const p=await read();
+  assert.equal(label(p),'۹٫۳٪ تخفیف');
+  p.variants.push({stock:1,priceDelta:100});
+  assert.equal(label(p),'تا ۹٫۳٪ تخفیف');
+  assert.equal(label(await read(1800000)),'');
+  assert.equal(label(await read(row.next,0)),'');
+  const increase={id:'a',price:row.next,next:2000000};
+  await record(tx,[increase],false);
+  assert.equal(label(await read()),'');
+  await record(tx,[{id:'a',price:2000000,next:row.next}],false,[increase]);
+  assert.equal(label(await read()),'۹٫۳٪ تخفیف');
+  await toggle(tx,{...row,visible:false});
+  assert.equal(label(await read()),'');
 });

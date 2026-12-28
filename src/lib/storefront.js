@@ -58,7 +58,7 @@ function renderProduct(p, settings=site.defaults) {
   }).join('');
   const identity = [['identityOrigin','خاستگاه'],['identityHistory','تاریخچه'],['identityPurpose','هدف طراحی'],['identityUseCases','کاربردها'],['identityDesign','طراحی'],['identityTechnical','ویژگی‌های فنی'],['identitySources','منابع']]
     .filter(([key]) => p[key]).map(([key,label]) => `<h2>${label}</h2><p class="copy">${escape(p[key])}</p>`).join('');
-  const pictures = images(p).map((src,i) => `<div class="photo"><img loading="${i?'lazy':'eager'}" ${i?'':'fetchpriority="high"'}${responsive(src,i?'thumb':'detail')} src="${escape(src)}" alt="${escape(p.title)}"></div>`).join('');
+  const pictures = images(p).map((src,i) => `<div class="photo">${i?'':discountBadge(p,p.variants.filter(v=>v.stock>0).slice(0,1))}<img loading="${i?'lazy':'eager'}" ${i?'':'fetchpriority="high"'}${responsive(src,i?'thumb':'detail')} src="${escape(src)}" alt="${escape(p.title)}"></div>`).join('');
   const trail = catalog.breadcrumbs(p);
   const breadcrumb = `<nav class="breadcrumb" aria-label="مسیر صفحه">${trail.map(([name, href], i) =>
     i === trail.length - 1 ? `<span aria-current="page">${escape(name)}</span>` : `<a href="${escape(href)}">${escape(name)}</a>`).join(' / ')}</nav>`;
@@ -66,7 +66,11 @@ function renderProduct(p, settings=site.defaults) {
     structuredData: catalog.breadcrumbData(p, ORIGIN), offerData: catalog.productData(p, ORIGIN),
     body:`${breadcrumb}<a class="back" href="/collection">بازگشت به مجموعه</a><div class="detail"><div>${pictures}</div><div><p dir="ltr">${escape([p.brand,'MOTIF SELECTION'].filter(Boolean).join(' / '))}</p><h1>${escape(p.title)}</h1>${inStock(p) ? '' : '<p class="price">ناموجود</p>'}<h2>اندازه و وضعیت آیتم‌ها</h2><ul>${rows}</ul><details><summary>جنس و جزئیات محصول</summary><p class="copy">${escape(p.description || '')}</p>${attributes(p)}</details>${identity}<p>برای انتخاب آیتم و سبد، جاوااسکریپت را فعال کنید.</p></div></div>`});
 }
-function cards(products, prioritize=true){return products.map((p,i)=>`<a class="card" href="${escape(productPath(p.id))}"><div class="photo">${images(p)[0]?`<img loading="${prioritize&&i<4?'eager':'lazy'}" fetchpriority="${prioritize&&i<4?'high':'low'}"${responsive(images(p)[0],'card')} src="${escape(images(p)[0])}" alt="${escape(p.title)}">`:''}</div><h3>${escape(p.title)}</h3>${(p.variants.find(v=>v.stock>0)?.itemGrade||p.qualityGrade)?`<span>گرید ${escape(catalog.gradeLetter(p.variants.find(v=>v.stock>0)?.itemGrade||p.qualityGrade))}</span>`:''}<p>${escape(money(Math.min(...p.variants.filter(v=>v.stock>0).map(v=>p.basePrice+v.priceDelta))))}</p></a>`).join('');}
+function discountBadge(p,variants=p.variants){
+  const label=catalog.discountLabel(p,variants);
+  return label? `<b class="discount-badge">${escape(label)}</b>`:'';
+}
+function cards(products, prioritize=true){return products.map((p,i)=>`<a class="card" href="${escape(productPath(p.id))}"><div class="photo">${images(p)[0]?discountBadge(p):''}${images(p)[0]?`<img loading="${prioritize&&i<4?'eager':'lazy'}" fetchpriority="${prioritize&&i<4?'high':'low'}"${responsive(images(p)[0],'card')} src="${escape(images(p)[0])}" alt="${escape(p.title)}">`:''}</div><h3>${escape(p.title)}</h3>${(p.variants.find(v=>v.stock>0)?.itemGrade||p.qualityGrade)?`<span>گرید ${escape(catalog.gradeLetter(p.variants.find(v=>v.stock>0)?.itemGrade||p.qualityGrade))}</span>`:''}<p>${escape(money(Math.min(...p.variants.filter(v=>v.stock>0).map(v=>p.basePrice+v.priceDelta))))}</p></a>`).join('');}
 function renderHome(products,settings=site.defaults) {
   const list=products.filter(inStock),selected=catalog.homePicks(list,settings.featuredIds);
   const s=settings.slides.find(s=>s.enabled)||{title:settings.text.heroTitle,subtitle:settings.text.heroSubtitle,button:settings.text.heroButton,image:list[0]?images(list[0])[0]:'',target:{kind:'need',value:'پاییزه'}};
