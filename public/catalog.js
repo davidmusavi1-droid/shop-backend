@@ -230,5 +230,14 @@
       ...(image.length ? {image} : {}), ...(p.productCode ? {sku:p.productCode} : {}),
       ...(p.description ? {description:p.description} : {})};
   }
-  return { conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
+  function discountRate(before,now){
+    if(!Number.isSafeInteger(before)||!Number.isSafeInteger(now)||now<=0||before<=now)return 0;
+    return Math.floor((before-now)*1000/before)/10;
+  }
+  function discountLabel(product,variants){
+    const rates=variants.filter(v=>v.stock>0).map(v=>discountRate(v.beforeDiscount,product.basePrice+v.priceDelta));
+    const max=Math.max(0,...rates);
+    return max ? (rates.some(n=>n!==max)?'تا ':'')+max.toLocaleString('fa-IR')+'٪ تخفیف' : '';
+  }
+  return { discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
 });

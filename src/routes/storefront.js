@@ -3,6 +3,7 @@ const prisma = require('../lib/prisma');
 const view = require('../lib/storefront');
 const content = require('../lib/site-content');
 const router = express.Router();
+const withLabels=products=>require('../lib/discounts').attach(prisma,products);
 const query = {where:{isActive:true,variants:{some:{stock:{gt:0}}}},include:{variants:true},orderBy:{createdAt:'desc'}};
 router.get('/index.html', (req,res)=>res.redirect(301,'/'));
 router.get('/robots.txt', (req,res)=>res.type('text/plain').send('User-agent: *\nAllow: /\nSitemap: '+view.ORIGIN+'/sitemap.xml\n'));
@@ -13,7 +14,7 @@ router.get('/sitemap.xml',async(req,res)=>{
 });
 router.get('/',async(req,res)=>{
   res.set('Cache-Control','no-store');
-  try {const [products,settings]=await Promise.all([prisma.product.findMany(query),content.published()]);res.type('html').send(view.renderHome(products,settings));}
+  try {const [products,settings]=await Promise.all([prisma.product.findMany(query).then(withLabels),content.published()]);res.type('html').send(view.renderHome(products,settings));}
   catch(err){console.error('Catalog rendering failed');res.status(503).type('html').send(view.errorPage('دریافت محصولات موقتاً ممکن نیست'));}
 });
 router.get('/products/:id',async(req,res)=>{
@@ -25,6 +26,7 @@ router.get('/products/:id',async(req,res)=>{
       const query = new URL(req.originalUrl, view.ORIGIN).search;
       return res.redirect(301, view.productPath(p.id) + query);
     }
+    await withLabels([p]);
     res.type('html').send(view.renderProduct(p,await content.published()));
   }catch(err){console.error('Product rendering failed');res.status(503).type('html').send(view.errorPage('دریافت محصول موقتاً ممکن نیست'));}
 });
@@ -35,7 +37,7 @@ router.get('/collection',async(req,res)=>{
       (params.size === 2 && params.get('season') === 'پاییز'))) {
     return res.redirect(301, require('../../public/catalog').categoryPath('نیم زیپ'));
   }
-  res.set('Cache-Control','no-store');try{const [products,settings]=await Promise.all([prisma.product.findMany(query),content.published()]);res.type('html').send(view.renderCollection(await require('../lib/showcase').ordered(prisma,products),params,settings));}
+  res.set('Cache-Control','no-store');try{const [products,settings]=await Promise.all([prisma.product.findMany(query).then(withLabels),content.published()]);res.type('html').send(view.renderCollection(await require('../lib/showcase').ordered(prisma,products),params,settings));}
   catch{res.status(503).type('html').send(view.errorPage('دریافت مجموعه موقتاً ممکن نیست'));}
 });
 for(const name of ['cart','contact','account','tracking'])router.get('/'+name,async(req,res)=>{res.set('Cache-Control','no-store');try{res.type('html').send(view.renderUtility(name,await content.published()));}catch{res.status(503).type('html').send(view.errorPage('صفحه موقتاً در دسترس نیست'));}});

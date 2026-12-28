@@ -358,6 +358,7 @@ router.get('/', async (req, res, next) => {
       orderBy: { createdAt: 'desc' },
     });
 
+    await require('../lib/discounts').attach(prisma,products);
     res.json(await require('../lib/showcase').ordered(prisma,products));
   } catch (err) {
     next(err);
@@ -376,6 +377,7 @@ router.get('/:id', async (req, res, next) => {
       return res.status(404).json({ error: 'محصول پیدا نشد' });
     }
 
+    await require('../lib/discounts').attach(prisma,[product]);
     res.json(product);
   } catch (err) {
     next(err);

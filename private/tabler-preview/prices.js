@@ -35,7 +35,24 @@
     wrap.append(t);
     return wrap;
   }
-  const comparison=rows=>table(['کالا','کد','قبل','بعد'],rows.map(r=>[r.title,r.sku,money(r.price),money(r.next)]));
+  const rate=r=>MotifCatalog.discountRate(r.price,r.next);
+  const comparison=rows=>table(['کالا','کد','قبل','بعد','کاهش واقعی'],rows.map(r=>[r.title,r.sku,money(r.price),money(r.next),rate(r)?money(rate(r))+'٪':'—']));
+  function badgeButton(r){
+    const data=r.priceLabel;
+    if(!data)return '—';
+    const b=make('button','');
+    b.type='button';b.className='btn btn-sm';
+    function paint(){
+      b.textContent=(data.visible?'پنهان کردن ':'نمایش ')+money(rate(data))+'٪';
+      b.setAttribute('aria-label',b.textContent+' برای '+r.sku);
+    }
+    paint();
+    b.onclick=()=>run(async()=>{
+      const result=await api(endpoint+'/label',{id:r.id,price:data.price,next:data.next,visible:!data.visible});
+      data.visible=result.visible;paint();
+    });
+    return b;
+  }
   const boxes=()=>[...$('list').querySelectorAll('input:enabled')];
   const selected=()=>boxes().filter(c=>c.checked).map(c=>c.value);
   function count() {
@@ -57,11 +74,11 @@
       digits(r.title+' '+r.sku).toLowerCase().includes(q) &&
       (!low || r.price>=Number(low)) && (!high || r.price<=Number(high))
     );
-    $('list').replaceChildren(rows.length ? table(['کالا','کد / سایز / رنگ','گرید','موجودی','قیمت فعلی'],rows.map(r=>{
+    $('list').replaceChildren(rows.length ? table(['کالا','کد / سایز / رنگ','گرید','موجودی','قیمت فعلی','برچسب تخفیف'],rows.map(r=>{
       const label=make('label',''),input=checkbox();
       input.value=r.id;input.disabled=r.locked;
       label.append(input,r.title+(r.locked?' · در انتظار پرداخت':''));
-      return [label,[r.sku,r.size,r.color].join(' / '),r.grade,money(r.stock),money(r.price)];
+      return [label,[r.sku,r.size,r.color].join(' / '),r.grade,money(r.stock),money(r.price),badgeButton(r)];
     })) : 'کالایی با این مشخصات پیدا نشد.');
     count();
   }
@@ -80,7 +97,7 @@
   }
   const describe=rule=>(rule.direction===1?'افزایش ':'کاهش ')+
     (rule.kind==='fixed'?money(rule.amount)+' تومان':money(rule.amount/100)+'٪')+
-    (rule.step>1?' · گرد به '+money(rule.step):'');
+    (rule.step>1?' · گرد به '+money(rule.step):'')+(rule.showDiscount?' · نمایش برچسب تخفیف':'');
   async function history(more=false) {
     const data=await api(endpoint+'/history'+(more?'?cursor='+encodeURIComponent(cursor):''));
     if(!more) $('history').replaceChildren(data.items.length?'':'هنوز تغییری ثبت نشده است.');
@@ -153,18 +170,23 @@
     $('changes').replaceChildren(comparison(result.rows));
     $('review').showModal();
   }
+  $('direction').onchange=()=>{
+    $('badgeOption').hidden=$('direction').value!=='-1';
+    if($('badgeOption').hidden)$('showDiscount').checked=false;
+  };
+  $('direction').onchange();
   $('preview').onclick=()=>run(async()=>{
     const kind=$('kind').value,value=digits($('amount').value);
     if(!(kind==='fixed'?/^\d+$/:/^\d+(\.\d{1,2})?$/).test(value) || Number(value)<=0)
       throw Error('مقدار مثبت وارد کنید. درصد حداکثر دو رقم اعشار دارد.');
     await preview({ids:selected(),rule:{kind,amount:Math.round(Number(value)*(kind==='fixed'?1:100)),
-      direction:Number($('direction').value),step:Number($('step').value)}});
+      showDiscount:$('showDiscount').checked,direction:Number($('direction').value),step:Number($('step').value)}});
   });
   $('review').oncancel=e=>{if(busy)e.preventDefault();};
   $('cancel').onclick=()=>$('review').close();
   $('apply').onclick=()=>run(async()=>{
     const result=await api(endpoint+'/apply',pending);
-    $('review').close();pending=null;
+    $('review').close();pending=null;$('showDiscount').checked=false;
     try {await refresh();message('قیمت '+money(result.count)+' ردیف ثبت شد.',true);}
     catch {message('تغییرات ثبت شد. برای مشاهده نتیجه فهرست را تازه کنید.');}
   });

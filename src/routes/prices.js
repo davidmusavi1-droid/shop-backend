@@ -15,7 +15,12 @@ module.exports=db=>{
   };
   const report=require('../lib/torob-shop').shopReader(db);
   router.post('/torob-report',handle(()=>report()));
-  router.get('/',handle(()=>catalog(db)));
+  const discounts=require('../lib/discounts');
+  router.get('/',handle(async()=>discounts.attach(db,await catalog(db),true)));
+  router.post('/label',handle(req=>{
+    check(req.is('application/json') && typeof req.body?.id==='string');
+    return db.$transaction(tx=>discounts.toggle(tx,req.body),{isolationLevel:'Serializable'});
+  }));
   router.get('/history',handle(async req=>{
     const cursor=req.query.cursor;
     check(cursor===undefined || typeof cursor==='string');
