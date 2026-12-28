@@ -189,6 +189,8 @@ function renderContent(){
  $('homeCategories').replaceChildren();for(const c of content.categories){const a=el('a',c.label);a.href=MotifSite.targetHref(c.target);$('homeCategories').append(a);}
  socialLinks($('socials'));socialLinks($('contactSocials'));$('contactEmpty').hidden=content.socials.some(s=>s.enabled);
  if(location.pathname==='/')renderCovers();
+ $('homePicks').replaceChildren(...MotifCatalog.homePicks(products,content.featuredIds)
+   .map(p=>productCard(p,available(p),false,'low')));
  $('featuredStatus').textContent='';
  if(location.pathname==='/')renderHero();
 }
@@ -233,6 +235,9 @@ for(const [grade,title] of [['','همه'],...MotifCatalog.qualityGrades]){
 function syncControls(){syncGrades();for(const key of ['fabric','design','season','use','hood'])$(key).value=query.get(key)||'';for(const [id,key]of [['search','q'],['productType','type'],['size','size'],['widthMin','wmin'],['widthMax','wmax'],['lengthMin','lmin'],['lengthMax','lmax'],['resultWidth','width'],['resultLength','length'],['resultRise','rise'],['resultThigh','thigh'],['resultHem','hem']])$(id).value=query.get(key)||'';$('measureKind').value=query.get('kind')||'garment';$('resultKind').value=query.get('kind')||'garment';$('resultExtra').hidden=$('resultKind').value!=='pants';$('sort').value=query.get('sort')||MotifCatalog.defaultSort(query);renderNeeds();measurementLabels();}
 function renderCatalog(){
  if(location.pathname!=='/collection')return;
+ const intro=MotifCatalog.categoryIntro(MotifCatalog.collectionCategory(products,query));
+ $('categoryIntro').textContent=intro;
+ $('categoryIntro').hidden=!intro;
  if(nearViewport)for(const img of $('products').querySelectorAll('img'))nearViewport.unobserve(img);
  const f=currentFilter(),valid=f.width.valid&&f.length.valid&&Object.values(f.extra).every(b=>b.valid);$('rangeError').hidden=valid;
  $('sort').value=query.get('sort')||MotifCatalog.defaultSort(query);
@@ -580,6 +585,7 @@ function metadata(p) {
  document.querySelector('meta[property="og:url"]')?.setAttribute('content', canonical.href);
  document.querySelector('meta[property="og:title"]')?.setAttribute('content', title);
  document.getElementById('productBreadcrumbData')?.remove();
+ document.getElementById('productOfferData')?.remove();
  if (!p) return;
  const nav = $('productBreadcrumb');
  nav.replaceChildren();
@@ -597,6 +603,13 @@ function metadata(p) {
  schema.type = 'application/ld+json';
  schema.id = 'productBreadcrumbData';
  document.head.append(schema);
+ const product=MotifCatalog.productData(p,origin);
+ if(product){
+   const data=el('script',JSON.stringify(product));
+   data.type='application/ld+json';
+   data.id='productOfferData';
+   document.head.append(data);
+ }
 }
 async function route(){
  if(['/shipping-guide','/payment-guide','/tracking-guide'].includes(location.pathname)){

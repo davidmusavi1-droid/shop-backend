@@ -10,7 +10,7 @@
   const categoriesOf = p => p.mainCategories ?? (p.productType?.trim() ? [p.productType] : []);
   const fabricsOf = p => p.fabrics ?? [...new Set([p.mainFabric,...(p.complementaryFabrics||[])].filter(Boolean))];
   const categoryPath = type => type ? '/collection?type='+encodeURIComponent(type) : '/collection';
-  const categoryTitle = type => type ? type+' | MOTIF' : 'انتخاب‌های MOTIF | جست‌وجوی اندازه';
+  const categoryTitle = type => type === 'نیم زیپ' ? 'خرید نیم‌زیپ مردانه با اندازه واقعی | موتیف' : type ? type+' | MOTIF' : 'انتخاب‌های MOTIF | جست‌وجوی اندازه';
   const collectionCategory = (products, params) => {
     const type = params.get('type');
     return type && (type === 'نیم زیپ' || productTypes.includes(type) || products.some(p => categoriesOf(p).includes(type))) ? type : '';
@@ -165,5 +165,33 @@
       </g>
     </svg>`;
   }
-  return { fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
+  const categoryIntro = type => type === 'نیم زیپ'
+    ? 'برای انتخاب نیم‌زیپ، عرض سینه و قد را با لباسی که اندازه‌تان است مقایسه کنید. طول آستین از درز یقه اندازه‌گیری می‌شود.'
+    : '';
+
+  // Preserve published picks first, then fill empty slots with the newest available items.
+  function homePicks(products, ids = []) {
+    const live = products.filter(p => p.isActive && p.variants.some(v => v.stock > 0));
+    const byId = new Map(live.map(p => [p.id, p]));
+    const newest = live.sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.id.localeCompare(b.id));
+    return [...new Set([...ids, ...newest.map(p => p.id)])].filter(id => byId.has(id)).slice(0,4).map(id => byId.get(id));
+  }
+
+  function productData(p, origin) {
+    const url = origin + '/products/' + encodeURIComponent(p.id);
+    const offers = p.variants.flatMap(v => {
+      const toman = p.basePrice + v.priceDelta;
+      if (!Number.isSafeInteger(toman) || toman <= 0 || !Number.isSafeInteger(toman * 10)) return [];
+      return [{'@type':'Offer', url, priceCurrency:'IRR', price:toman * 10,
+        availability:'https://schema.org/' + (v.stock > 0 ? 'InStock' : 'OutOfStock'),
+        ...(v.sku ? {sku:v.sku} : {})}];
+    });
+    if (!offers.length) return null;
+    const image = [...new Set([...(p.images || []), ...p.variants.flatMap(v => v.itemImages || [])])]
+      .filter(src => { try { return new URL(src).protocol === 'https:'; } catch { return false; } });
+    return {'@context':'https://schema.org', '@type':'Product', name:p.title, url, offers,
+      ...(image.length ? {image} : {}), ...(p.productCode ? {sku:p.productCode} : {}),
+      ...(p.description ? {description:p.description} : {})};
+  }
+  return { categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
 });
