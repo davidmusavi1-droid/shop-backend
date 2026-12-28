@@ -1,3 +1,9 @@
 body{margin:0;background:#f7f3eb;color:#252520;font-family:"Vazirmatn Variable",Tahoma,sans-serif;line-height:1.9}main{max-width:850px;margin:2rem auto;padding:1.5rem;background:white;border-radius:16px}h1{font-size:1.5rem}h2{font-size:1.1rem}p{overflow-wrap:anywhere}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:right}td,th{padding:.75rem;border-bottom:1px solid #ddd}.badge{display:inline-block;background:#eee3c5;padding:.5rem 1rem;border-radius:10px}.actions{display:flex;gap:1rem;align-items:center}button{padding:.8rem;font:inherit;cursor:pointer}@media(max-width:600px){main{margin:0;padding:1rem;border-radius:0}td,th{padding:.4rem;font-size:.85rem}}@media print{body{background:white}main{margin:0;padding:0}.actions{display:none}tr{break-inside:avoid}}
 
 .badge.paid{background:#dcfce7;color:#14532d}.badge.review{background:#fef3c7;color:#78350f}a{color:#245653}a:focus-visible,button:focus-visible{outline:3px solid #245653;outline-offset:3px}
+
+.condition-note td{padding:.3rem .6rem .8rem}
+.condition-note div{background:#faf8f3;border-inline-start:3px solid #947747;padding:.55rem .85rem;color:#252520;font-size:.86rem;overflow-wrap:anywhere}
+.condition-note p{margin:.15rem 0}
+.condition-note small{color:#58544b;font-size:.76rem}
+@media print{tbody{break-inside:avoid}.table-wrap{overflow:visible}.condition-note div{background:white;border-color:#333}}

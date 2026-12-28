@@ -168,7 +168,7 @@ async function reserve(prisma, input) {
         const invoiceItems=[];
         for(const item of items){
           const v=await tx.variant.findUnique({where:{id:item.variantId},include:{product:true}});
-          invoiceItems.push({title:v.product.title,code:v.product.productCode||v.sku,size:v.size,color:v.color,quantity:item.quantity,unitPrice:item.unitPrice});
+          invoiceItems.push({...(conditionAcceptance ? {variantId:item.variantId} : {}),title:v.product.title,code:v.product.productCode||v.sku,size:v.size,color:v.color,quantity:item.quantity,unitPrice:item.unitPrice});
         }
         await tx.orderInvoice.create({data:{orderId:order.id,snapshot:{recipient:input.customer,items:invoiceItems,
           ...(conditionAcceptance ? { conditionAcceptance } : {}),
