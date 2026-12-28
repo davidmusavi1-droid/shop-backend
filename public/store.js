@@ -376,45 +376,38 @@ function renderSimilar(section,p,v){
 function deliveryDetails(){
  const delivery=el('details',null,'delivery-options');
  delivery.append(el('summary','شرایط ارسال و پرداخت'));
- function line(icon,title,description){
-   const item=el('div',null,'service-note');
+ function serviceIcon(icon){
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
    const use=document.createElementNS(svg.namespaceURI,'use');
-   use.setAttribute('href','/shipping-icons.svg#'+icon);
+   use.setAttribute('href','/shipping-icons.svg?v=20261228-methods#'+icon);
    svg.setAttribute('aria-hidden','true');
    svg.append(use);
-   const body=el('div'),copy=el('p',description);
-   body.append(el('strong',title),copy);
-   item.append(svg,body);
-   delivery.append(item);
-   return copy;
+   return svg;
  }
- const postal=line('truck','پست پیشتاز','سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست');
- line('bike','ارسال فوری','تهران و کرج، با هماهنگی و تأیید پشتیبانی امکان تحویل در همان روز وجود دارد.');
- const free=line('gift','ارسال رایگان','شرایط هر روش را در راهنمای ارسال ببینید.');
- line('wallet','روش‌های پرداخت','پرداخت آنلاین، کارت‌به‌کارت یا خرید اقساطی با ترب‌پی، بسته به روش‌های فعال سفارش.');
+ function line(icon,title,content){
+   const item=el('div',null,'service-note');
+   const body=el('div');
+   body.append(el('strong',title),content);
+   item.append(serviceIcon(icon),body);
+   delivery.append(item);
+ }
+ line('truck','پست پیشتاز',el('p','سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست.'));
+ line('bike','ارسال فوری',el('p','فقط برای تهران و کرج.'));
+ const methods=el('ul',null,'service-methods');
+ const torob=el('img');
+ torob.src='/torobpay-mark.svg';
+ torob.alt='';
+ for(const [icon,label] of [[serviceIcon('online'),'پرداخت آنلاین'],[torob,'پرداخت اقساطی با ترب‌پی'],[serviceIcon('transfer'),'کارت‌به‌کارت']]){
+   const method=el('li');
+   method.append(icon,label);
+   methods.append(method);
+ }
+ line('wallet','روش‌های پرداخت',methods);
  const links=el('div',null,'service-links');
  for(const [label,path] of [['راهنمای ارسال','/shipping-guide'],['راهنمای پرداخت','/payment-guide']]){
    const link=el('a',label);link.href=path;links.append(link);
  }
  delivery.append(links);
- delivery.addEventListener('toggle',async()=>{
-   if(!delivery.open)return;
-   try{
-     const response=await fetch('/api/checkout/shipping-policy',{cache:'no-store'});
-     if(!response.ok)return;
-     const policy=await response.json();
-     const {postalFee,postalFreeThreshold:post,karajFreeThreshold:karaj,tehranFreeThreshold:tehran}=policy;
-     if(Number.isInteger(postalFee)&&post>0)postal.textContent='سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست. هزینه پیش از رسیدن به حد نصاب '+money(postalFee)+' است.';
-     const groups=new Map();
-     for(const [name,n] of [['پست پیشتاز',post],['ارسال فوری کرج',karaj],['ارسال فوری تهران',tehran]]){
-       if(!Number.isInteger(n)||n<0)continue;
-       if(!groups.has(n))groups.set(n,[]);
-       groups.get(n).push(name);
-     }
-     if(groups.size)free.textContent=Array.from(groups,([n,names])=>names.join(' و ')+(n?' برای خرید از '+money(n)+' به بالا.':' برای همهٔ سفارش‌ها.')).join(' ');
-   }catch{/* Keep the guide links available offline. */}
- });
  return delivery;
 }
 
@@ -501,7 +494,20 @@ function renderDetail(p,preferredId){
  extra.replaceChildren(el('summary','جزئیات محصول'));
  if(p.modelName)fact(extra,'مدل',p.modelName);
  if(p.description)extra.append(el('p',p.description,'copy'));
- const quality=el('details',null,'quality-guide');const hint=el('summary','؟');
+ const quality=el('details',null,'quality-guide');const hint=el('summary');
+ const question=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ question.setAttribute('viewBox','0 0 12 12');
+ question.setAttribute('width','12');
+ question.setAttribute('height','12');
+ question.setAttribute('aria-hidden','true');
+ const mark=document.createElementNS(question.namespaceURI,'path');
+ mark.setAttribute('d','M8.5 4a2.5 2.25 0 1 0-5 0C3.5 6 6 5.75 6 7.6M6 10v.15');
+ mark.setAttribute('fill','none');
+ mark.setAttribute('stroke','currentColor');
+ mark.setAttribute('stroke-width','1.25');
+ mark.setAttribute('stroke-linecap','round');
+ question.append(mark);
+ hint.append(question);
  hint.setAttribute('aria-label','راهنمای گرید کیفیت');
  quality.append(hint,el('h3','راهنمای گرید کیفیت'));for(const [g,title,text]of MotifCatalog.qualityGrades)quality.append(el('h4',MotifCatalog.gradeLetter(g)+' — '+title),el('p',text));
  const condition=el('section',null,'condition-details');condition.append(el('h3','جزئیات وضعیت محصول'));for(const text of [...new Set([p.condition,v.itemCondition,p.defect,v.itemDefect].filter(Boolean))])condition.append(el('p',text,'copy'));const defectGallery=el('div',null,'defect-gallery');for(const src of safeImages([...(p.defectImages||[]),...(v.itemDefectImages||[])])){const link=el('a');link.href=src;link.target='_blank';link.rel='noopener noreferrer';link.append(picture(src,'جزئیات ایراد '+p.title,'original'));defectGallery.append(link);}condition.append(defectGallery);if(condition.childElementCount>2||defectGallery.childElementCount)extra.append(condition);

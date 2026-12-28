@@ -29,4 +29,6 @@
   <path d="M3.29 7 12 12l8.71-5" />
   <path d="m7.5 4.27 8.997 5.148" />
   <circle cx="18.5" cy="16.5" r="2.5" /></symbol>
+<symbol id="online" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M6 14h3m4 1 1.7 1.7L19 12.4"/></symbol>
+<symbol id="transfer" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></symbol>
 </svg>
