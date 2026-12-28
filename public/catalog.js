@@ -10,7 +10,10 @@
   const categoriesOf = p => p.mainCategories ?? (p.productType?.trim() ? [p.productType] : []);
   const fabricsOf = p => p.fabrics ?? [...new Set([p.mainFabric,...(p.complementaryFabrics||[])].filter(Boolean))];
   const categoryPath = type => type ? '/collection?type='+encodeURIComponent(type) : '/collection';
-  const categoryTitle = type => type === 'نیم زیپ' ? 'خرید نیم‌زیپ مردانه با اندازه واقعی | موتیف' : type ? type+' | MOTIF' : 'انتخاب‌های MOTIF | جست‌وجوی اندازه';
+  const categoryTitle = type => type === 'کاپشن' ? 'خرید کاپشن استوک برای استفادهٔ روزمره و محل کار | موتیف'
+    : type === 'بادگیر' ? 'خرید بادگیر استوک ورزشی و روزمره | موتیف'
+    : type === 'بادگیر سبک شمعی' ? 'خرید بادگیر سبک شمعی | موتیف'
+    : type === 'نیم زیپ' ? 'خرید نیم‌زیپ مردانه با اندازه واقعی | موتیف' : type ? type+' | MOTIF' : 'انتخاب‌های MOTIF | جست‌وجوی اندازه';
   const collectionCategory = (products, params) => {
     const type = params.get('type');
     return type && (type === 'نیم زیپ' || productTypes.includes(type) || products.some(p => categoriesOf(p).includes(type))) ? type : '';
@@ -177,9 +180,31 @@
       </g>
     </svg>`;
   }
-  const categoryIntro = type => type === 'نیم زیپ'
+  function categoryIntro(type, products = []) {
+    if (type === 'بادگیر') return 'برای پیاده‌روی یا ورزش، مدل‌ها را از نظر جنس پارچه، کلاه و آزادی حرکت مقایسه کنید. اگر بادگیر را روی دورس می‌پوشید، عرض سینهٔ آن را با بادگیری مقایسه کنید که روی دورس برایتان راحت است.';
+    if (type === 'بادگیر سبک شمعی') return 'اگر برای سفر یا پیاده‌روی دنبال بادگیر کم‌حجم هستید، جنس رویه و نوع آستر را در مشخصات هر مدل بررسی کنید. شمعی بودن پارچه به‌تنهایی نشان نمی‌دهد که لباس ضدآب است.';
+    if (type === 'کاپشن') {
+      const guide = ['برای رفت‌وآمد روزانه، به قد کاپشن و راحتی آن روی پیراهن یا پلیور توجه کنید. برای محل کار، آزادی حرکت و دسترسی به جیب‌ها را هم در نظر بگیرید. عبارت «مناسب کار» به کاربرد لباس اشاره دارد و به معنی تأیید ایمنی آن نیست.'];
+      // Only cite current, visible single-item examples with known measurements.
+      for (const [code, brand, need, label] of [
+        ['MOTIF-015', 'C&A', 'روزمره', 'نمونهٔ روزمره'],
+        ['MOTIF-001', 'Housecode', 'مناسب کار', 'نمونهٔ مناسب محل کار']
+      ]) {
+        const p = products.find(item => item.productCode === code && item.brand === brand &&
+          item.isActive && categoriesOf(item).includes(type) && item.customerNeeds?.includes(need));
+        const live = p?.variants?.filter(v => v.stock > 0) || [];
+        if (live.length !== 1) continue;
+        const {chestWidthCm: width, lengthCm: length} = live[0];
+        if (![width,length].every(x => Number.isFinite(x) && x > 0)) continue;
+        guide.push(label + '، کاپشن ' + brand + ' با عرض سینهٔ ' + width.toLocaleString('fa-IR') +
+          ' و قد ' + length.toLocaleString('fa-IR') + ' سانتی‌متر است.');
+      }
+      return guide.join(' ');
+    }
+    return type === 'نیم زیپ'
     ? 'برای انتخاب نیم‌زیپ، عرض سینه و قد را با لباسی که اندازه‌تان است مقایسه کنید. طول آستین از درز یقه اندازه‌گیری می‌شود.'
-    : '';
+      : '';
+  }
 
   // Preserve published picks first, then fill empty slots with the newest available items.
   function homePicks(products, ids = []) {

@@ -75,7 +75,7 @@ function renderHome(products,settings=site.defaults) {
 function renderCollection(products,params=new URLSearchParams(),settings=site.defaults) {
   const type = catalog.collectionCategory(products, params);
   const list = catalog.filterProducts(products,params).map(p=>({...p,variants:catalog.variants(p,catalog.queryFilter(params))}));
-  const intro = catalog.categoryIntro(type);
+  const intro = catalog.categoryIntro(type,list);
   const title = type || 'انتخاب‌های MOTIF';
   return page({settings,title:catalog.categoryTitle(type),pathname:catalog.categoryPath(type),
     summary:type ? 'پوشاک دستهٔ '+type+' در MOTIF، همراه با اندازه‌های واقعی و وضعیت هر آیتم.' : HOME_DESCRIPTION,

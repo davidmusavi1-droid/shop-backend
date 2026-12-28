@@ -235,13 +235,13 @@ for(const [grade,title] of [['','همه'],...MotifCatalog.qualityGrades]){
 function syncControls(){syncGrades();for(const key of ['fabric','design','season','use','hood'])$(key).value=query.get(key)||'';for(const [id,key]of [['search','q'],['productType','type'],['size','size'],['widthMin','wmin'],['widthMax','wmax'],['lengthMin','lmin'],['lengthMax','lmax'],['resultWidth','width'],['resultLength','length'],['resultRise','rise'],['resultThigh','thigh'],['resultHem','hem']])$(id).value=query.get(key)||'';$('measureKind').value=query.get('kind')||'garment';$('resultKind').value=query.get('kind')||'garment';$('resultExtra').hidden=$('resultKind').value!=='pants';$('sort').value=query.get('sort')||MotifCatalog.defaultSort(query);renderNeeds();measurementLabels();}
 function renderCatalog(){
  if(location.pathname!=='/collection')return;
- const intro=MotifCatalog.categoryIntro(MotifCatalog.collectionCategory(products,query));
- $('categoryIntro').textContent=intro;
- $('categoryIntro').hidden=!intro;
  if(nearViewport)for(const img of $('products').querySelectorAll('img'))nearViewport.unobserve(img);
  const f=currentFilter(),valid=f.width.valid&&f.length.valid&&Object.values(f.extra).every(b=>b.valid);$('rangeError').hidden=valid;
  $('sort').value=query.get('sort')||MotifCatalog.defaultSort(query);
  const shown=MotifCatalog.filterProducts(products,query);
+ const intro=MotifCatalog.categoryIntro(MotifCatalog.collectionCategory(products,query),shown);
+ $('categoryIntro').textContent=intro;
+ $('categoryIntro').hidden=!intro;
  $('products').replaceChildren(...shown.map((p,i)=>productCard(p,matching(p),false,i<4?'high':'low')));$('count').textContent=fa(shown.length)+' محصول';$('catalogStatus').hidden=!!shown.length;$('catalogStatus').textContent=loaded?(!valid?'بازهٔ اندازه را اصلاح کن.':products.length?'محصولی با این انتخاب پیدا نشد؛ اندازه‌ها یا فیلترها را تغییر بده.':'فعلاً محصول موجودی در مجموعه نیست.'):'در حال دریافت مجموعه…';
  $('collectionTitle').textContent=(query.has('width')||query.has('length'))?'نزدیک به اندازه‌های تو.':query.get('need')||query.get('type')||'انتخاب‌های MOTIF';
  $('selectedMeasures').textContent=[query.get('width')?'عرض '+query.get('width')+' سانتی‌متر':'',query.get('length')?'قد '+query.get('length')+' سانتی‌متر':'',...['rise','thigh','hem'].map((k,i)=>query.get(k)?['فاق','عرض ران','عرض دمپا'][i]+' '+query.get(k)+' سانتی‌متر':'')].filter(Boolean).join(' · ')||'با اندازهٔ لباس مناسب خودت جست‌وجو کن.';
