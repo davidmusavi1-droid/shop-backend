@@ -45,6 +45,34 @@ test('reservation requires the current B/C items and records the reviewed condit
   const {acceptedAt,...saved}=invoice.conditionAcceptance;
   assert.ok(Number.isFinite(Date.parse(acceptedAt)));
   assert.deepEqual(saved,acceptance);
+  assert.deepEqual(invoice.items.map(i=>i.variantId),['v0','v1','v2']);
   variants[1].itemGrade='C';
   await assert.rejects(reserve(db,input(acceptance)),{conditionChanged:true});
+});
+
+const {render,view}=require('../src/lib/invoice');
+test('invoice shows recorded acceptance only for matching items, including previous checkout snapshots',async()=>{
+  const items=['a','b','c'].map((variantId,n)=>({variantId,title:'item '+n,quantity:1,unitPrice:100+n}));
+  const conditionAcceptance={accepted:true,acceptedAt:'2026-12-28T07:00:00Z',statement:conditionStatement,items:[
+    {variantId:'c',grade:'C',quantity:1,defects:['<tear>']},
+    {variantId:'b',grade:'B',quantity:1,defects:['stain']}
+  ]};
+  const snapshot={items,conditionAcceptance,recipient:{},shipping:{fee:0},goodsTotal:303,totalPrice:303};
+  const order={id:'x',createdAt:new Date(),items:[...items].reverse(),invoice:{snapshot}};
+  const db={order:{findFirst:async()=>order}};
+  for(const phone of [undefined,'09120000000']){
+    const html=render(await view(db,'x',phone));
+    const groups=html.match(/<tbody>.*?<\/tbody>/gs);
+    assert.doesNotMatch(groups[0],/condition-note/);
+    assert.match(groups[1],/B<\/bdi>.*پذیرفته.*stain/s);
+    assert.match(groups[2],/C<\/bdi>.*پذیرفته.*&lt;tear&gt;/s);
+    assert.equal(html.split(conditionStatement).length,3);
+    assert.match(html,/زمان تأیید به وقت تهران/);
+    snapshot.items=items.map(({variantId,...rest})=>rest);
+  }
+  order.items[0].quantity=2;
+  assert.doesNotMatch(render(await view(db,'x')),/condition-note/);
+  for(const acceptance of [undefined,{...conditionAcceptance,accepted:false},{...conditionAcceptance,acceptedAt:null}]){
+    assert.doesNotMatch(render({...snapshot,items,conditionAcceptance:acceptance}),/condition-note/);
+  }
 });
