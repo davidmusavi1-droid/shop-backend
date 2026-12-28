@@ -373,6 +373,21 @@ function renderSimilar(section,p,v){
  section.append(el('h2','نزدیک به سایز شما'),el('p','عرض سینه از '+fa(width-4)+' تا '+fa(width+4)+' سانتی‌متر'),list);
 }
 
+function torobPayMark(){
+ const mark=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ mark.setAttribute('viewBox','0 0 32 32');
+ mark.setAttribute('width','24');
+ mark.setAttribute('height','24');
+ mark.setAttribute('aria-hidden','true');
+ const glyph=document.createElementNS(mark.namespaceURI,'path');
+ glyph.setAttribute('fill','#9ce76a');
+ glyph.setAttribute('stroke','#003d01');
+ glyph.setAttribute('stroke-width','2');
+ glyph.setAttribute('d','M9.06 9.06a7 7 0 0 1 13.88 0 7 7 0 0 1 0 13.88 7 7 0 0 1-13.88 0 7 7 0 0 1 0-13.88Z');
+ mark.append(glyph);
+ return mark;
+}
+
 function deliveryDetails(){
  const delivery=el('details',null,'delivery-options');
  delivery.append(el('summary','شرایط ارسال و پرداخت'));
@@ -394,9 +409,7 @@ function deliveryDetails(){
  line('truck','پست پیشتاز',el('p','سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست.'));
  line('bike','ارسال فوری',el('p','فقط برای تهران و کرج.'));
  const methods=el('ul',null,'service-methods');
- const torob=el('img');
- torob.src='/torobpay-mark.svg';
- torob.alt='';
+ const torob=torobPayMark();
  for(const [icon,label] of [[serviceIcon('online'),'پرداخت آنلاین'],[torob,'پرداخت اقساطی با ترب‌پی'],[serviceIcon('transfer'),'کارت‌به‌کارت']]){
    const method=el('li');
    method.append(icon,label);
@@ -417,18 +430,7 @@ function displayInstallments(box,total,stock){
  if(box.hidden)return;
  const summary=el('summary');
  const brand=el('strong','ترب‌پی');
- const mark=document.createElementNS('http://www.w3.org/2000/svg','svg');
- mark.setAttribute('viewBox','0 0 32 32');
- mark.setAttribute('width','24');
- mark.setAttribute('height','24');
- mark.setAttribute('aria-hidden','true');
- const glyph=document.createElementNS(mark.namespaceURI,'path');
- glyph.setAttribute('fill','#9ce76a');
- glyph.setAttribute('stroke','#003d01');
- glyph.setAttribute('stroke-width','2');
- glyph.setAttribute('d','M9.06 9.06a7 7 0 0 1 13.88 0 7 7 0 0 1 0 13.88 7 7 0 0 1-13.88 0 7 7 0 0 1 0-13.88Z');
- mark.append(glyph);
- brand.prepend(mark);
+ brand.prepend(torobPayMark());
  const info=el('span','i','credit-info');info.setAttribute('aria-hidden','true');
  summary.append(brand,el('span','۴ قسط حدوداً '+money(Math.round(total/4))+'ی'),info);
  box.append(summary,el('p','این برآورد فقط برای قیمت همین کالا و بدون هزینهٔ ارسال است. امکان خرید و مبلغ نهایی اقساط به اعتبار شما و تأیید ترب‌پی هنگام پرداخت بستگی دارد.'));
