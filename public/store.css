@@ -231,6 +231,9 @@ input::placeholder,.measure-panel .guide,.measure-panel .hint,.notice{color:var(
 .service-note p{margin:0;text-wrap:pretty;color:var(--sub-paper,var(--sub));font-size:13px}
 .service-note strong{font-size:14px}
 .credit-estimate p{margin:2px 0;color:var(--sub-paper,var(--sub));font-size:13px}
+.service-methods{list-style:none;padding:0;margin:3px 0 0;display:grid;gap:3px}
+.service-methods li{display:flex;align-items:center;gap:7px;line-height:1.8}
+.service-methods svg,.service-methods img{width:17px;height:17px;margin:0;flex:none}
 .service-links{display:flex;gap:18px;font-size:12px;padding:6px 0 12px}
 .product-info .credit-estimate{padding:0;border-bottom:0;border-top:1px solid #8883}
 .product-info .credit-estimate>summary{justify-content:flex-start;gap:10px;font-size:13px;line-height:1.9;padding:10px 0;min-height:48px}

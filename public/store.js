@@ -376,48 +376,38 @@ function renderSimilar(section,p,v){
 function deliveryDetails(){
  const delivery=el('details',null,'delivery-options');
  delivery.append(el('summary','شرایط ارسال و پرداخت'));
- function line(icon,title,description){
-   const item=el('div',null,'service-note');
+ function serviceIcon(icon){
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
    const use=document.createElementNS(svg.namespaceURI,'use');
-   use.setAttribute('href','/shipping-icons.svg#'+icon);
+   use.setAttribute('href','/shipping-icons.svg?v=20261228-methods#'+icon);
    svg.setAttribute('aria-hidden','true');
    svg.append(use);
-   const body=el('div'),copy=el('p',description);
-   body.append(el('strong',title),copy);
-   item.append(svg,body);
-   delivery.append(item);
-   return copy;
+   return svg;
  }
- const transit='سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست.';
- const postal=line('truck','پست پیشتاز',transit);
- line('bike','ارسال فوری','تحویل همان روز در تهران و کرج با تأیید پشتیبانی.');
- const free=line('gift','ارسال رایگان','شرایط هر روش را در راهنمای ارسال ببینید.');
- line('wallet','روش‌های پرداخت','آنلاین، کارت‌به‌کارت یا اقساطی با ترب‌پی. گزینه‌های فعال را هنگام ثبت سفارش می‌بینید.');
+ function line(icon,title,content){
+   const item=el('div',null,'service-note');
+   const body=el('div');
+   body.append(el('strong',title),content);
+   item.append(serviceIcon(icon),body);
+   delivery.append(item);
+ }
+ line('truck','پست پیشتاز',el('p','سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست.'));
+ line('bike','ارسال فوری',el('p','فقط برای تهران و کرج.'));
+ const methods=el('ul',null,'service-methods');
+ const torob=el('img');
+ torob.src='/torobpay-mark.svg';
+ torob.alt='';
+ for(const [icon,label] of [[serviceIcon('online'),'پرداخت آنلاین'],[torob,'پرداخت اقساطی با ترب‌پی'],[serviceIcon('transfer'),'کارت‌به‌کارت']]){
+   const method=el('li');
+   method.append(icon,label);
+   methods.append(method);
+ }
+ line('wallet','روش‌های پرداخت',methods);
  const links=el('div',null,'service-links');
  for(const [label,path] of [['راهنمای ارسال','/shipping-guide'],['راهنمای پرداخت','/payment-guide']]){
    const link=el('a',label);link.href=path;links.append(link);
  }
  delivery.append(links);
- delivery.addEventListener('toggle',async()=>{
-   if(!delivery.open)return;
-   try{
-     const response=await fetch('/api/checkout/shipping-policy',{cache:'no-store'});
-     if(!response.ok)return;
-     const policy=await response.json();
-     const {postalFee,postalFreeThreshold:post,karajFreeThreshold:karaj,tehranFreeThreshold:tehran}=policy;
-     if(Number.isSafeInteger(postalFee)&&postalFee>=0&&Number.isSafeInteger(post)&&post>0){
-       postal.replaceChildren(transit,el('br'),'هزینه برای خرید زیر '+money(post)+'، '+money(postalFee)+'.');
-     }
-     const groups=new Map();
-     for(const [name,n] of [['پست پیشتاز',post],['ارسال فوری کرج',karaj],['ارسال فوری تهران',tehran]]){
-       if(!Number.isInteger(n)||n<0)continue;
-       if(!groups.has(n))groups.set(n,[]);
-       groups.get(n).push(name);
-     }
-     if(groups.size)free.textContent=Array.from(groups,([n,names])=>(n?'از '+money(n)+' به بالا، ':'برای همهٔ سفارش‌ها، ')+names.join(' و ')+'.').join(' ');
-   }catch{/* Keep the guide links available offline. */}
- });
  return delivery;
 }
 
