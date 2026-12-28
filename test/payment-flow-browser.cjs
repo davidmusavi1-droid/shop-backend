@@ -45,6 +45,9 @@ const product = { id: 'p1', title: 'بادگیر واقعی', brand: 'MOTIF', is
           const body = request.postDataJSON();
           assert.deepEqual(body.items, [{ variantId: 'v1', quantity: 1 }]);
           assert.equal(body.shippingAcceptance.termsAccepted, true);
+          assert.equal(body.conditionAcceptance.accepted,true);
+          assert.equal(body.conditionAcceptance.items[0].grade,'B');
+          assert.equal(body.conditionAcceptance.items[0].variantId,'v1');
           orderKey = request.headers()['idempotency-key'];
           assert.match(orderKey, /^[a-f0-9-]{36}$/);
           return reply({ orderNumber: number, status: 'PENDING', totalPrice: 2150000, shippingFee: 0, expiresAt: new Date(Date.now() + 600000).toISOString() }, 201);
@@ -77,7 +80,16 @@ const product = { id: 'p1', title: 'بادگیر واقعی', brand: 'MOTIF', is
         await page.locator('[aria-label="روش ارسال"]').selectOption('POST_PISHTAZ');
         await page.locator('#quoteShipping').click();
         await page.locator('#postpaidAgreement input').check();
-        await page.locator('#guestCheckout > button.primary').click();
+        const pay = page.locator('#guestCheckout > button.primary');
+        const condition = page.locator('#conditionReviews input');
+        assert.equal(await condition.isChecked(),false);
+        assert.equal(await pay.isEnabled(),false);
+        await condition.check();
+        assert.equal(await pay.isEnabled(),true);
+        await condition.uncheck();
+        assert.equal(await pay.isEnabled(),false);
+        await condition.check();
+        await pay.click();
       }
       if (mode === 'expired' || mode === 'unavailable') {
         await page.getByText(mode === 'expired' ? /مهلت پرداخت پایان یافته/ : /روش پرداخت فعالی برای این سفارش/).waitFor();
