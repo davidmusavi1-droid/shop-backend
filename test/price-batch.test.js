@@ -104,6 +104,12 @@ test('labels reflect rounded prices, active stock, toggle and undo',async()=>{
   assert.equal(label(await read()),'');
   await toggle(tx,{...row,visible:true});
   const p=await read();
+  const badge=item=>require('../public/catalog').discountBadge(item,item.variants);
+  assert.equal(badge(p).text,'9.3%');
+  assert.match(badge(p).classes,/badge-red/);
+  await toggle(tx,{...row,visible:true,style:'green'});
+  assert.match(badge(await read()).classes,/badge-green/);
+  await assert.rejects(toggle(tx,{...row,visible:true,style:'other'}),{priceStatus:400});
   assert.equal(label(p),'۹٫۳٪ تخفیف');
   p.variants.push({stock:1,priceDelta:100});
   assert.equal(label(p),'تا ۹٫۳٪ تخفیف');
@@ -114,6 +120,7 @@ test('labels reflect rounded prices, active stock, toggle and undo',async()=>{
   assert.equal(label(await read()),'');
   await record(tx,[{id:'a',price:2000000,next:row.next}],false,[increase]);
   assert.equal(label(await read()),'۹٫۳٪ تخفیف');
+  assert.match(badge(await read()).classes,/badge-green/);
   await toggle(tx,{...row,visible:false});
   assert.equal(label(await read()),'');
 });

@@ -239,5 +239,17 @@
     const max=Math.max(0,...rates);
     return max ? (rates.some(n=>n!==max)?'تا ':'')+max.toLocaleString('fa-IR')+'٪ تخفیف' : '';
   }
-  return { discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
+  function discountBadge(product,variants){
+    const label=discountLabel(product,variants);
+    if(!label)return null;
+    const available=variants.filter(v=>v.stock>0);
+    const rate=v=>discountRate(v.beforeDiscount,product.basePrice+v.priceDelta);
+    const best=available.reduce((a,b)=>rate(b)>rate(a)?b:a);
+    const mixed=available.some(v=>rate(v)!==rate(best));
+    const value=String(rate(best));
+    const style=best.discountStyle==='green'?'green':'red';
+    return {label,text:(mixed?'UP TO\n':'')+value+'%',
+      classes:'discount-badge badge-'+style+(mixed?' badge-mixed':'')+(value.length>2?' badge-decimal':'')};
+  }
+  return { discountBadge, discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
 });

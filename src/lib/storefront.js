@@ -67,8 +67,8 @@ function renderProduct(p, settings=site.defaults) {
     body:`${breadcrumb}<a class="back" href="/collection">بازگشت به مجموعه</a><div class="detail"><div>${pictures}</div><div><p dir="ltr">${escape([p.brand,'MOTIF SELECTION'].filter(Boolean).join(' / '))}</p><h1>${escape(p.title)}</h1>${inStock(p) ? '' : '<p class="price">ناموجود</p>'}<h2>اندازه و وضعیت آیتم‌ها</h2><ul>${rows}</ul><details><summary>جنس و جزئیات محصول</summary><p class="copy">${escape(p.description || '')}</p>${attributes(p)}</details>${identity}<p>برای انتخاب آیتم و سبد، جاوااسکریپت را فعال کنید.</p></div></div>`});
 }
 function discountBadge(p,variants=p.variants){
-  const label=catalog.discountLabel(p,variants);
-  return label? `<b class="discount-badge">${escape(label)}</b>`:'';
+  const badge=catalog.discountBadge(p,variants);
+  return badge? `<b class="${badge.classes}" aria-label="${escape(badge.label)}">${escape(badge.text)}</b>`:'';
 }
 function cards(products, prioritize=true){return products.map((p,i)=>`<a class="card" href="${escape(productPath(p.id))}"><div class="photo">${images(p)[0]?discountBadge(p):''}${images(p)[0]?`<img loading="${prioritize&&i<4?'eager':'lazy'}" fetchpriority="${prioritize&&i<4?'high':'low'}"${responsive(images(p)[0],'card')} src="${escape(images(p)[0])}" alt="${escape(p.title)}">`:''}</div><h3>${escape(p.title)}</h3>${(p.variants.find(v=>v.stock>0)?.itemGrade||p.qualityGrade)?`<span>گرید ${escape(catalog.gradeLetter(p.variants.find(v=>v.stock>0)?.itemGrade||p.qualityGrade))}</span>`:''}<p>${escape(money(Math.min(...p.variants.filter(v=>v.stock>0).map(v=>p.basePrice+v.priceDelta))))}</p></a>`).join('');}
 function renderHome(products,settings=site.defaults) {
