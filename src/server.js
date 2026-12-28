@@ -27,6 +27,7 @@ if(require('./lib/commerce-v2').enabled() && process.env.MOTIF_TABLER_PREVIEW!==
   app.use('/tabler-preview',require('./lib/tabler-preview').router());
   app.get('/admin.html',(req,res)=>res.redirect('/tabler-preview/'));
 }
+if (process.env.MOTIF_CRAWLER_LOG !== 'off') app.use(require('./lib/crawler-log')());
 app.use(cors());
 app.use(express.json({limit:'256kb'}));
 app.use('/api/account', require('./routes/customer-account')(prisma));
