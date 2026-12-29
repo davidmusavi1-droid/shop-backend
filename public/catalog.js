@@ -10,9 +10,39 @@
   const categoriesOf = p => p.mainCategories ?? (p.productType?.trim() ? [p.productType] : []);
   const fabricsOf = p => p.fabrics ?? [...new Set([p.mainFabric,...(p.complementaryFabrics||[])].filter(Boolean))];
   const categoryPath = type => type ? '/collection?type='+encodeURIComponent(type) : '/collection';
+  const homeTitle = 'خرید پوشاک استوک اروپایی با اندازه‌های واقعی | موتیف';
+  const productName = p => p.title.replace('SympaTex بادگیر سبک برش باکس', 'SympaTex با برش باکسی')
+    .replace('بادگیر کلاه‌دار یونیسکس استوک SympaTex با برش باکسی','بادگیر سبک کلاه‌دار SympaTex با برش باکسی');
+  const productTitle = p => productName(p)+' | MOTIF';
+  function productSummary(p) {
+    const name = productName(p).trim().replace('گژوال','کژوال').replace('آتشنشانی','آتش‌نشانی')
+      .replace('یقه ایستاده','یقه‌ایستاده').replace('james Harvest','James Harvest')
+      .replace('BIAGGINI نیم آور با','BIAGGINI با')
+      .replace('کاپشن مردانه اروپایی استوک TRIBORD کاپشن سبک','کاپشن سبک مردانه استوک TRIBORD');
+    const items = p.variants || [];
+    const available = items.filter(v => v.stock > 0);
+    const variants = available.length ? available : items;
+    // Do not mix the size, colour or condition of different items.
+    const v = variants.length === 1 ? variants[0] : {};
+    const color = (v.color || '').trim().replace(/سرمه ای/g,'سرمه‌ای').replace(/فیروزه ای/g,'فیروزه‌ای')
+      .replace(/کله غازی/g,'کله‌غازی').replace(/ذغالی/g,'زغالی').replace(/نوکمدادی/g,'نوک‌مدادی').replace(/\s*[-–]\s*/g,' و ').replace(/\s*\(/g,' (');
+    const parts = [name + (color && color !== 'نامشخص' && !name.includes(color) ? ' به رنگ '+color : '') + '.'];
+    const cm = n => Number(n).toLocaleString('fa-IR');
+    const measurements = [[v.chestWidthCm,'عرض سینه'],[v.lengthCm,'قد لباس'],[v.waistWidthCm,'عرض کمر'],[v.totalLengthCm,'قد شلوار']]
+      .filter(([n]) => Number.isFinite(Number(n)) && Number(n)>0)
+      .map(([n,label]) => label+' '+cm(n));
+    if (measurements.length) parts.push(measurements.join(' و ')+' سانتی‌متر است.');
+    const grade = v.itemGrade || p.qualityGrade;
+    if (variants.length===1 && ['B','C'].includes(grade)) parts.push('پیش از خرید، وضعیت کالا را بررسی کنید.');
+    else if (!measurements.length) parts.push('عکس‌ها و مشخصات این مدل را در موتیف ببینید.');
+    else parts.push('اندازه‌ها را با لباس خود مقایسه کنید.');
+    return parts.join(' ');
+  }
+  const categorySummary = type => type ? 'پوشاک دستهٔ '+type+' در MOTIF، همراه با اندازه‌های واقعی و وضعیت هر آیتم.' : 'پوشاک مردانه روزمره، ورزشی، پاییزه، مناسب سرما و مناسب کار؛ انتخاب با اندازه واقعی و مشاهده وضعیت هر آیتم در MOTIF.';
   const categoryTitle = type => type === 'کاپشن' ? 'خرید کاپشن استوک برای استفادهٔ روزمره و محل کار | موتیف'
     : type === 'بادگیر' ? 'خرید بادگیر استوک ورزشی و روزمره | موتیف'
     : type === 'بادگیر سبک شمعی' ? 'خرید بادگیر سبک شمعی | موتیف'
+    : type === 'سویشرت' ? 'خرید سویشرت استوک با اندازه‌های واقعی | موتیف'
     : type === 'نیم زیپ' ? 'خرید نیم‌زیپ مردانه با اندازه واقعی | موتیف' : type ? type+' | MOTIF' : 'انتخاب‌های MOTIF | جست‌وجوی اندازه';
   const collectionCategory = (products, params) => {
     const type = params.get('type');
@@ -251,5 +281,5 @@
     return {label,text:(mixed?'UP TO\n':'')+value+'%',
       classes:'discount-badge badge-'+style+(mixed?' badge-mixed':'')+(value.length>2?' badge-decimal':'')};
   }
-  return { discountBadge, discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
+  return { homeTitle, productTitle, productSummary, categorySummary, discountBadge, discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
 });
