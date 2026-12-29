@@ -193,7 +193,7 @@ function renderContent(){
  if(!typography){typography=el('style');typography.id='storeTypography';document.head.append(typography);}
  typography.textContent=MotifSite.typographyCSS(content);
  const theme=MotifSite.themeVariables(content);for(const [key,value] of Object.entries(theme))document.documentElement.style.setProperty('--'+key,value);document.documentElement.style.setProperty('--on-accent',MotifSite.onColor(theme.accent));
- document.querySelectorAll('[data-copy]').forEach(n=>n.textContent=content.text[n.dataset.copy]);
+ document.querySelectorAll('[data-copy]').forEach(n=>n.textContent=content.text[n.dataset.copy] || (n.dataset.copy==='measureTitle'?'انتخاب لباس بر اساس اندازه':''));
  document.querySelectorAll('.logo').forEach(n=>{n.replaceChildren();if(content.logo){const img=el('img');img.alt='MOTIF';img.src=content.logo;n.append(img);}else n.append(document.createTextNode('MOTIF'),el('span','.'));});
  $('homeCategories').replaceChildren();for(const c of content.categories){const a=el('a',c.label);a.href=MotifSite.targetHref(c.target);$('homeCategories').append(a);}
  socialLinks($('socials'));socialLinks($('contactSocials'));$('contactEmpty').hidden=content.socials.some(s=>s.enabled);
@@ -210,7 +210,7 @@ function renderHero(){
  slideIndex=Math.min(slideIndex,slides.length-1);$('hero').replaceChildren();
  const panels=slides.map((s,i)=>{const panel=el('div',null,'slide');panel.hidden=i!==slideIndex;for(const key of ['mobileX','mobileY','desktopX','desktopY'])panel.style.setProperty('--'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),s[key]+'%');
  if(s.image){const pic=el('picture');if(s.mobileImage){const source=el('source');source.media='(max-width:700px)';source.srcset=MotifCatalog.displaySources?.(s.mobileImage,'hero')?.srcset||s.mobileImage;source.sizes='100vw';pic.append(source);}const img=el('img');img.alt=s.alt;if(s.mobileImage)img.addEventListener('error',()=>{pic.querySelector('source').srcset=s.mobileImage;},{once:true});pic.append(img);deliverPhoto(img,s.image,'hero',i===0?'high':'low');panel.append(pic);}
- const copy=el('div',null,'hero-copy');if(s.title)copy.append(el('h1',s.title));if(s.subtitle)copy.append(el('p',s.subtitle));if(s.button){const link=el('a',s.button,'primary');link.href=MotifSite.targetHref(s.target);copy.append(link);}if(copy.childNodes.length)panel.append(copy);$('hero').append(panel);return panel;});
+ const copy=el('div',null,'hero-copy');if(s.title)copy.append(el('div',s.title,'slide-title'));if(s.subtitle)copy.append(el('p',s.subtitle));if(s.button){const link=el('a',s.button,'primary');link.href=MotifSite.targetHref(s.target);copy.append(link);}if(copy.childNodes.length)panel.append(copy);$('hero').append(panel);return panel;});
  if(slides.length>1){const controls=el('div',null,'slide-controls');slides.forEach((s,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','اسلاید '+fa(i+1)+': '+s.title);b.setAttribute('aria-pressed',String(i===slideIndex));b.onclick=()=>{slideIndex=i;panels.forEach((p,j)=>p.hidden=j!==i);controls.querySelectorAll('button').forEach((x,j)=>x.setAttribute('aria-pressed',String(j===i)));};controls.append(b);});$('hero').append(controls);}
 }
 const descriptions={'روزمره':'برای رفت‌وآمد و استفادهٔ هر روز','ورزشی':'برای ورزش و فعالیت','پاییزه':'برای هوای خنک و سرمای ملایم','مناسب سرما':'برای زمانی که گرمای بیشتری لازم داری','مناسب کار':'برای استفاده در محیط کار؛ کاربرد و ویژگی‌های هر لباس را در مشخصات بخوان.'};
@@ -642,9 +642,13 @@ function metadata(p) {
  const collection = location.pathname === '/collection';
  const category = collection ? MotifCatalog.collectionCategory(products, query) : '';
  const path = p ? '/products/'+encodeURIComponent(p.id) : collection ? MotifCatalog.categoryPath(category) : location.pathname;
- const title = p ? p.title+' | MOTIF' : collection ? MotifCatalog.categoryTitle(category)
-   : ({'/cart':'سبد انتخاب‌ها | MOTIF','/contact':'ارتباط با MOTIF | MOTIF','/account':'حساب من و سفارش‌ها | MOTIF','/tracking':'پیگیری سفارش | MOTIF'})[path] || 'MOTIF | پوشاک برای هر روز';
+ const title = p ? MotifCatalog.productTitle(p) : collection ? MotifCatalog.categoryTitle(category)
+   : ({'/cart':'سبد انتخاب‌ها | MOTIF','/contact':'ارتباط با MOTIF | MOTIF','/account':'حساب من و سفارش‌ها | MOTIF','/tracking':'پیگیری سفارش | MOTIF'})[path] || MotifCatalog.homeTitle;
  document.title = title;
+ const summary = p ? MotifCatalog.productSummary(p) : MotifCatalog.categorySummary(category);
+ for (const selector of ['meta[name="description"]','meta[property="og:description"]']) {
+   document.querySelector(selector)?.setAttribute('content',summary);
+ }
  let canonical = document.querySelector('link[rel=canonical]');
  if (!canonical) {
    canonical = el('link');
