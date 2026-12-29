@@ -414,6 +414,9 @@ const previewDirectory=path.join(require("node:os").tmpdir(),"motif-admin-previe
     await page.setViewportSize({ width: 390, height: 844 });
     // Failed request keeps typed values and recovery, and same product code remains stable.
     await nav("ثبت محصول");
+    // Finish the mock next-code lookup before simulating a manual code.
+    await page.waitForFunction(() =>
+      document.querySelector('#productFields [data-key="productCode"]').value === 'MOTIF-0001');
     await pf("productCode").fill("MOTIF-RECOVER");
     await pf("title").fill("پیش‌نویس اینترنت ضعیف");
     await stage(2);
@@ -428,7 +431,13 @@ const previewDirectory=path.join(require("node:os").tmpdir(),"motif-admin-previe
     await page.locator("#editor").waitFor({ state: "visible" });
     assert.equal(await pf("title").inputValue(), "پیش‌نویس اینترنت ضعیف");
     if (process.env.DEBUG_ADMIN) console.log("save");
+    assert.equal(await pf("productCode").inputValue(), "MOTIF-RECOVER");
+    // A non-inert editor alone is also the initial state before the request.
+    const recovered = page.waitForResponse(r =>
+      new URL(r.url()).pathname === "/api/products" && r.request().method() === "POST");
     await page.locator("#save").click();
+    assert.ok((await recovered).ok());
+    await page.locator("#saveSuccess").waitFor({state:"visible"});
     await page.waitForFunction(() => !document.querySelector("#editor").inert);
     assert.equal(
       products.filter((p) => p.productCode === "MOTIF-RECOVER").length,
