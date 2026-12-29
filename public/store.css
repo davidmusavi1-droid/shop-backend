@@ -290,3 +290,9 @@ input::placeholder,.measure-panel .guide,.measure-panel .hint,.notice{color:var(
 .quick-measure .measure-heading{font-size:21px;line-height:1.6;margin:0 0 8px;font-weight:700}
 #catalog .result-count,#serverContent .result-count{font:inherit}
 @media(max-width:700px){.quick-measure .measure-heading{font-size:19px}}
+
+.buying-questions{margin:2rem auto;max-width:52rem;line-height:1.9}
+.buying-questions h2{font-size:1.12rem}
+.buying-questions details{border-bottom:1px solid var(--soft)}
+.buying-questions summary{padding:.75rem 0;cursor:pointer;font-weight:600}
+.buying-questions p{margin:0 0 1rem}
