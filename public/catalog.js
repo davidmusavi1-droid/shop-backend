@@ -68,6 +68,11 @@
     ['B','استفاده‌شده، قابل قبول','آثار قابل مشاهده استفاده، مانند تغییرات جزئی در ظاهر یا بافت'],
     ['C','دارای ایراد','دارای ایراد مشخص، مانند لکه، ساییدگی یا آسیب پارچه']
   ];
+  function conditionPrompt(p,v){
+    if(!['B','C'].includes(v.itemGrade||p.qualityGrade) || p.condition || p.defect || v.itemCondition || v.itemDefect ||
+      p.defectImages?.length || v.itemDefectImages?.length) return '';
+    return 'جزئیات وضعیت این لباس ثبت نشده است. پیش از خرید، دربارهٔ وضعیت آن از پشتیبانی بپرسید.';
+  }
   const conditionStatement='از وضعیت این محصول آگاه هستم و انتخابم را تأیید می‌کنم.';
   function conditionReview(product,variant,quantity){
     const grade=variant.itemGrade || product.qualityGrade;
@@ -211,6 +216,7 @@
     </svg>`;
   }
   function categoryIntro(type, products = []) {
+    if (type === 'سویشرت') return 'برای انتخاب سویشرت، عرض سینه و قد آن را با سویشرت دلخواهتان مقایسه کنید. اگر زیر آن لباس دیگری می‌پوشید، به آزادی حرکت در سرشانه‌ها هم توجه کنید.';
     if (type === 'بادگیر') return 'برای پیاده‌روی یا ورزش، مدل‌ها را از نظر جنس پارچه، کلاه و آزادی حرکت مقایسه کنید. اگر بادگیر را روی دورس می‌پوشید، عرض سینهٔ آن را با بادگیری مقایسه کنید که روی دورس برایتان راحت است.';
     if (type === 'بادگیر سبک شمعی') return 'اگر برای سفر یا پیاده‌روی دنبال بادگیر کم‌حجم هستید، جنس رویه و نوع آستر را در مشخصات هر مدل بررسی کنید. شمعی بودن پارچه به‌تنهایی نشان نمی‌دهد که لباس ضدآب است.';
     if (type === 'کاپشن') {
@@ -281,5 +287,5 @@
     return {label,text:(mixed?'UP TO\n':'')+value+'%',
       classes:'discount-badge badge-'+style+(mixed?' badge-mixed':'')+(value.length>2?' badge-decimal':'')};
   }
-  return { homeTitle, productTitle, productSummary, categorySummary, discountBadge, discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
+  return { conditionPrompt, homeTitle, productTitle, productSummary, categorySummary, discountBadge, discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
 });
