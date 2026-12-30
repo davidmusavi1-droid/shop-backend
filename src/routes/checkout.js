@@ -91,7 +91,7 @@ router.get('/orders/current', handle(async (req, res) => {
 }));
 
 router.put('/shipping', requireAdmin, handle(async (req, res) => {
-  if(postpaid.required())throw checkout.fail(409,'پست پیشتاز رایگان است؛ تعرفه جداگانه ندارد');
+  if(postpaid.required())throw checkout.fail(409,'پست ویژه رایگان است؛ تعرفه جداگانه ندارد');
   if (shipping.required()) throw checkout.fail(409,'تعرفه ثابت برای ارسال عمومی معتبر نیست؛ تعرفه مقصد را تنظیم کنید');
   const fee = req.body?.shippingFee;
   if (!Number.isInteger(fee) || fee < 0 || fee > checkout.MAX_AMOUNT) {
@@ -110,7 +110,7 @@ router.get('/shipping/tariff', requireAdmin, handle(async (req, res) => {
   res.json({ tariff: state?.activeTariff || null, provinces: shipping.provinces, mode:postpaid.required()?'merchant-postal':'destination' });
 }));
 router.post('/shipping/tariff', requireAdmin, handle(async (req, res) => {
-  if(postpaid.required())throw checkout.fail(409,'پست پیشتاز رایگان است؛ تعرفه جداگانه ندارد');
+  if(postpaid.required())throw checkout.fail(409,'پست ویژه رایگان است؛ تعرفه جداگانه ندارد');
   res.json(await shipping.publish(prisma, req.body));
 }));
 router.post('/shipping/quote', handle(async (req, res) => {

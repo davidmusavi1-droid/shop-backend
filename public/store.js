@@ -214,7 +214,7 @@ function renderContent(){
  document.querySelectorAll('[data-copy]').forEach(n=>n.textContent=content.text[n.dataset.copy] || (n.dataset.copy==='measureTitle'?'انتخاب لباس بر اساس اندازه':''));
  document.querySelectorAll('.logo').forEach(n=>{n.replaceChildren();if(content.logo){const img=el('img');img.alt='MOTIF';img.src=content.logo;n.append(img);}else n.append(document.createTextNode('MOTIF'),el('span','.'));});
  $('homeCategories').replaceChildren();for(const c of content.categories){const a=el('a',selection.label(c));a.href=MotifSite.targetHref(c.target);$('homeCategories').append(a);}
- socialLinks($('socials'));socialLinks($('contactSocials'));$('contactEmpty').hidden=content.socials.some(s=>s.enabled);
+ socialLinks($('socials'));socialLinks($('contactSocials'));$('contactEmpty').hidden=content.socials.some(s=>s.enabled)||!!$('contact').querySelector('a[href^="tel:"]');
  if(location.pathname==='/')renderCovers();
  $('homePicks').replaceChildren(...MotifCatalog.homePicks(products,content.featuredIds)
    .map(p=>productCard(p,available(p),false,'low')));
@@ -435,7 +435,7 @@ function deliveryDetails(){
    item.append(serviceIcon(icon),body);
    delivery.append(item);
  }
- line('truck','پست پیشتاز',el('p','سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست.'));
+ line('truck','پست ویژه',el('p','سراسر ایران، حدود ۱ تا ۵ روز کاری پس از تحویل به پست.'));
  line('bike','ارسال فوری',el('p','فقط برای تهران و کرج.'));
  const methods=el('ul',null,'service-methods');
  const torob=torobPayMark();
@@ -1159,7 +1159,7 @@ function updateShippingEstimate(quote) {
  const normal=s=>s.trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک');
  const courier=select?.value==='COORDINATED_COURIER',karaj=normal(f.province.value)==='البرز'&&normal(f.city.value)==='کرج';
  const tehran=normal(f.province.value)==='تهران'&&normal(f.city.value)==='تهران';
- const method=courier?(karaj?'ارسال فوری کرج':'ارسال فوری تهران'):'پست پیشتاز';
+ const method=courier?(karaj?'ارسال فوری کرج':'ارسال فوری تهران'):'پست ویژه';
  const threshold=quote?.freeShippingThreshold??(courier?(karaj?policy.karajFreeThreshold:policy.tehranFreeThreshold):policy.postalFreeThreshold);
  const alwaysFree=threshold===0;
  const panel=$('freeShippingProgress');

@@ -99,7 +99,7 @@ const review=(r,approved)=>json('/api/checkout/card-transfer/orders/'+r.order.or
    assert(html.includes((5000000).toLocaleString('fa-IR')));
    assert(html.includes((7000000).toLocaleString('fa-IR')));
   }
-  if(name==='payment-guide')assert(html.includes('هزینه پست پیشتاز و ارسال فوری رایگان با MOTIF است'));
+  if(name==='payment-guide')assert(html.includes('هزینه پست ویژه و ارسال فوری رایگان با MOTIF است'));
  }
  process.env.NODE_ENV='production';process.env.ADMIN_ORIGIN='https://motifdress.com';
  assert.equal((await json('/api/checkout/orders',{},{})).status,401);

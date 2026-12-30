@@ -16,7 +16,7 @@ module.exports = db => async (req, res) => {
     const phone = guest ? null : (await auth.requireCustomer(req, db)).phone;
     const data = await invoice.view(db, id, phone);
     if (!data) return res.sendStatus(404);
-    res.type('html').send(invoice.render(data));
+    res.type('html').send(invoice.render(data, await require('../lib/support-phone').read(db)));
   } catch (error) {
     if (error.statusCode === 401) return res.redirect('/account');
     res.sendStatus(error.statusCode || 503);

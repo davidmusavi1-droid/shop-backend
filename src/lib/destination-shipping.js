@@ -39,7 +39,7 @@ function tariffInput(body) {
     return { province, city, fee, maxItems, maxGoodsTomans, ...limits, ...(components?{costs:components.costs}:{}), ownerApproved:body.ownerApproved===true };
   });
   if (provinces.some(p => !seen.has(p + ':*'))) throw fail(400,'برای پوشش سراسر ایران، تعرفه پایه تمام ۳۱ استان لازم است');
-  if(parcelShipping.required() && (originProvince!=='البرز'||originCity!=='کرج'||carrier!=='POST_PISHTAZ'))throw fail(400,'مبدأ کرج و روش پست پیشتاز لازم است');
+  if(parcelShipping.required() && (originProvince!=='البرز'||originCity!=='کرج'||carrier!=='POST_PISHTAZ'))throw fail(400,'مبدأ کرج و روش پست ویژه لازم است');
   return { source, carrier, originProvince, originCity, validFrom, validUntil, rules };
 }
 async function active(prisma, now = new Date()) {
