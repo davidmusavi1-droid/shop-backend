@@ -33,7 +33,7 @@ window.MotifOMS=(()=>{
   const lines=E('div',null,'oms-lines');root.append(lines);
   for(const x of o.items){const p=E('article');const src=x.variant.itemImages[0]||x.product.images[0];if(src&&/^https:\/\//.test(src)){const img=E('img');img.src=src;img.alt=x.product.title;p.append(img);}p.append(E('p',[x.product.title,x.product.productCode||x.variant.sku,x.variant.size,x.variant.color,'تعداد '+x.quantity,money(x.unitPrice)].join(' · ')));lines.append(p);}
   const shippingLabel=o.shipping.chargeMode==='RECIPIENT_AT_DELIVERY'?'پس‌کرایه؛ جداگانه هنگام تحویل':o.shipping.checkoutFee===0?'رایگان':o.shipping.checkoutFee==null?'ثبت نشده':money(o.shipping.checkoutFee);
-  root.append(E('p','روش ارسال: '+(o.shipping.checkoutMethod==='COORDINATED_COURIER'?'ارسال فوری با هماهنگی':'پست پیشتاز')+' · هزینه ارسال: '+shippingLabel));
+  root.append(E('p','روش ارسال: '+(o.shipping.checkoutMethod==='COORDINATED_COURIER'?'ارسال فوری با هماهنگی':'پست ویژه')+' · هزینه ارسال: '+shippingLabel));
   if(o.shipping.terms)root.append(E('p',o.shipping.terms,'muted'));
   if(o.invoiceAvailable)action(root,'مشاهده فاکتور',()=>window.open(base+'/'+encodeURIComponent(id)+'/invoice','_blank','noopener'));
   else root.append(E('p','برای این سفارش قدیمی، فاکتور نسخه جدید ثبت نشده است.','muted'));
@@ -81,7 +81,7 @@ window.MotifOMS=(()=>{
   if(next&&o.payment.state==='PAID'){
    const form=E('form',null,'oms-actions');let method,carrier,tracking;
    if(next==='SHIPPED'){
-    method=E('select');for(const [v,t]of [['POST_PISHTAZ','پست پیشتاز'],['COORDINATED_COURIER','پیک با هماهنگی']]){const opt=E('option',t);opt.value=v;method.append(opt);}method.value=o.shipping.checkoutMethod==='COORDINATED_COURIER'?'COORDINATED_COURIER':'POST_PISHTAZ';method.setAttribute('aria-label','روش تحویل');
+    method=E('select');for(const [v,t]of [['POST_PISHTAZ','پست ویژه'],['COORDINATED_COURIER','پیک با هماهنگی']]){const opt=E('option',t);opt.value=v;method.append(opt);}method.value=o.shipping.checkoutMethod==='COORDINATED_COURIER'?'COORDINATED_COURIER':'POST_PISHTAZ';method.setAttribute('aria-label','روش تحویل');
     carrier=E('input');carrier.placeholder='نام سرویس ارسال';carrier.required=true;carrier.setAttribute('aria-label','نام سرویس ارسال');tracking=E('input');tracking.placeholder='کد پست یا توضیح تحویل به پیک';tracking.setAttribute('aria-label','رهگیری یا توضیح ارسال');form.append(method,carrier,tracking);
    }
    const b=E('button',next==='PROCESSING'?'آغاز آماده‌سازی':next==='READY'?'بسته‌بندی انجام شد؛ آماده ارسال':next==='SHIPPED'?'ثبت تحویل واقعی به پست / پیک':'ثبت تحویل موفق');form.append(b);root.append(form);

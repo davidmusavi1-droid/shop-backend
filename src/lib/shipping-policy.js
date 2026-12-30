@@ -2,7 +2,7 @@ const {randomUUID}=require('node:crypto');
 const {fail,integer}=require('./parcel-shipping');
 const postalFee=250000;
 function postalTerms(policy){
- return 'هزینهٔ پست پیشتاز برای خرید کمتر از '+policy.postalFreeThreshold.toLocaleString('fa-IR')+' تومان، '+policy.postalFee.toLocaleString('fa-IR')+' تومان است. برای خرید '+policy.postalFreeThreshold.toLocaleString('fa-IR')+' تومان و بیشتر، ارسال پستی رایگان است.';
+ return 'هزینهٔ پست ویژه برای خرید کمتر از '+policy.postalFreeThreshold.toLocaleString('fa-IR')+' تومان، '+policy.postalFee.toLocaleString('fa-IR')+' تومان است. برای خرید '+policy.postalFreeThreshold.toLocaleString('fa-IR')+' تومان و بیشتر، ارسال پستی رایگان است.';
 }
 const thresholds=Object.freeze({
  postalFreeThreshold:0,
@@ -33,7 +33,7 @@ function validate(b){
  for(const key of ['threshold','postalFreeEnabled','karajFreeEnabled','postalFreeEvidence','postalFreeValidUntil']){
   if(Object.hasOwn(b,key))throw fail(409,'سیاست ارسال ثابت است؛ تنظیمات قدیمی ارسال رایگان قابل تغییر نیست');
  }
- if(Object.hasOwn(b,'postalFreeThreshold')&&b.postalFreeThreshold!==0)throw fail(409,'پست پیشتاز برای همه مبالغ رایگان است');
+ if(Object.hasOwn(b,'postalFreeThreshold')&&b.postalFreeThreshold!==0)throw fail(409,'پست ویژه برای همه مبالغ رایگان است');
  const value={};
  for(const key of etaKeys){
   if(typeof b[key]!=='string'||b[key].trim().length<3||b[key].length>250)throw fail(400,'بازه تقریبی تحویل را وارد کنید');
@@ -68,10 +68,10 @@ function calculate(policy,method,customer,goodsTotal){
  const remainingForFreeShipping=freeShippingThreshold===null?null:Math.max(0,freeShippingThreshold-goodsTotal);
  const freeShipping=remainingForFreeShipping===0;
  let terms=freeShipping
-  ? (courier?'کرایه ارسال فوری بر عهده MOTIF است. امکان ارسال و زمان تحویل با هماهنگی تأیید می‌شود.':'ارسال پست پیشتاز رایگان است. MOTIF کرایه را در مبدأ می‌پردازد.')
+  ? (courier?'کرایه ارسال فوری بر عهده MOTIF است. امکان ارسال و زمان تحویل با هماهنگی تأیید می‌شود.':'ارسال پست ویژه رایگان است. MOTIF کرایه را در مبدأ می‌پردازد.')
   : 'کرایه ارسال فوری با توافق مشتری تعیین و هنگام تحویل پرداخت می‌شود؛ این کرایه جدا از مبلغ کالا و پرداخت آنلاین است.';
  const shippingFee=v2&&!courier&&!freeShipping?postalFee:0;
- if(shippingFee)terms='هزینه پست پیشتاز '+shippingFee.toLocaleString('fa-IR')+' تومان است و همراه مبلغ کالا دریافت می‌شود.';
+ if(shippingFee)terms='هزینه پست ویژه '+shippingFee.toLocaleString('fa-IR')+' تومان است و همراه مبلغ کالا دریافت می‌شود.';
  return {policyRevision:policy.revision,shippingFee,goodsTotal,totalPrice:goodsTotal+shippingFee,shippingChargeMode:shippingFee?'PREPAID':freeShipping?merchantPays:recipientPays,
   freeShipping,freeShippingThreshold,remainingForFreeShipping,shippingDueAtDelivery:freeShipping||shippingFee>0?0:null,terms,
  eta:courier?(karaj?policy.karajEta:policy.tehranEta):normal(customer.province)==='البرز'?policy.postalLocalEta:policy.postalEta};

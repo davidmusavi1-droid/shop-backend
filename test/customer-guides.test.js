@@ -5,7 +5,7 @@ const baseline={...policy.defaults,...policy.thresholds,revision:'guide-fixture'
 test('shipping guide explains the agreed customer policy without internal instructions',()=>{
  const g=sections('shipping-guide',baseline);
  assert.equal(g.title,'راهنمای ارسال سفارش‌ها');
- assert.deepEqual(g.groups.map(x=>x.title),['ارسال با پست پیشتاز','ارسال فوری در تهران و کرج','شرایط ارسال رایگان','پرداخت هزینه ارسال','نشانی و زمان تحویل']);
+ assert.deepEqual(g.groups.map(x=>x.title),['ارسال با پست ویژه','ارسال فوری در تهران و کرج','شرایط ارسال رایگان','پرداخت هزینه ارسال','نشانی و زمان تحویل']);
  const text=g.groups.flatMap(x=>x.paragraphs).join('\n');
  assert.match(g.groups[0].paragraphs[0],/همه سفارش‌ها رایگان.*مبدأ/);
  assert.match(text,/شهر کرج از ۵٬۰۰۰٬۰۰۰ تومان و در شهر تهران از ۷٬۰۰۰٬۰۰۰ تومان/);
@@ -23,4 +23,10 @@ test('guide amounts and delivery times still follow editable policy',()=>{
 test('tracking guide keeps live SMS availability conditional',()=>{
  assert(sections('tracking-guide',baseline,false).paragraphs.some(p=>p.includes('پیگیری پیامکی هنوز فعال نشده است')));
  assert(sections('tracking-guide',baseline,true).paragraphs.some(p=>p.includes('پیگیری پیامکی در دسترس است')));
+});
+
+test('shipping guide uses the saved support number',()=>{
+ const g=sections('shipping-guide',baseline,false,'19:15','02112345678');
+ assert.match(g.groups[1].paragraphs.join(' '),/۰۲۱۱۲۳۴۵۶۷۸/);
+ assert.doesNotMatch(g.groups[1].paragraphs.join(' '),/۰۹۱۰۱۸۵۰۶۲۹/);
 });

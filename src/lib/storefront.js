@@ -1,5 +1,7 @@
 const fs = require('node:fs');
 const shippingIcon = require('./shipping-icon');
+const support = require('./support-phone');
+const supportContact = value => support.link(value) ? '<p>شماره پشتیبانی: '+support.link(value)+'</p>' : '';
 const path = require('node:path');
 const template = fs.readFileSync(path.join(__dirname, '../../public/index.html'), 'utf8');
 const ORIGIN = 'https://motifdress.com';
@@ -36,6 +38,8 @@ function page({title = catalog.homeTitle, summary = catalog.categorySummary(''),
     .replace('<!--SEO_HEAD-->', () => `<meta name="description" content="${escape(summary)}"><link rel="canonical" href="${escape(ORIGIN + pathname)}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(summary)}"><meta property="og:url" content="${escape(ORIGIN + pathname)}"><meta property="og:type" content="website">${structuredData ? `<script type="application/ld+json" id="productBreadcrumbData">${JSON.stringify(structuredData).replace(/</g,'\\u003c')}</script>` : ''}`)
     .replace('</head>', () => offerData ? `<script type="application/ld+json" id="productOfferData">${JSON.stringify(offerData).replace(/</g,'\\u003c')}</script></head>` : '</head>')
     .replace('<!--SITE_CONTENT-->', () => '<script type="application/json" id="publishedSiteContent">'+JSON.stringify(settings).replace(/</g,'\\u003c')+'</script>')
+    .replaceAll('<!--SUPPORT_PHONE-->', () => support.link(settings.supportPhone))
+    .replace('<!--SUPPORT_CONTACT-->', () => supportContact(settings.supportPhone))
     .replace('<!--SERVER_CONTENT-->', () => `<section id="serverContent">${body}</section>`)
     .replace('<div id="socials" class="socials" aria-label="شبکه‌های اجتماعی"></div>',()=>`<div id="socials" class="socials" aria-label="شبکه‌های اجتماعی">${socials(settings)}</div>`);
 }
@@ -87,7 +91,7 @@ function renderCollection(products,params=new URLSearchParams(),settings=site.de
     summary:catalog.categorySummary(type),
     body:`<section class="section"><h1>${escape(title)}</h1>${intro ? `<p>${escape(intro)}</p>` : ''}<nav class="breadcrumb" aria-label="دسته‌بندی اصلی">${categoryLinks(products)}</nav><h2 class="result-count">${list.length.toLocaleString('fa-IR')} محصول</h2><div class="grid">${cards(list)}</div>${list.length?'':'<p>محصولی با این انتخاب پیدا نشد.</p>'}${faqHtml(type)}</section>`});
 }
-function renderUtility(kind,settings=site.defaults){return page({settings,pathname:'/'+kind,title:({contact:'ارتباط با MOTIF',cart:'سبد انتخاب‌ها',account:'حساب من و سفارش‌ها',tracking:'پیگیری سفارش'})[kind]+' | MOTIF',body:kind==='contact'?`<h1>ارتباط با MOTIF</h1><div class="socials">${socials(settings)||'راه‌های ارتباطی هنوز ثبت نشده‌اند.'}</div>`:'<h1>سبد انتخاب‌ها</h1><p>برای نمایش سبد انتخاب‌ها، جاوااسکریپت را فعال کنید. پرداخت آنلاین هنوز فعال نشده است.</p>'});}
+function renderUtility(kind,settings=site.defaults){return page({settings,pathname:'/'+kind,title:({contact:'ارتباط با MOTIF',cart:'سبد انتخاب‌ها',account:'حساب من و سفارش‌ها',tracking:'پیگیری سفارش'})[kind]+' | MOTIF',body:kind==='contact'?`<h1>ارتباط با MOTIF</h1>${supportContact(settings.supportPhone)}<div class="socials">${socials(settings)||(support.link(settings.supportPhone)?'':'راه‌های ارتباطی هنوز ثبت نشده‌اند.')}</div>`:'<h1>سبد انتخاب‌ها</h1><p>برای نمایش سبد انتخاب‌ها، جاوااسکریپت را فعال کنید. پرداخت آنلاین هنوز فعال نشده است.</p>'});}
 function sitemap(products) {
   const stocked = products.filter(inStock);
   const categories = [...new Set(stocked.flatMap(catalog.categoriesOf))];
@@ -98,7 +102,7 @@ function errorPage(message) {
   return '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>'+escape(message)+' | MOTIF</title><h1>'+escape(message)+'</h1><a href="/">بازگشت به فروشگاه</a></html>';
 }
 function renderGuide(kind,settings,policy,trackingReady,courierCutoff){
- const g=require('./customer-guides').sections(kind,policy,trackingReady,courierCutoff);
+ const g=require('./customer-guides').sections(kind,policy,trackingReady,courierCutoff,settings.supportPhone);
  const paragraphs=values=>values.map(p=>`<p class="guide-copy">${escape(p)}</p>`).join('');
  const body=g.groups?`<p class="guide-introduction">${escape(g.introduction)}</p>`+g.groups.map(group=>
   `<section class="shipping-guide-section"><h2>${shippingIcon(group.icon)}${escape(group.title)}</h2>${paragraphs(group.paragraphs)}${group.times?`<h3>${shippingIcon('clock')}زمان تقریبی تحویل</h3><ul>${group.times.map(time=>`<li>${escape(time)}</li>`).join('')}</ul>`:''}</section>`

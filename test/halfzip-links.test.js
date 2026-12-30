@@ -26,7 +26,8 @@ test('legacy links redirect once, manual filters still render', async () => {
   const routes = {};
   const deps = {
     express:{Router:()=>({get:(url,fn)=>{routes[url]=fn;}})},
-    '../lib/prisma':{product:{findMany:async()=>[]}},
+    '../lib/prisma':{product:{findMany:async()=>[]},shippingOperations:{findUnique:async()=>({settings:{supportPhone:'02112345678'}})}},
+    '../lib/support-phone':require('../src/lib/support-phone'),
     '../lib/discounts':require('../src/lib/discounts'),
     '../lib/showcase':{ordered:async()=>[]},
     '../lib/site-content':{published:async()=>site.defaults},
