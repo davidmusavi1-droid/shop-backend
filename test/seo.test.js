@@ -29,7 +29,7 @@ test('home and sitemap use stable product paths and exclude inactive or sold-out
  assert(!xml.includes('inactive'));assert(!xml.includes('/sold'));
  assert(!xml.includes('lastmod')); // Stock changes do not reliably update Product.updatedAt.
 });
-function loadRoutes(prisma){prisma.siteContent={findUnique:async()=>null};const routes={};const router={get:(path,fn)=>{routes[path]=fn;}};vm.runInNewContext(fs.readFileSync(require.resolve('../src/routes/storefront'),'utf8'),{module:{exports:{}},URL,require:name=>name==='express'?{Router:()=>router}:name.includes('site-content')?{published:async()=>require('../public/site-content').defaults}:name.includes('prisma')?prisma:name==='../lib/discounts'?require('../src/lib/discounts'):name==='../lib/showcase'?require('../src/lib/showcase'):view,console:{error:()=>{}}});return routes;}
+function loadRoutes(prisma){prisma.siteContent={findUnique:async()=>null};prisma.shippingOperations={findUnique:async()=>({settings:{supportPhone:'02112345678'}})};const routes={};const router={get:(path,fn)=>{routes[path]=fn;}};vm.runInNewContext(fs.readFileSync(require.resolve('../src/routes/storefront'),'utf8'),{module:{exports:{}},URL,require:name=>name==='express'?{Router:()=>router}:name.includes('site-content')?{published:async()=>require('../public/site-content').defaults}:name.includes('prisma')?prisma:name==='../lib/support-phone'?require('../src/lib/support-phone'):name==='../lib/discounts'?require('../src/lib/discounts'):name==='../lib/showcase'?require('../src/lib/showcase'):view,console:{error:()=>{}}});return routes;}
 async function call(fn,id='p1',path='/products/p1',originalUrl=path){let status=200,body,redirect,headers={};const res={set(k,v){headers[k]=v;return this;},status(n){status=n;return this;},type(t){headers.type=t;return this;},send(b){body=b;return this;},redirect(n,url){status=n;redirect=url;return this;}};await fn({params:{id},path,originalUrl},res);return {status,body,redirect,headers};}
 test('active detail remains available across reservation, release and sale',async()=>{
  const variant={...product.variants[0]};
@@ -39,6 +39,7 @@ test('active detail remains available across reservation, release and sale',asyn
   const r=await call(route);
   assert.equal(r.status,200);
   assert.equal(r.headers['Cache-Control'],'no-store');
+  assert(r.body.includes('href="tel:02112345678"'));
   assert(r.body.includes('href="https://motifdress.com/products/p1"'));
   assert(r.body.includes(stock?' · موجود':' · ناموجود'));
   assert.equal(r.body.includes('<p class="price">ناموجود</p>'),stock===0);
