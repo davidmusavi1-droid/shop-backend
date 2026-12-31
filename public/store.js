@@ -516,6 +516,11 @@ function renderDetail(p,preferredId){
    for(const [key,label] of measurements)if(Number.isFinite(v[key])&&v[key]>0)fact(fit,label,fa(v[key])+' سانتی‌متر');
    if(!fit.childElementCount)fact(fit,'اندازه‌های واقعی','هنوز ثبت نشده');
  }
+ if(p.productType!=='شلوار'){
+   const sizing=el('a','راهنمای اندازه‌گیری','text-button');
+   sizing.href='/size-guide';
+   fit.append(sizing);
+ }
  const menus=el('div',null,'item-menus');
  menus.append(extra,deliveryDetails());
  const layout=el('div',null,'fit-layout');
@@ -716,7 +721,15 @@ async function route(){
  }
  const ticket=++requestId,match=location.pathname.match(/^\/products\/([^/]+)\/?$/);if(location.pathname==='/collection')query=new URLSearchParams(location.search);
  $('app').hidden=false;for(const id of ['homepage','catalog','product','cart','contact','trackingPage','accountPage'])$(id).hidden=true;if($('serverContent'))$('serverContent').hidden=true;
- if(!match){const id=location.pathname==='/collection'?'catalog':location.pathname==='/cart'?'cart':location.pathname==='/contact'?'contact':location.pathname==='/tracking'?'trackingPage':location.pathname==='/account'?'accountPage':'homepage';$(id).hidden=false;if(id==='homepage'){renderCovers();renderHero();}if(id==='accountPage')document.dispatchEvent(new Event('motif-account-open'));if(id==='trackingPage')$('order-tracking').open=true;if(id==='catalog'){syncControls();renderCatalog();}if(id==='cart'){renderCart();if(location.hash==='#order-tracking'){$('order-tracking').open=true;$('order-tracking').scrollIntoView({block:'start'});}}metadata();return;}
+ if(!match){const id=location.pathname==='/collection'?'catalog':location.pathname==='/cart'?'cart':location.pathname==='/contact'?'contact':location.pathname==='/tracking'?'trackingPage':location.pathname==='/account'?'accountPage':'homepage';$(id).hidden=false;if(id==='homepage'){renderCovers();renderHero();}if(id==='accountPage')document.dispatchEvent(new Event('motif-account-open'));if(id==='trackingPage')$('order-tracking').open=true;if(id==='catalog'){
+  syncControls();renderCatalog();
+  if(location.hash==='#editMeasurements'){
+   $('exactForm').hidden=false;
+   history.replaceState(history.state,'',location.pathname+location.search);
+   $('resultWidth').focus({preventScroll:true});
+   $('exactForm').scrollIntoView({block:'center'});
+  }
+ }if(id==='cart'){renderCart();if(location.hash==='#order-tracking'){$('order-tracking').open=true;$('order-tracking').scrollIntoView({block:'start'});}}metadata();return;}
  $('product').hidden=false;$('detail').hidden=true;$('detailRetry').hidden=true;$('productStatus').hidden=false;$('productStatus').textContent='در حال دریافت مشخصات…';document.querySelector('.back').href=returnUrl;
  try{const r=await fetch('/api/products/'+encodeURIComponent(decodeURIComponent(match[1])),{cache:'no-store'});if(ticket!==requestId)return;if(r.status===404){$('productStatus').textContent='این محصول دیگر موجود یا قابل نمایش نیست.';return;}if(!r.ok)throw Error();const p=selection.product(await r.json());if(ticket!==requestId)return;
  if(recoveredPilotOrder?.items.some(item=>item.productId===p.id)){

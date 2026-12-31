@@ -10,6 +10,7 @@ const published = async () => {
 const withLabels=products=>require('../lib/discounts').attach(prisma,products);
 const query = {where:{isActive:true,variants:{some:{stock:{gt:0}}}},include:{variants:true},orderBy:{createdAt:'desc'}};
 router.get('/index.html', (req,res)=>res.redirect(301,'/'));
+router.get('/size-guide', (req,res)=>res.sendFile(require('node:path').resolve(__dirname,'../size-guide.html')));
 router.get('/robots.txt', (req,res)=>res.type('text/plain').send('User-agent: *\nAllow: /\nSitemap: '+view.ORIGIN+'/sitemap.xml\n'));
 router.get('/sitemap.xml',async(req,res)=>{
   res.set('Cache-Control','no-store');

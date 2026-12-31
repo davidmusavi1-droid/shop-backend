@@ -54,7 +54,7 @@ function renderProduct(p, settings=site.defaults) {
     const drawing = catalog.fitDrawing(p,v);
     const sizes = measures.filter(([key]) => Number.isFinite(v[key]) && v[key] > 0)
       .map(([key,label]) => `${label}: ${v[key].toLocaleString('fa-IR')} سانتی‌متر`).join('؛ ');
-    return `<li><strong>${escape(v.size)} · ${escape(v.color)}</strong>${drawing ? `<div class="item-fit">اندازه‌های لباس (سانتی‌متر)${drawing}</div>` : `<p>${escape(sizes || 'اندازه ثبت نشده')}</p>`}<p class="catalog-price">${escape(money(p.basePrice + v.priceDelta))} · ${v.stock > 0 ? 'موجود' : 'ناموجود'}</p>${gradeGuide(v.itemGrade || p.qualityGrade)}${conditionDetails(p,v)}</li>`;
+    return `<li><strong>${escape(v.size)} · ${escape(v.color)}</strong>${drawing ? `<div class="item-fit">اندازه‌های لباس (سانتی‌متر)${drawing}${p.productType==='شلوار'?'':'<a href="/size-guide">راهنمای اندازه‌گیری</a>'}</div>` : `<p>${escape(sizes || 'اندازه ثبت نشده')}</p>`}<p class="catalog-price">${escape(money(p.basePrice + v.priceDelta))} · ${v.stock > 0 ? 'موجود' : 'ناموجود'}</p>${gradeGuide(v.itemGrade || p.qualityGrade)}${conditionDetails(p,v)}</li>`;
   }).join('');
   const identity = [['identityOrigin','خاستگاه'],['identityHistory','تاریخچه'],['identityPurpose','هدف طراحی'],['identityUseCases','کاربردها'],['identityDesign','طراحی'],['identityTechnical','ویژگی‌های فنی'],['identitySources','منابع']]
     .filter(([key]) => p[key]).map(([key,label]) => `<h2>${label}</h2><p class="copy">${escape(p[key])}</p>`).join('');
@@ -95,7 +95,7 @@ function renderUtility(kind,settings=site.defaults){return page({settings,pathna
 function sitemap(products) {
   const stocked = products.filter(inStock);
   const categories = [...new Set(stocked.flatMap(catalog.categoriesOf))];
-  const urls = ['/', '/collection', ...categories.map(catalog.categoryPath), ...stocked.map(p => productPath(p.id))];
+  const urls = ['/', '/collection', '/size-guide', ...categories.map(catalog.categoryPath), ...stocked.map(p => productPath(p.id))];
   return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.map(url=>`<url><loc>${escape(ORIGIN+url)}</loc></url>`).join('')+'</urlset>';
 }
 function errorPage(message) {
