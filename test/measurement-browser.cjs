@@ -11,6 +11,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await page.route('http://motif.test/**',route=>{
   const u=new URL(route.request().url());
   if(u.pathname.startsWith('/api/'))return route.fulfill({contentType:'application/json',body:JSON.stringify(u.pathname==='/api/products'?products:products.find(p=>p.id===decodeURIComponent(u.pathname.split('/').at(-1))))});
+  if(u.pathname==='/size-guide')return route.fulfill({path:path.join(__dirname,'../src/size-guide.html'),contentType:'text/html'});
+  if(u.pathname==='/motif-size-adidas.webp')return route.fulfill({path:path.join(__dirname,'../public/motif-size-adidas.webp'),contentType:'image/webp'});
   const requested=path.basename(u.pathname),file=['customer-account.js','catalog.js','selection-copy.js','checkout-state.js','courier-checkout.js','store.js','site-content.js','store.css'].includes(requested)?requested:'index.html';return route.fulfill({contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html',body:fs.readFileSync(path.join(__dirname,'../public',file),'utf8')});
  });
  await page.goto('http://motif.test/collection');await page.locator('#products .card').first().waitFor();await page.locator('#advancedMeasurements>summary').click();
@@ -72,6 +74,22 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await page.locator('#detail').waitFor();
  assert.equal(await diagram.getAttribute('data-garment'),'halfzip');
  assert(await page.locator('#detail .buy button').isDisabled());
+ await page.locator('#detail a[href="/size-guide"]').click();
+ await page.waitForURL('http://motif.test/size-guide');
+ for(const width of [320,390,1280]){
+   await page.setViewportSize({width,height:844});
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('form input').first().fill('۶۰');
+ await page.locator('form button').click();
+ await page.locator('output a').click();
+ await page.waitForURL('**/collection?kind=garment&width=60&sort=fit');
+ await page.locator('#products .card').first().waitFor();
+ assert.equal(await page.inputValue('#resultWidth'),'60');
+ await page.locator('#catalog a[href="/size-guide"]').click();
+ await page.locator('ol a[href="/collection#editMeasurements"]').click();
+ await page.locator('#exactForm').waitFor();
  assert.deepEqual(errors,[]);console.log('PASS: exact needs, Persian ranges, matched price/variant, unknown/legacy exclusion, bounds, reset, mobile. Mock API.');
  }finally{await browser.close();}
 })();

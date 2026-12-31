@@ -516,16 +516,16 @@ function renderDetail(p,preferredId){
    for(const [key,label] of measurements)if(Number.isFinite(v[key])&&v[key]>0)fact(fit,label,fa(v[key])+' سانتی‌متر');
    if(!fit.childElementCount)fact(fit,'اندازه‌های واقعی','هنوز ثبت نشده');
  }
- if(p.productType!=='شلوار'){
-   const sizing=el('a','راهنمای اندازه‌گیری','text-button');
-   sizing.href='/size-guide';
-   fit.append(sizing);
- }
  const menus=el('div',null,'item-menus');
  menus.append(extra,deliveryDetails());
  const layout=el('div',null,'fit-layout');
  layout.append(fit,menus);
  facts.append(layout);
+ if(p.productType!=='شلوار'){
+   const sizing=el('a','راهنمای اندازه‌گیری','text-button');
+   sizing.href='/size-guide';
+   facts.append(sizing);
+ }
  renderSimilar(similar,p,v);
  extra.replaceChildren(el('summary','جزئیات محصول'));
  if(p.modelName)fact(extra,'مدل',p.modelName);
