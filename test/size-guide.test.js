@@ -1,0 +1,31 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const read=path=>fs.readFileSync(require('node:path').join(__dirname,'..',path),'utf8');
+const page=read('src/size-guide.html');
+test('guide is reachable from collection, products and sitemap',()=>{
+ const view=require('../src/lib/storefront');
+ assert.match(view.sitemap([]),/https:\/\/motifdress\.com\/size-guide<\/loc>/);
+ assert.ok(read('public/index.html').includes('href="/size-guide"'));
+ assert.ok(read('public/store.js').includes("sizing.href='/size-guide'"));
+ assert.ok(read('public/store.js').includes("location.hash==='#editMeasurements'"));
+ assert.ok(page.includes('href="/collection#editMeasurements"'));
+ assert.ok(page.includes('href="https://motifdress.com/size-guide"'));
+ assert.ok(fs.statSync(require.resolve('../public/motif-size-adidas.webp')).size>0);
+ for (const type of ['نیم زیپ','کاپشن','بادگیر']) assert.ok(page.includes('/collection?type='+encodeURIComponent(type)));
+});
+test('Persian size input generates the storefront filter and keeps sleeve local',()=>{
+ const inputs=[{value:'۵۸٫۵'},{value:'۷۰'},{value:'۷۶'}];
+ const form={querySelectorAll:()=>inputs};
+ let nodes=[];
+ const output={replaceChildren(){nodes=[]},append(n){nodes.push(n)},set textContent(t){nodes=[]}};
+ const document={querySelector:s=>s==='form'?form:output,createElement:()=>({})};
+ vm.runInNewContext(page.split('<script>')[1].split('</script>')[0],{document,URL,location:{origin:'https://motifdress.com'}});
+ const run=()=>{form.oninput();form.onsubmit({preventDefault(){}});return nodes.at(-1)?.href};
+ assert.equal(run(),'https://motifdress.com/collection?kind=garment&width=58.5&length=70&sort=fit');
+ inputs[1].value='';
+ assert.equal(run(),'https://motifdress.com/collection?kind=garment&width=58.5&sort=fit');
+ inputs[0].value='-۱';
+ assert.equal(run(),undefined);
+});
