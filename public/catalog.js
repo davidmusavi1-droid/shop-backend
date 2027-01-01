@@ -8,6 +8,19 @@
   const fabrics = ['کورتکس (اصطلاح رایج بازار)','شمعی','پلی‌استر','پلی‌آمید','نایلون','کتان','پنبه','جین','فلیس','پلار','ترکیبی','سایر'];
   const fabricBases = [['SELLER','تشخیص و اعلام فروشنده'],['LABEL','اطلاعات لیبل یا مشخصات معتبر سازنده'],['UNKNOWN','نامشخص']];
   const categoriesOf = p => p.mainCategories ?? (p.productType?.trim() ? [p.productType] : []);
+  // Inherit parent membership in the storefront only. Keep saved categories intact.
+  const halfZip = 'نیم زیپ', sweatshirt = 'سویشرت';
+  const isHalfZipCategory = label => normalize(label).replace(/[\s‌-]/g,'') === 'نیمزیپ';
+  function storefrontCategories(p) {
+    const raw = categoriesOf(p);
+    if (!raw.some(isHalfZipCategory) && !isHalfZipCategory(p.productType)) return raw;
+    const labels = raw.map(x=>isHalfZipCategory(x)?halfZip:x);
+    return [...new Set([...labels, sweatshirt, halfZip])];
+  }
+  function relatedCategory(type) {
+    return type===sweatshirt ? [halfZip,'فقط نیم‌زیپ‌ها'] :
+      type===halfZip ? [sweatshirt,'همهٔ سویشرت‌ها'] : null;
+  }
   const fabricsOf = p => p.fabrics ?? [...new Set([p.mainFabric,...(p.complementaryFabrics||[])].filter(Boolean))];
   const categoryPath = type => type ? '/collection?type='+encodeURIComponent(type) : '/collection';
   const homeTitle = 'خرید پوشاک استوک اروپایی با اندازه‌های واقعی | موتیف';
@@ -49,6 +62,9 @@
     return type && (type === 'نیم زیپ' || productTypes.includes(type) || products.some(p => categoriesOf(p).includes(type))) ? type : '';
   };
   function breadcrumbs(p) {
+    if (isHalfZipCategory(p.productType) || (p.productType===sweatshirt && storefrontCategories(p).includes(halfZip))) {
+      return [['خانه','/'],[sweatshirt,categoryPath(sweatshirt)],[halfZip,categoryPath(halfZip)],[p.title,'/products/'+encodeURIComponent(p.id)]];
+    }
     return [['خانه','/'],...(categoriesOf(p).includes(p.productType) ? [[p.productType,categoryPath(p.productType)]] : []),[p.title,'/products/'+encodeURIComponent(p.id)]];
   }
   function breadcrumbData(p, origin) {
@@ -124,7 +140,7 @@
   const normalize=s=>String(s||'').replace(/ي/g,'ی').replace(/ك/g,'ک').toLocaleLowerCase().trim();
   function filterProducts(products,params) {
     const f=queryFilter(params),q=normalize(params.get('q')),need=params.get('need'),type=params.get('type');
-    const shown=products.filter(p=>p.isActive&&(!params.has('halfzip')||normalize([p.garmentDesign,p.title,...categoriesOf(p)].join(' ')).replace(/\s|‌/g,'').includes('نیمزیپ'))&&(!params.has('kind')||(f.kind==='pants'?p.productType==='شلوار':p.productType!=='شلوار'))&&(!need||((p.customerNeeds||[]).includes(need)||(p.uses||[]).includes(need)||(need==='پاییزه'&&(p.seasons||[]).includes('پاییز'))||(need==='مناسب سرما'&&(p.seasons||[]).includes('زمستان'))))&&(!type||categoriesOf(p).includes(type))&&['season','use','fabric','design','hood'].every(key=>{const values=params.getAll(key);return !values.length||values.every(value=>key==='season'?(p.seasons||[]).includes(value):key==='use'?(p.uses||[]).includes(value):key==='fabric'?fabricsOf(p).includes(value):key==='hood'?String(p.hasHood)===value:p.garmentDesign===value);})&&normalize([p.title,p.brand,p.modelName].join(' ')).includes(q)&&variants(p,f).length);
+    const shown=products.filter(p=>p.isActive&&(!params.has('halfzip')||normalize([p.garmentDesign,p.title,...categoriesOf(p)].join(' ')).replace(/\s|‌/g,'').includes('نیمزیپ'))&&(!params.has('kind')||(f.kind==='pants'?p.productType==='شلوار':p.productType!=='شلوار'))&&(!need||((p.customerNeeds||[]).includes(need)||(p.uses||[]).includes(need)||(need==='پاییزه'&&(p.seasons||[]).includes('پاییز'))||(need==='مناسب سرما'&&(p.seasons||[]).includes('زمستان'))))&&(!type||storefrontCategories(p).includes(type))&&['season','use','fabric','design','hood'].every(key=>{const values=params.getAll(key);return !values.length||values.every(value=>key==='season'?(p.seasons||[]).includes(value):key==='use'?(p.uses||[]).includes(value):key==='fabric'?fabricsOf(p).includes(value):key==='hood'?String(p.hasHood)===value:p.garmentDesign===value);})&&normalize([p.title,p.brand,p.modelName].join(' ')).includes(q)&&variants(p,f).length);
     const sort=params.get('sort')||defaultSort(params);
     if(sort==='new') return shown.sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
     if(sort!=='price' && sort!=='fit') return shown;
@@ -216,7 +232,7 @@
     </svg>`;
   }
   function categoryIntro(type, products = []) {
-    if (type === 'سویشرت') return 'برای انتخاب سویشرت، عرض سینه و قد آن را با سویشرت دلخواهتان مقایسه کنید. اگر زیر آن لباس دیگری می‌پوشید، به آزادی حرکت در سرشانه‌ها هم توجه کنید.';
+    if (type === 'سویشرت') return 'در این دسته نیم‌زیپ‌ها را هم می‌بینید. برای انتخاب سویشرت، عرض سینه و قد آن را با سویشرت دلخواهتان مقایسه کنید. اگر زیر آن لباس دیگری می‌پوشید، به آزادی حرکت در سرشانه‌ها هم توجه کنید.';
     if (type === 'بادگیر') return 'برای پیاده‌روی یا ورزش، مدل‌ها را از نظر جنس پارچه، کلاه و آزادی حرکت مقایسه کنید. اگر بادگیر را روی دورس می‌پوشید، عرض سینهٔ آن را با بادگیری مقایسه کنید که روی دورس برایتان راحت است.';
     if (type === 'بادگیر سبک شمعی') return 'اگر برای سفر یا پیاده‌روی دنبال بادگیر کم‌حجم هستید، جنس رویه و نوع آستر را در مشخصات هر مدل بررسی کنید. شمعی بودن پارچه به‌تنهایی نشان نمی‌دهد که لباس ضدآب است.';
     if (type === 'کاپشن') {
@@ -287,5 +303,5 @@
     return {label,text:(mixed?'UP TO\n':'')+value+'%',
       classes:'discount-badge badge-'+style+(mixed?' badge-mixed':'')+(value.length>2?' badge-decimal':'')};
   }
-  return { conditionPrompt, homeTitle, productTitle, productSummary, categorySummary, discountBadge, discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
+  return { storefrontCategories, relatedCategory, conditionPrompt, homeTitle, productTitle, productSummary, categorySummary, discountBadge, discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
 });

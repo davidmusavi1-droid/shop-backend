@@ -90,6 +90,19 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await page.locator('#catalog a[href="/size-guide"]').click();
  await page.locator('ol a[href="/collection#editMeasurements"]').click();
  await page.locator('#exactForm').waitFor();
+ const half = product('half','نیم زیپ',[],[v('half-v',58)]);
+ half.mainCategories=['نیم زیپ'];
+ products.push(half,product('plain','سویشرت',[],[v('plain-v',60)]));
+ await page.goto('http://motif.test/collection?type='+encodeURIComponent('سویشرت'));
+ await page.locator('#products .card').first().waitFor();
+ assert.equal(await page.locator('#products .card').count(),2);
+ await page.goto('http://motif.test/collection?type='+encodeURIComponent('نیم زیپ'));
+ await page.locator('#products .card').waitFor();
+ assert.equal(await page.locator('#products .card').count(),1);
+ assert.match(await page.locator('#products .card').getAttribute('href'),/products\/half$/);
+ await page.goto('http://motif.test/collection?type='+encodeURIComponent('سویشرت'));
+ await page.locator('#products .card').first().waitFor();
+ assert.equal(await page.locator('#products .card').count(),2);
  assert.deepEqual(errors,[]);console.log('PASS: exact needs, Persian ranges, matched price/variant, unknown/legacy exclusion, bounds, reset, mobile. Mock API.');
  }finally{await browser.close();}
 })();

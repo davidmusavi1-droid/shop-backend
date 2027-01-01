@@ -9,7 +9,7 @@ const site=require('../../public/site-content');
 const selection=require('../../public/selection-copy');
 const catalog=require('../../public/catalog');
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const categoryLinks = products => [...new Set(products.flatMap(catalog.categoriesOf))]
+const categoryLinks = products => [...new Set(products.flatMap(catalog.storefrontCategories))]
   .map(name => `<a href="${escape(catalog.categoryPath(name))}">${escape(name.replace('نیم زیپ','نیم‌زیپ'))}</a>`).join(' · ');
 const productPath = id => '/products/' + encodeURIComponent(id);
 const inStock = p => p.isActive && p.variants.some(v => v.stock > 0);
@@ -47,7 +47,7 @@ function socials(settings){return settings.socials.filter(s=>s.enabled).map(s=>`
 const measures = [['chestWidthCm','عرض زیربغل'],['lengthCm','قد لباس'],['waistCm','دور کمر'],['waistWidthCm','عرض کمر روی سطح صاف'],['riseCm','فاق'],['totalLengthCm','قد شلوار'],['thighWidthCm','عرض ران'],['hemWidthCm','عرض دمپا']];
 function gradeGuide(grade){return `<p>گرید ${escape(catalog.gradeLetter(grade)||'ثبت نشده')}</p><details class="quality-guide"><summary>برای آشنایی با گریدهای کیفیت، راهنما را باز کنید.</summary><h3>راهنمای گرید کیفیت</h3>${catalog.qualityGrades.map(([g,title,text])=>`<h4>${escape(catalog.gradeLetter(g))} — ${escape(title)}</h4><p>${escape(text)}</p>`).join('')}</details>`;}
 function conditionDetails(p,v){const urls=[...(p.defectImages||[]),...(v.itemDefectImages||[])].filter(src=>{try{return new URL(src).protocol==='https:';}catch{return false;}});return `<section class="condition-details"><h3>جزئیات وضعیت محصول</h3>${[...new Set([p.condition,v.itemCondition,p.defect,v.itemDefect,catalog.conditionPrompt(p,v)].filter(Boolean))].map(t=>`<p class="copy">${escape(t)}</p>`).join('')}<div class="defect-gallery">${urls.map(src=>`<a href="${escape(src)}" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="${escape(src)}" alt="جزئیات ایراد ${escape(p.title)}"></a>`).join('')}</div></section>`;}
-function attributes(p){return [['دسته‌بندی اصلی',catalog.categoriesOf(p).join('، ')],['جنس پارچه',catalog.fabricsOf(p).join('، ')],['مدل و طراحی',p.garmentDesign],['کلاه',p.hasHood==null?'نامشخص':p.hasHood?'دارد':'ندارد'],['فصل',(p.seasons||[]).join('، ')],['کاربرد',(p.uses||[]).join('، ')],['فناوری مستند',p.technologyVerified?p.fabricTechnology:null],['توضیح جنس',p.fabricNote]].filter(([,v])=>v).map(([k,v])=>`<p>${escape(k)}: ${escape(v)}</p>`).join('');}
+function attributes(p){return [['دسته‌بندی اصلی',catalog.storefrontCategories(p).join('، ')],['جنس پارچه',catalog.fabricsOf(p).join('، ')],['مدل و طراحی',p.garmentDesign],['کلاه',p.hasHood==null?'نامشخص':p.hasHood?'دارد':'ندارد'],['فصل',(p.seasons||[]).join('، ')],['کاربرد',(p.uses||[]).join('، ')],['فناوری مستند',p.technologyVerified?p.fabricTechnology:null],['توضیح جنس',p.fabricNote]].filter(([,v])=>v).map(([k,v])=>`<p>${escape(k)}: ${escape(v)}</p>`).join('');}
 function renderProduct(p, settings=site.defaults) {
   p=selection.product(p);
   const rows = p.variants.map(v => {
@@ -86,15 +86,17 @@ function renderCollection(products,params=new URLSearchParams(),settings=site.de
   const type = catalog.collectionCategory(products, params);
   const list = catalog.filterProducts(products,params).map(p=>({...p,variants:catalog.variants(p,catalog.queryFilter(params))}));
   const intro = catalog.categoryIntro(type,list);
+  const related = catalog.relatedCategory(type);
+  const relatedLink = related ? `<a href="${escape(catalog.categoryPath(related[0]))}">${escape(related[1])}</a>` : '';
   const title = type || 'انتخاب‌های MOTIF';
   return page({settings,title:catalog.categoryTitle(type),pathname:catalog.categoryPath(type),
     summary:catalog.categorySummary(type),
-    body:`<section class="section"><h1>${escape(title)}</h1>${intro ? `<p>${escape(intro)}</p>` : ''}<nav class="breadcrumb" aria-label="دسته‌بندی اصلی">${categoryLinks(products)}</nav><h2 class="result-count">${list.length.toLocaleString('fa-IR')} محصول</h2><div class="grid">${cards(list)}</div>${list.length?'':'<p>محصولی با این انتخاب پیدا نشد.</p>'}${faqHtml(type)}</section>`});
+    body:`<section class="section"><h1>${escape(title)}</h1>${intro || relatedLink ? `<p>${escape(intro)} ${relatedLink}</p>` : ''}<nav class="breadcrumb" aria-label="دسته‌بندی اصلی">${categoryLinks(products)}</nav><h2 class="result-count">${list.length.toLocaleString('fa-IR')} محصول</h2><div class="grid">${cards(list)}</div>${list.length?'':'<p>محصولی با این انتخاب پیدا نشد.</p>'}${faqHtml(type)}</section>`});
 }
 function renderUtility(kind,settings=site.defaults){return page({settings,pathname:'/'+kind,title:({contact:'ارتباط با MOTIF',cart:'سبد انتخاب‌ها',account:'حساب من و سفارش‌ها',tracking:'پیگیری سفارش'})[kind]+' | MOTIF',body:kind==='contact'?`<h1>ارتباط با MOTIF</h1>${supportContact(settings.supportPhone)}<div class="socials">${socials(settings)||(support.link(settings.supportPhone)?'':'راه‌های ارتباطی هنوز ثبت نشده‌اند.')}</div>`:'<h1>سبد انتخاب‌ها</h1><p>برای نمایش سبد انتخاب‌ها، جاوااسکریپت را فعال کنید. پرداخت آنلاین هنوز فعال نشده است.</p>'});}
 function sitemap(products) {
   const stocked = products.filter(inStock);
-  const categories = [...new Set(stocked.flatMap(catalog.categoriesOf))];
+  const categories = [...new Set(stocked.flatMap(catalog.storefrontCategories))];
   const urls = ['/', '/collection', '/size-guide', ...categories.map(catalog.categoryPath), ...stocked.map(p => productPath(p.id))];
   return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.map(url=>`<url><loc>${escape(ORIGIN+url)}</loc></url>`).join('')+'</urlset>';
 }
