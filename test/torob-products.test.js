@@ -55,6 +55,19 @@ test('shared URL uses parent identity and cheapest purchasable size',()=>{
   assert.equal(b.installment_providers,undefined);
   assert.equal(format({...p,variants:[{...v,priceDelta:-2150000}]}).availability,false);
 });
+test('condition matches the recorded grade in feed and structured data',()=>{
+  const catalog=require('../public/catalog');
+  for(const [grade,label,condition] of [['N','نو','NewCondition'],['A_PLUS','در حد نو','UsedCondition'],
+    ['A','کارکرده','UsedCondition'],['B','کارکرده','UsedCondition'],['C','کارکرده','UsedCondition'],[null,undefined,undefined]]){
+    const product={...p,qualityGrade:grade,variants:[v]};
+    assert.equal(format(product).spec['وضعیت کارکرد'],label);
+    const offer=catalog.productData(product,'https://motifdress.com').offers[0];
+    assert.equal(offer.itemCondition,condition?'https://schema.org/'+condition:undefined);
+  }
+  const override={...p,qualityGrade:'N',variants:[{...v,itemGrade:'B'}]};
+  assert.equal(format(override).spec['وضعیت کارکرد'],'کارکرده');
+  assert.equal(catalog.productData(override,'https://motifdress.com').offers[0].itemCondition,'https://schema.org/UsedCondition');
+});
 test('paginated list, cursor and hidden product response',async()=>{
   let options;
   const db={$transaction:fn=>fn({product:{

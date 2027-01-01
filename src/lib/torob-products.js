@@ -4,6 +4,7 @@ const {createPublicKey,verify}=require('node:crypto');
 const publicKey=createPublicKey(`-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAt6Mu4T0pBORY11W+QeM35UsmLO3vsf+6yKpFDEImFk0=
 -----END PUBLIC KEY-----`);
+const {conditionLabel}=require('../../public/catalog');
 const host='motifdress.com';
 const origin='https://'+host;
 const pageUrl=id=>origin+'/products/'+encodeURIComponent(id);
@@ -66,6 +67,8 @@ function format(p,installments){
   const v=variant||p.variants[0]||{};
   const grade=v.itemGrade||p.qualityGrade;
   const spec={};
+  const condition=conditionLabel(grade);
+  if(condition)spec['وضعیت کارکرد']=condition;
   for(const [label,value] of [['سایز',v.size],['رنگ',v.color],['برند',p.brand],['گرید',grade==='A_PLUS'?'A+':grade]])
     if(value)spec[label]=value;
   const image_links=[...new Set([...p.images,...p.variants.flatMap(row=>row.itemImages||[])])].filter(src=>{

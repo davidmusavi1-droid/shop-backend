@@ -68,6 +68,10 @@
     ['B','استفاده‌شده، قابل قبول','آثار قابل مشاهده استفاده، مانند تغییرات جزئی در ظاهر یا بافت'],
     ['C','دارای ایراد','دارای ایراد مشخص، مانند لکه، ساییدگی یا آسیب پارچه']
   ];
+  // Match Torob's recognized condition values; the grade is the recorded quality, not the title.
+  function conditionLabel(grade){
+    return grade==='N'?'نو':grade==='A_PLUS'?'در حد نو':['A','B','C'].includes(grade)?'کارکرده':null;
+  }
   function conditionPrompt(p,v){
     if(!['B','C'].includes(v.itemGrade||p.qualityGrade) || p.condition || p.defect || v.itemCondition || v.itemDefect ||
       p.defectImages?.length || v.itemDefectImages?.length) return '';
@@ -255,7 +259,9 @@
     const offers = p.variants.flatMap(v => {
       const toman = p.basePrice + v.priceDelta;
       if (!Number.isSafeInteger(toman) || toman <= 0 || !Number.isSafeInteger(toman * 10)) return [];
+      const condition=conditionLabel(v.itemGrade||p.qualityGrade);
       return [{'@type':'Offer', url, priceCurrency:'IRR', price:toman * 10,
+        ...(condition?{itemCondition:'https://schema.org/'+(condition==='نو'?'NewCondition':'UsedCondition')}:{ }),
         availability:'https://schema.org/' + (v.stock > 0 ? 'InStock' : 'OutOfStock'),
         ...(v.sku ? {sku:v.sku} : {})}];
     });
@@ -287,5 +293,5 @@
     return {label,text:(mixed?'UP TO\n':'')+value+'%',
       classes:'discount-badge badge-'+style+(mixed?' badge-mixed':'')+(value.length>2?' badge-decimal':'')};
   }
-  return { conditionPrompt, homeTitle, productTitle, productSummary, categorySummary, discountBadge, discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
+  return { conditionLabel, conditionPrompt, homeTitle, productTitle, productSummary, categorySummary, discountBadge, discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
 });
