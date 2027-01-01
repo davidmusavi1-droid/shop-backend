@@ -90,6 +90,33 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await page.locator('#catalog a[href="/size-guide"]').click();
  await page.locator('ol a[href="/collection#editMeasurements"]').click();
  await page.locator('#exactForm').waitFor();
+ products.push(product('crew','سویشرت',[],[{...v('crew1',60),lengthCm:70}]),
+   product('split','سویشرت',[],[{...v('wide',68),lengthCm:70},{...v('long',60),lengthCm:82}]));
+ const fit=page.locator('#sweatFit');
+ for(const width of [320,390,1280]){
+   await page.setViewportSize({width,height:844});
+   await page.goto('http://motif.test/collection?type='+encodeURIComponent('سویشرت'));
+   await fit.locator('[data-garment="sweatshirt"]').waitFor({timeout:5000});
+   assert.equal(await page.locator('#products .card').count(),2);
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await fit.locator('input[type=checkbox]').first().check();
+   await fit.locator('input[type=checkbox]').last().check();
+   assert.equal(await page.locator('#products .card').count(),1);
+   assert.match(await page.locator('#products .card').innerText(),/crew/);
+   await fit.getByText('دقیق',{exact:true}).click();
+   await fit.locator('input[type=range]').first().press('ArrowRight');
+   assert.equal(await page.locator('#products .card').count(),0);
+   await page.reload();
+   await fit.locator('svg').waitFor();
+   assert.match(await fit.locator('svg').getAttribute('aria-label'),/۶۱.*۷۰/);
+   await fit.locator('#clearSweat').click();
+   assert.equal(await page.locator('#products .card').count(),2);
+ }
+ await page.goto('http://motif.test/products/crew');
+ await page.locator('#detail [data-garment="sweatshirt"]').waitFor({timeout:5000});
+ await page.goto('http://motif.test/collection?type='+encodeURIComponent('شلوار'));
+ await page.locator('#products .card').first().waitFor();
+ assert(await fit.isHidden());
  assert.deepEqual(errors,[]);console.log('PASS: exact needs, Persian ranges, matched price/variant, unknown/legacy exclusion, bounds, reset, mobile. Mock API.');
  }finally{await browser.close();}
 })();

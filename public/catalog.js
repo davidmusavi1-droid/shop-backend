@@ -159,6 +159,14 @@
   }
   // Static garment paths. Only validated numeric measurements enter the SVG.
   const outlines = {
+    sweatshirt: `<g stroke="#424844" stroke-width="2" stroke-linejoin="round" fill="#fbfbfa">
+      <path d="M-42 13Q0 22 42 13L119 44Q139 54 149 88L199 282L188 296L191 319L154 328L147 306L138 299L100 161L102 311L97 317V338H-97V317L-102 311L-100 161L-138 299L-147 306L-154 328L-191 319L-188 296L-199 282L-149 88Q-139 54 -119 44Z"/>
+      <path d="M-42 13Q0 96 42 13M-32 15Q0 75 32 15M-97 317H97M-188 296L-147 306M188 296L147 306" fill="none"/>
+      <path d="M-119 44Q-95 73 -100 161M119 44Q95 73 100 161M-97 310H97M-86 302L-93 276M86 302L93 276" stroke="#929692" stroke-width="1.3" fill="none"/>
+      <path d="M-94 327H94M150 316L188 307M-150 316L-188 307" stroke="#b6bbb8" stroke-width="15" stroke-dasharray="1 5"/>
+      <path d="M70 24H241M100 338H241" stroke="#adafaa" stroke-width="1" stroke-dasharray="3 4"/>
+      <path d="M-100 175H100M-100 169V181M100 169V181M241 24V338M235 24H247M235 338H247"/>
+    </g>`,
     jacket: `<g stroke="#444846" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" fill="none"><g><path fill="#f7f7f5" d="M0 11 Q-25 10 -42 16 L-49 52 Q-92 64 -113 83 Q-139 103 -151 154 Q-157 171 -155 180 Q-164 194 -168 233 Q-171 248 -169 255 Q-178 279 -178 312 L-173 319 L-174 332 L-133 338 L-130 323 Q-120 314 -120 291 L-110 241 Q-106 227 -108 218 L-100 176 Q-98 208 -101 222 Q-105 248 -102 263 Q-105 290 -100 315 L-96 328 Q-63 333 0 333"/>
 <path fill="#e5e6e3" d="M-42 16 Q-25 25 0 25V49Q-25 42 -42 16"/>
 <path d="M-42 16 Q-36 39 0 49M-49 52 Q-35 75 0 78 M-113 83Q-95 110 -100 176 M-173 319L-130 323 M-100 315Q-70 320 0 320"/>
@@ -193,13 +201,17 @@
     if (categories.includes('شلوار')) return '';
     const words = normalize([p.garmentDesign, p.title, ...categories].join(' '));
     if (/نیم[\s‌-]*زیپ|(?:half|quarter)[ -]*zip/.test(words)) return 'halfzip';
+    if (/^سو[یئ]ی?[‌ ]?شرت$/.test(normalize(p.productType)) || categories.includes('سویشرت') && !/کاپشن|بادگیر/.test(words)) return 'sweatshirt';
     return /کاپشن|بادگیر/.test(words) ? 'jacket' : '';
   }
   function fitDrawing(p,v) {
     const kind = fitKind(p);
     const {chestWidthCm: chest,lengthCm: length} = v;
     if (!kind || ![chest,length].every(n=>Number.isFinite(n) && n>0)) return '';
-    const w=chest.toLocaleString('fa-IR'), h=length.toLocaleString('fa-IR');
+    return measureDiagram(kind,chest,length);
+  }
+  function measureDiagram(kind,chest,length) {
+    const w=Number.isFinite(chest)?chest.toLocaleString('fa-IR'):'—', h=Number.isFinite(length)?length.toLocaleString('fa-IR'):'—';
     return `<svg xmlns="http://www.w3.org/2000/svg" class="fit-drawing" data-garment="${kind}"
       role="img" aria-label="عرض سینه ${w} سانتی‌متر، قد لباس ${h} سانتی‌متر" viewBox="0 0 270 176">
       <g transform="translate(107 7)">
@@ -287,5 +299,5 @@
     return {label,text:(mixed?'UP TO\n':'')+value+'%',
       classes:'discount-badge badge-'+style+(mixed?' badge-mixed':'')+(value.length>2?' badge-decimal':'')};
   }
-  return { conditionPrompt, homeTitle, productTitle, productSummary, categorySummary, discountBadge, discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
+  return { conditionPrompt, homeTitle, productTitle, productSummary, categorySummary, discountBadge, discountRate, discountLabel, conditionStatement, conditionReview, categoryIntro, homePicks, productData, fitDrawing, measureDiagram, fitKind, defaultSort, displayKey, displaySources, productTypes, fabrics, fabricBases, categoriesOf, fabricsOf, categoryPath, categoryTitle, collectionCategory, breadcrumbs, breadcrumbData, seasons, uses, qualityGrades, gradeLetter, priceNumber, formatPriceInput, needs, range, within, variants, queryFilter, filterProducts, number };
 });
