@@ -260,6 +260,84 @@ for(const [grade,title] of [['','همه'],...MotifCatalog.qualityGrades]){
  $('gradeFilter').append(b);
 }
 function syncControls(){syncGrades();for(const key of ['fabric','design','season','use','hood'])$(key).value=query.get(key)||'';for(const [id,key]of [['search','q'],['productType','type'],['size','size'],['widthMin','wmin'],['widthMax','wmax'],['lengthMin','lmin'],['lengthMax','lmax'],['resultWidth','width'],['resultLength','length'],['resultRise','rise'],['resultThigh','thigh'],['resultHem','hem']])$(id).value=query.get(key)||'';$('measureKind').value=query.get('kind')||'garment';$('resultKind').value=query.get('kind')||'garment';$('resultExtra').hidden=$('resultKind').value!=='pants';$('sort').value=query.get('sort')||MotifCatalog.defaultSort(query);renderNeeds();measurementLabels();}
+// Use the existing bounds so linked searches, stock and grade apply to the same variant.
+const sweatFit=(()=>{
+ const panel=$('sweatFit');
+ let tolerance=3;
+ function commit(){
+   history.replaceState(null,'','/collection?'+query);
+   syncControls();renderCatalog();metadata();
+ }
+ function write(row,center){
+   const {key,prefix}=row;
+   for(const k of [key,prefix+'min',prefix+'max'])query.delete(k);
+   if(center!=null){
+     query.set(prefix+'min',String(center-tolerance));
+     query.set(prefix+'max',String(center+tolerance));
+   }
+ }
+ function make(key,prefix,label,min,max,start){
+   const box=el('div',null,'sweat-row'),line=el('div'),title=el('label'),on=el('input'),steps=el('div');
+   const minus=el('button','−'),plus=el('button','+'),value=el('output'),slider=el('input');
+   on.type='checkbox';title.append(on,label);
+   steps.dir='ltr';steps.append(minus,value,plus);line.append(title,steps);
+   slider.type='range';slider.min=min;slider.max=max;slider.value=start;slider.dir='ltr';
+   slider.setAttribute('aria-label',label+' به سانتی‌متر');
+   const row={key,prefix,label,on,slider,value,box,min,max};
+   function set(n){
+     slider.value=n;
+     write(row,Number(slider.value));commit();
+   }
+   for(const [button,delta] of [[minus,-1],[plus,1]]){
+     button.type='button';button.setAttribute('aria-label',(delta<0?'کاهش ':'افزایش ')+label);
+     button.onclick=()=>set(+slider.value+delta);
+   }
+   on.onchange=()=>{write(row,on.checked?+slider.value:null);commit();};
+   slider.oninput=()=>set(slider.value);
+   box.append(line,slider);$('sweatRanges').append(box);
+   return row;
+ }
+ const rows=[make('width','w','عرض سینه',40,85,60),make('length','l','قد لباس',50,100,70)];
+ const buttons=[0,2,3,4].map(n=>{
+   const b=el('button',n?'±'+fa(n):'دقیق');b.type='button';b.dir='ltr';
+   b.onclick=()=>{
+     tolerance=n;
+     for(const row of rows)if(row.on.checked)write(row,+row.slider.value);
+     commit();
+   };
+   $('sweatTolerance').append(b);return {b,n};
+ });
+ $('clearSweat').onclick=()=>{rows.forEach(row=>write(row,null));tolerance=3;commit();};
+ return (filter,count)=>{
+   panel.hidden=query.get('type')!=='سویشرت'||filter.kind==='pants';
+   $('selectedMeasures').hidden=!panel.hidden;
+   if(panel.hidden)return;
+   const spreads=[],summary=[];
+   const dimensions=rows.map(row=>{
+     const {min,max,valid}=filter[row.key];
+     const active=min!==null||max!==null;
+     row.on.checked=active;
+     row.box.classList.toggle('idle',!active);
+     const center=active&&valid?(min!==null&&max!==null?(min+max)/2:min??max):null;
+     if(active){
+       spreads.push(valid&&min!==null&&max!==null?(max-min)/2:null);
+       summary.push(row.label+' '+(!valid?'نامعتبر':min===max?fa(min):min===null?'تا '+fa(max):max===null?'از '+fa(min):fa(min)+' تا '+fa(max)));
+     }
+     if(center!==null){
+       row.slider.min=Math.max(1,Math.min(row.min,Math.floor(center)));
+       row.slider.max=Math.max(row.max,Math.ceil(center));
+       row.slider.value=center;
+     }
+     row.value.textContent=center===null?'—':fa(center);
+     row.slider.setAttribute('aria-valuetext',fa(+row.slider.value)+' سانتی‌متر');
+     return valid&&min!==null&&max!==null?center:null;
+   });
+   if(spreads.length&&spreads.every(d=>d===spreads[0])&&buttons.some(x=>x.n===spreads[0]))tolerance=spreads[0];
+   for(const {b,n} of buttons)b.setAttribute('aria-pressed',spreads.length?spreads.every(d=>d===n):n===tolerance);
+   $('sweatDrawing').innerHTML=MotifCatalog.measureDiagram('sweatshirt',...dimensions);
+   $('fitSummary').textContent=[...summary,fa(count)+' محصول'].join(' · ');
+ };
+})();
 function renderCatalog(){
  if(location.pathname!=='/collection')return;
  if(nearViewport)for(const img of $('products').querySelectorAll('img'))nearViewport.unobserve(img);
@@ -267,6 +345,7 @@ function renderCatalog(){
  $('sort').value=query.get('sort')||MotifCatalog.defaultSort(query);
  const shown=MotifCatalog.filterProducts(products,query);
  const category=MotifCatalog.collectionCategory(products,query);
+ sweatFit(f,shown.length);
  renderQuestions(category);
  const intro=MotifCatalog.categoryIntro(category,shown);
  $('categoryIntro').textContent=intro;
