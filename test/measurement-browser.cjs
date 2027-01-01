@@ -117,6 +117,19 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await page.goto('http://motif.test/collection?type='+encodeURIComponent('شلوار'));
  await page.locator('#products .card').first().waitFor();
  assert(await fit.isHidden());
+ const half = product('half','نیم زیپ',[],[v('half-v',58)]);
+ half.mainCategories=['نیم زیپ'];
+ products.push(half);
+ await page.goto('http://motif.test/collection?type='+encodeURIComponent('سویشرت'));
+ await page.locator('#products .card').first().waitFor();
+ assert.equal(await page.locator('#products .card').count(),3);
+ await page.goto('http://motif.test/collection?type='+encodeURIComponent('نیم زیپ'));
+ await page.locator('#products .card').waitFor();
+ assert.equal(await page.locator('#products .card').count(),1);
+ assert.match(await page.locator('#products .card').getAttribute('href'),/products\/half$/);
+ await page.goto('http://motif.test/collection?type='+encodeURIComponent('سویشرت'));
+ await page.locator('#products .card').first().waitFor();
+ assert.equal(await page.locator('#products .card').count(),3);
  assert.deepEqual(errors,[]);console.log('PASS: exact needs, Persian ranges, matched price/variant, unknown/legacy exclusion, bounds, reset, mobile. Mock API.');
  }finally{await browser.close();}
 })();
