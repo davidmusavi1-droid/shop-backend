@@ -297,27 +297,72 @@ input::placeholder,.measure-panel .guide,.measure-panel .hint,.notice{color:var(
 .buying-questions summary{padding:.75rem 0;cursor:pointer;font-weight:600}
 .buying-questions p{margin:0 0 1rem}
 
-#sweatFit{max-width:920px;margin:10px auto 14px;border-block:1px solid var(--soft);padding-bottom:8px}
-#sweatFit summary{font-weight:700}
-#fitSummary{display:inline-block;margin-inline-start:12px;color:var(--sub);font-weight:400}
-.sweat-grid{display:grid;grid-template-columns:1fr 1.6fr;align-items:center;gap:22px}
+/* Compact collection controls */
+#collection{--rule:color-mix(in srgb,var(--ink) 15%,transparent);--muted:color-mix(in srgb,var(--ink) 65%,var(--paper))}
+#categoryIntro{font-size:13px;line-height:2.1;margin:28px 0 14px;color:var(--muted)}
+#sweatFit{border-block:1px solid var(--rule);margin-bottom:0}
+#sweatFit>summary{font-size:14px;font-weight:600;list-style:none;line-height:24px;padding:10px 0}
+#sweatFit>summary::-webkit-details-marker{display:none}
+#sweatFit>summary:before{content:'+';float:left;font:20px/24px Arial}
+#sweatFit[open]>summary:before{content:'−'}
+#sweatFit>summary span,#fitSummary{font-weight:400;font-size:11px;color:var(--muted);margin-inline-start:6px}
+#sweatFit[open] #fitSummary{display:none}
+#fitSummary:not(:empty){display:block;margin:0;line-height:1.6}
+.sweat-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:center;gap:20px;max-width:730px;margin:auto}
 #sweatDrawing{order:1}
-.sweat-row>div,.sweat-row label,.sweat-row div[dir],.sweat-options,#sweatTolerance{display:flex;align-items:center;gap:7px}
+#sweatDrawing svg{max-width:220px;width:100%}
+.sweat-row>div,.sweat-row label,.sweat-row div[dir],.sweat-options,#sweatTolerance{display:flex;align-items:center;gap:5px}
 .sweat-row>div{justify-content:space-between}
 .sweat-row input{margin:0;padding:0;min-height:0;accent-color:var(--ink)}
-.sweat-row input[type=checkbox]{width:17px;height:17px}
-.sweat-row input[type=range]{height:32px;display:block;background:transparent;cursor:pointer}
-.sweat-row.idle input[type=range]{opacity:.52}
-.sweat-row output{min-width:38px;text-align:center;font-weight:700}
-#sweatFit button{border:1px solid var(--sub);background:transparent;border-radius:7px;min-width:36px;min-height:36px;padding:2px 8px}
-.sweat-options{margin:8px 0;flex-wrap:wrap;font-size:13px}
+.sweat-row label{cursor:pointer;min-height:32px;white-space:nowrap}
+.sweat-row input[type=checkbox]{width:14px;height:14px}
+.sweat-row input[type=range]{height:32px;width:100%;border:0;display:block;background:transparent;cursor:pointer;appearance:none}
+.sweat-row input::-webkit-slider-runnable-track{height:2px;background:var(--muted)}
+.sweat-row input::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:var(--ink);margin-top:-6px}
+.sweat-row input::-moz-range-track{height:2px;background:var(--muted)}
+.sweat-row input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--ink)}
+.sweat-row.idle input[type=range]{opacity:.45}
+.sweat-row output{min-width:26px;text-align:center;font-weight:600}
+#sweatFit button,#toggleRefine{background:transparent;border:0;padding:0;color:var(--ink);min-width:34px;min-height:34px}
+.sweat-row button{font:17px Arial}
+.sweat-options{margin:8px auto 0;max-width:730px;font-size:12px;gap:12px;flex-wrap:wrap}
+#sweatTolerance{gap:2px}
+#sweatFit #sweatTolerance button{border-radius:50%;font-size:12px}
 #sweatFit button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
-#sweatFit #clearSweat{margin-inline-start:auto;border:0;color:var(--warm)}
-#sweatFit>small{color:var(--sub);display:block}
-@media(max-width:650px){
- .sweat-grid{grid-template-columns:1fr;gap:4px}
- #sweatDrawing{order:0}
- #fitSummary{display:block;margin:0}
- #sweatFit button{padding:2px 6px}
- .sweat-options,#sweatTolerance{gap:4px}
+#sweatFit #clearSweat{margin-inline-start:auto;color:var(--muted)}
+.measure-tip{max-width:730px;margin:auto;color:var(--muted)}
+.measure-tip summary{font-size:12px;min-height:36px;padding:6px 0}
+.measure-tip small{display:block;padding-bottom:10px}
+.compact-fit #catalogTools{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px;margin-bottom:14px;border-bottom:1px solid var(--rule)}
+#toggleRefine{display:flex;align-items:center;gap:5px;min-height:46px;font-size:13px}
+#toggleRefine[aria-expanded=true]{box-shadow:inset 0 -2px var(--ink)}
+.compact-fit #refineFields,.compact-fit #rangeError{grid-column:1/-1;grid-row:2}
+.compact-fit #rangeError{grid-row:3}
+.compact-fit #catalogTools>.section-head{grid-column:2;grid-row:1;margin:0;font-size:12px;gap:6px}
+#catalogTools .sort-label select{background:transparent;color:var(--ink);padding:0 2px;margin:0;min-height:42px;border-radius:0}
+#refineFields .needs button,#refineFields #gradeFilter button{background:transparent;color:var(--ink);border:1px solid var(--rule);border-radius:18px;min-height:36px;font-size:12px;padding:4px 10px}
+#refineFields #gradeFilter button[aria-pressed=true],#refineFields .needs button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#refineFields #advancedMeasurements{background:transparent;color:var(--ink);padding:0;border-block:1px solid var(--rule);border-radius:0}
+#advancedMeasurements>summary{font-size:13px}
+#refineFields #gradeFilter{font-size:12px;margin:10px 0 14px}
+@media(max-width:700px){
+ #collection.section{padding-top:8px}
+ #collection .breadcrumb{font-size:11px;margin-bottom:4px}
+ #collectionTitle{font-size:19px;margin:0 0 8px}
+ .sweat-grid{grid-template-columns:minmax(0,1.27fr) minmax(0,1fr);gap:6px}
+ #sweatDrawing .fit-drawing text{font-size:17px}
+ #sweatDrawing .fit-drawing text[font-weight]{font-size:22px}
+ .sweat-row label,.sweat-row output{font-size:12px}
+ .sweat-row div[dir],.sweat-row>div{gap:0}
+ .sweat-options{gap:4px;font-size:11px}
+ .compact-fit .sort-label{font-size:0;gap:0}
+ .compact-fit #sort{font-size:12px;max-width:125px}
+ #refineFields #gradeFilter button{min-width:32px;padding:4px}
+}
+@media(max-width:365px){
+ .sweat-grid{grid-template-columns:minmax(0,1.48fr) minmax(0,1fr);gap:2px}
+ #sweatFit .sweat-row button{min-width:29px}
+ .sweat-row label{font-size:11px;gap:3px}
+ #sweatTolerance{gap:0}
+ .compact-fit #catalogTools{column-gap:7px}
 }

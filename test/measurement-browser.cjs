@@ -99,7 +99,16 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    await fit.locator('[data-garment="sweatshirt"]').waitFor({timeout:5000});
    assert.equal(await page.locator('#products .card').count(),2);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   const refine=page.locator('#toggleRefine');
+   assert(await refine.isVisible());
+   assert(await page.locator('#refineFields').isHidden());
+   assert((await page.locator('#products').boundingBox()).y < 620);
    await fit.locator('input[type=checkbox]').first().check();
+   await refine.click();
+   assert(await page.locator('#gradeFilter').isVisible());
+   assert(await page.locator('#needs').isVisible());
+   await refine.click();
+   assert(await fit.locator('input[type=checkbox]').first().isChecked());
    await fit.locator('input[type=checkbox]').last().check();
    assert.equal(await page.locator('#products .card').count(),1);
    assert.match(await page.locator('#products .card').innerText(),/crew/);
